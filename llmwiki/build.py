@@ -196,6 +196,12 @@ DEFAULT_OUT_DIR = REPO_ROOT / "site"
 # Users drop a `wiki/projects/<slug>.md` file with frontmatter.
 PROJECTS_META_DIR = REPO_ROOT / "wiki" / "projects"
 
+# Minimum topic nodes required for graph.html to render the topic co-occurrence
+# map. Fewer than 5 nodes produces a sparse map with too few edges to be useful,
+# so graph.html falls back to the page-level link graph below this floor while
+# curated topic pages still render individually (#248).
+_TOPIC_GRAPH_MIN_NODES = 5
+
 
 # ─── frontmatter ───────────────────────────────────────────────────────────
 
@@ -2018,6 +2024,16 @@ def render_sessions_index(
     return out_path
 
 
+def _knowledge_card_counts(wiki_value: dict[str, Any] | None) -> tuple[int, int, int]:
+    """Return ``(entities, concepts, other)`` topic-graph counts for the Knowledge card."""
+    wv = wiki_value or {}
+    return (
+        int(wv.get("topic_entities") or 0),
+        int(wv.get("topic_concepts") or 0),
+        int(wv.get("topic_other") or 0),
+    )
+
+
 def render_analytics(
     groups: dict[str, list[tuple[Path, dict[str, Any], str]]],
     all_sources: list[tuple[Path, dict[str, Any], str]],
@@ -2095,14 +2111,15 @@ def render_analytics(
         load_session_tokens(vault_for_tokens) if vault_for_tokens is not None else None
     )
     candidates_block = ""
+    knowledge_entities, knowledge_concepts, knowledge_other = _knowledge_card_counts(wv)
     primary_metrics_block = render_primary_metrics_section(
         usage_totals or {},
         wiki_page_count=int(wv.get("wiki_page_count") or 0),
         metas_by_project=metas_by_project,
         session_tokens_usage=session_tokens_usage,
-        knowledge_entities=int(wv.get("topic_entities") or wv.get("trusted_entities") or 0),
-        knowledge_concepts=int(wv.get("topic_concepts") or wv.get("trusted_concepts") or 0),
-        knowledge_other=int(wv.get("topic_other") or 0),
+        knowledge_entities=knowledge_entities,
+        knowledge_concepts=knowledge_concepts,
+        knowledge_other=knowledge_other,
     )
     secondary_grid = render_secondary_token_stat_grid(
         metas_by_project,
@@ -3330,12 +3347,16 @@ def _refresh_candidate_review_snapshot(
     *,
     content_root: Path,
     wiki_dir: Path,
+    topic_metrics: dict[str, int] | None = None,
 ) -> dict[str, object]:
     """Cheap every-build recount of pending candidates into ``synth.pipeline`` (#84).
 
     Unlike ``_ensure_synth_pipeline_snapshot``, this always runs — walking
     ``wiki/candidates/`` is cheap and Home/Analytics must stay accurate after
-    promote / discard without forcing a full estimate refresh.
+    promote / discard without forcing a full estimate refresh. When
+    ``topic_metrics`` is provided by ``build_site``, build-time topic-graph
+    counts (``topic_entities``, ``topic_concepts``, ``topic_other``) are
+    recorded alongside the on-disk ``trusted_*`` file counts (#387).
     """
     state_path = content_root / "llmwiki-state.json"
     summary = candidate_review_summary(wiki_dir)
@@ -3345,7 +3366,10 @@ def _refresh_candidate_review_snapshot(
         pipeline = synth.get("pipeline")
         if not isinstance(pipeline, dict):
             pipeline = {"stages": ["raw", "synthesized"], "rows": []}
-        synth["pipeline"] = apply_review_summary_to_pipeline(pipeline, wiki_dir)
+        updated = apply_review_summary_to_pipeline(pipeline, wiki_dir)
+        if topic_metrics is not None:
+            updated.update(topic_metrics)
+        synth["pipeline"] = updated
         return s
 
     try:
@@ -3561,6 +3585,21 @@ def build_site(
             if retrieved.isdisjoint(keys):
                 dead.append(rel)
     dead_total = len(dead)
+    # #50: build the topic graph *before* the state snapshot and pages that
+    # consume it — synth.pipeline (#387), project pages (#108 FR5), search
+    # index, and topic pages further down. Graph HTML / topic pages still
+    # render below; only the CPU-side construction, which writes nothing, is
+    # hoisted.
+    topic_graph: dict[str, Any] | None = None
+    try:
+        # #248: every curated entity/concept page becomes a node, however
+        # few sessions cite it, so the site never drops a reviewed page.
+        topic_graph = build_topic_graph(wiki_dir, include_curated_pages=True)
+    except Exception as e:  # noqa: BLE001 — never fail the build over the graph
+        print(f"  warning: topic graph build failed: {e}", file=sys.stderr)
+    topic_nodes = (topic_graph or {}).get("nodes") or []
+    topic_metrics = topic_knowledge_metrics(topic_graph)
+
     # #70: one-shot backfill when llmwiki-state.json predates synth.pipeline
     # (v1.4→v1.5). Skip when the expected shape is already present.
     _ensure_synth_pipeline_snapshot(
@@ -3571,6 +3610,7 @@ def build_site(
     review_summary = _refresh_candidate_review_snapshot(
         content_root=content_root,
         wiki_dir=wiki_dir,
+        topic_metrics=topic_metrics,
     )
     # Ship the Home State sidecar inside site/ so a site-only HTTP root
     # (e2e, GitHub Pages of site/) resolves {js_prefix}llmwiki-state.js.
@@ -3602,24 +3642,8 @@ def build_site(
         "candidates_stale": int(review_summary.get("to_review_stale") or 0),
         "candidates_by_kind": dict(review_summary.get("to_review_by_kind") or {}),
         "candidates_stale_days": int(review_summary.get("stale_days") or 30),
-        "trusted_entities": int(review_summary.get("trusted_entities") or 0),
-        "trusted_concepts": int(review_summary.get("trusted_concepts") or 0),
     }
-
-    # #50: build the topic graph *before* the pages that consume it — the
-    # project pages below (#108 FR5), the search index and the topic pages
-    # further down. Graph HTML / topic pages still render below; only the
-    # CPU-side construction, which writes nothing, is hoisted.
-    _TOPIC_GRAPH_MIN_NODES = 5
-    topic_graph: dict[str, Any] | None = None
-    try:
-        # #248: every curated entity/concept page becomes a node, however
-        # few sessions cite it, so the site never drops a reviewed page.
-        topic_graph = build_topic_graph(wiki_dir, include_curated_pages=True)
-    except Exception as e:  # noqa: BLE001 — never fail the build over the graph
-        print(f"  warning: topic graph build failed: {e}", file=sys.stderr)
-    topic_nodes = (topic_graph or {}).get("nodes") or []
-    wiki_value.update(topic_knowledge_metrics(topic_graph))
+    wiki_value.update(topic_metrics)
     use_topic_graph = bool(topic_graph) and len(topic_nodes) >= _TOPIC_GRAPH_MIN_NODES
     # #248: rendering the map and writing the topic pages are separate calls.
     # A topic page is the only reader-facing page a curated entity or concept
@@ -3658,6 +3682,7 @@ def build_site(
     tree_path = raw_docs_site.write_documents_tree(doc_entries, out_dir)
     tree_kb = max(1, tree_path.stat().st_size // 1024)
     print(f"  wrote documents-tree.json ({tree_kb} KB) + .js sidecar")
+    home_entities, home_concepts, home_other = _knowledge_card_counts(wiki_value)
     render_index(
         docs_root, doc_entries, len(doc_files), out_dir,
         content_root=wiki_dir.parent if wiki_dir is not None else None,
@@ -3673,9 +3698,9 @@ def build_site(
                 if content_root is not None
                 else None
             ),
-            knowledge_entities=int(wiki_value.get("topic_entities") or 0),
-            knowledge_concepts=int(wiki_value.get("topic_concepts") or 0),
-            knowledge_other=int(wiki_value.get("topic_other") or 0),
+            knowledge_entities=home_entities,
+            knowledge_concepts=home_concepts,
+            knowledge_other=home_other,
         ),
     )
     render_raw(docs_root, doc_entries, len(doc_files), out_dir)

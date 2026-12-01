@@ -868,12 +868,22 @@ def refresh_synth_pending(
     page_docs = int(report.get("source_pages_docs", 0) or 0)
     page_other = int(report.get("source_pages_other", 0) or 0)
 
+    merged_pipeline: dict[str, Any] = pipeline
+
     def _mut(s: dict[str, Any]) -> dict[str, Any]:
+        nonlocal merged_pipeline
         synth = s.setdefault("synth", {})
+        prev = synth.get("pipeline")
+        topic_keys = (
+            {k: v for k, v in prev.items() if k.startswith("topic_")}
+            if isinstance(prev, dict)
+            else {}
+        )
+        merged_pipeline = {**topic_keys, **pipeline}
         synth["pending"] = pending
         synth["pending_total"] = len(pending)
         synth["pending_updated_at"] = stamp
-        synth["pipeline"] = pipeline
+        synth["pipeline"] = merged_pipeline
         estimate = synth.get("estimate")
         if not isinstance(estimate, dict):
             estimate = {}
@@ -889,7 +899,7 @@ def refresh_synth_pending(
     return {
         "pending_total": len(pending),
         "pending": pending,
-        "pipeline": pipeline,
+        "pipeline": merged_pipeline,
         "updated_at": stamp,
         "source_pages_on_disk": pages_on_disk,
         "source_page_stubs": page_stubs,

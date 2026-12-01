@@ -629,6 +629,49 @@ def test_refresh_synth_pending_counts_candidates(tmp_path: Path):
     assert out["pipeline"]["to_review_by_kind"]["entities"] == 1
     assert out["pipeline"]["to_review_stale"] == 1
 
+
+# @spec: 387-pipeline-trusted-vs-topic-graph
+def test_refresh_synth_pending_preserves_topic_metrics(tmp_path: Path):  # @regression
+    """refresh_synth_pending preserves existing build-time topic_* counts on synth.pipeline."""
+    vault = tmp_path / "vault"
+    raw = vault / "raw" / "sessions"
+    docs = vault / "raw" / "docs"
+    wiki = vault / "wiki"
+    (wiki / "sources").mkdir(parents=True)
+    raw.mkdir(parents=True)
+    docs.mkdir(parents=True)
+    state_file = vault / "llmwiki-state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "synth": {
+                    "pipeline": {
+                        "topic_entities": 5,
+                        "topic_concepts": 3,
+                        "topic_other": 2,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    out = refresh_synth_pending(
+        raw_dir=raw,
+        docs_dir=docs,
+        wiki_sources_dir=wiki / "sources",
+        state_file=state_file,
+        include_subagents="all",
+        exclude_headless=False,
+    )
+    assert out["pipeline"]["topic_entities"] == 5
+    assert out["pipeline"]["topic_concepts"] == 3
+    assert out["pipeline"]["topic_other"] == 2
+    persisted = read_state(state_file)["synth"]["pipeline"]
+    assert persisted["topic_entities"] == 5
+    assert persisted["topic_concepts"] == 3
+    assert persisted["topic_other"] == 2
+
 def _seed_build_vault(tmp_path: Path) -> Path:
     """Minimal vault with one session so ``build_site`` has something to walk."""
     vault = tmp_path / "vault"
