@@ -17,6 +17,7 @@ from llmwiki.candidates import (
     MIRRORED_SUBDIRS,
     KeyFactsBackendError,
     _age_days,
+    _count_trusted_pages,
     _find_candidate,
     _parse_frontmatter,
     _rewrite_status,
@@ -152,6 +153,38 @@ def test_candidate_review_summary(tmp_path: Path):
     assert pipeline["to_review"] == 2
     assert pipeline["trusted_entities"] == 1
     assert pipeline["trusted_concepts"] == 1
+
+
+# ─── #387 trusted-count regression ──────────────────────────────────
+# @spec: 387-pipeline-trusted-vs-topic-graph
+
+
+def test_count_trusted_pages_skips_underscore_files_and_readme(tmp_path: Path):  # @regression
+    """_count_trusted_pages counts only plain curated *.md pages, skipping _*.md and README.md."""
+    root = tmp_path / "wiki" / "entities"
+    root.mkdir(parents=True)
+    (root / "RealEntity.md").write_text("# RealEntity\n", encoding="utf-8")
+    (root / "AnotherEntity.md").write_text("# AnotherEntity\n", encoding="utf-8")
+    (root / "_context.md").write_text("folder context\n", encoding="utf-8")
+    (root / "_draft.md").write_text("WIP draft\n", encoding="utf-8")
+    (root / "README.md").write_text("entities folder readme\n", encoding="utf-8")
+
+    assert _count_trusted_pages(tmp_path / "wiki", "entities") == 2
+
+
+def test_candidate_review_summary_excludes_draft_and_readme(tmp_path: Path):  # @regression
+    """candidate_review_summary trusted_* counts exclude _*.md and README.md files."""
+    wiki = _mk_wiki(tmp_path)
+    (wiki / "entities" / "Alpha.md").write_text(
+        "---\ntitle: Alpha\nstatus: reviewed\n---\n\n# Alpha\n", encoding="utf-8"
+    )
+    (wiki / "entities" / "_draft.md").write_text("WIP draft entity\n", encoding="utf-8")
+    (wiki / "entities" / "README.md").write_text("entities folder\n", encoding="utf-8")
+    (wiki / "concepts" / "_draft.md").write_text("WIP draft concept\n", encoding="utf-8")
+
+    summary = candidate_review_summary(wiki)
+    assert summary["trusted_entities"] == 1
+    assert summary["trusted_concepts"] == 0
 
 
 # ─── is_candidate / dir helpers ──────────────────────────────────────

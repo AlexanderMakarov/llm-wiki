@@ -265,14 +265,14 @@ def list_candidates(
 
 
 def _count_trusted_pages(wiki_dir: Path, kind: str) -> int:
-    """Count ``*.md`` pages under ``wiki/<kind>/`` (skip ``_context.md``)."""
+    """Count ``*.md`` pages under ``wiki/<kind>/`` (skip ``_*.md`` and ``README.md``)."""
     root = wiki_dir / kind
     if not root.is_dir():
         return 0
     return sum(
         1
         for path in root.glob("*.md")
-        if path.is_file() and path.name != "_context.md"
+        if path.is_file() and not path.name.startswith("_") and path.stem != "README"
     )
 
 

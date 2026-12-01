@@ -24,7 +24,7 @@ site/          GENERATED static HTML
                (llmwiki builds here via `llmwiki build` — not part of `synth`)
 ```
 
-Trusted entity/concept hubs require human-or-agent review of candidates. Synthesis alone can leave Home looking “finished” (Raw → Synthesized) while the knowledge layer is still empty — Home’s **Knowledge layer** table (**Candidates | Entities | Concepts**) and Analytics **Candidates to review** make that backlog visible (#84).
+Trusted entity/concept hubs require human-or-agent review of candidates. Synthesis alone can leave Home looking “finished” (Raw → Synthesized) while the knowledge layer is still empty — Home **Metrics → Knowledge** (topic-graph **Entities · Concepts · Other**) and **Pipeline state → Candidates to review** make that backlog visible (#84, #248, #387).
 
 ### raw/ — immutable layer
 

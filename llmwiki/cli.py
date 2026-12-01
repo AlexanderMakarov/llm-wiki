@@ -2839,10 +2839,16 @@ def _synthesize_estimate(
 
     def _mut(s: dict[str, Any]) -> dict[str, Any]:
         synth = s.setdefault("synth", {})
+        prev = synth.get("pipeline")
+        topic_keys = (
+            {k: v for k, v in prev.items() if k.startswith("topic_")}
+            if isinstance(prev, dict)
+            else {}
+        )
         synth["pending"] = pending_rows
         synth["pending_total"] = len(pending_rows)
         synth["pending_updated_at"] = stamp
-        synth["pipeline"] = pipeline
+        synth["pipeline"] = {**topic_keys, **pipeline}
         synth["estimate"] = {
             "updated_at": stamp,
             "execution_model": execution_model or "",

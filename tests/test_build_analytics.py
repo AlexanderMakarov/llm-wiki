@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from llmwiki.build import render_analytics
+from llmwiki import build as build_mod
+from llmwiki.build import build_site, render_analytics
+from llmwiki.state_store import read_state
 from llmwiki.viz_wiki_value import (
     render_candidates_review_section,
     render_home_metrics_strip,
@@ -341,3 +343,86 @@ def test_analytics_mcp_heatmap_when_mcp_days_provided(tmp_path: Path):
     assert "busiest 2026-07-19: 8" in html_out
     assert "1 reads" in html_out
     assert "3 reads" in html_out
+
+
+# ─── #387 topic-graph vs trusted-count regression ────────────────────
+# @spec: 387-pipeline-trusted-vs-topic-graph
+
+
+def _seed_build_vault(tmp_path: Path) -> Path:
+    """Minimal vault with one session so ``build_site`` has something to walk."""
+    vault = tmp_path / "vault"
+    raw = vault / "raw" / "sessions" / "demo"
+    raw.mkdir(parents=True)
+    (vault / "raw" / "docs").mkdir(parents=True)
+    (vault / "wiki" / "sources").mkdir(parents=True)
+    (raw / "2026-07-01T10-00-demo-x.md").write_text(
+        '---\ntitle: "S"\ntype: source\nproject: demo\nagent: claude-code\n---\n# S\n',
+        encoding="utf-8",
+    )
+    return vault
+
+
+def test_render_analytics_explicit_zero_topic_entities_not_overridden_by_trusted(
+    tmp_path: Path,
+):  # @regression
+    """Analytics Knowledge card uses topic_* counts and ignores trusted_* totals even when topic counts are zero."""
+    html = _render_analytics(
+        tmp_path,
+        wiki_value={
+            "topic_entities": 0,
+            "topic_concepts": 0,
+            "trusted_entities": 7,
+            "trusted_concepts": 4,
+        },
+    )
+    assert "0 · 0" in html, "Knowledge card must show 0 entities and 0 concepts"
+    assert "7 · 4" not in html, "trusted fallback must not leak into the Knowledge card"
+
+
+def test_build_site_writes_topic_metrics_into_pipeline_and_sidecar(
+    tmp_path: Path, monkeypatch
+):  # @regression
+    """build_site writes exact trusted_* and topic_* counts into synth.pipeline and its JS sidecar."""
+    vault = _seed_build_vault(tmp_path)
+    entities_dir = vault / "wiki" / "entities"
+    concepts_dir = vault / "wiki" / "concepts"
+    entities_dir.mkdir(parents=True, exist_ok=True)
+    concepts_dir.mkdir(parents=True, exist_ok=True)
+    (entities_dir / "TestEntity.md").write_text(
+        "---\ntitle: TestEntity\ntype: entity\nstatus: reviewed\n---\n\n# TestEntity\n",
+        encoding="utf-8",
+    )
+    (concepts_dir / "TestConcept.md").write_text(
+        "---\ntitle: TestConcept\ntype: concept\nstatus: reviewed\n---\n\n# TestConcept\n",
+        encoding="utf-8",
+    )
+    (entities_dir / "_draft.md").write_text("WIP draft\n", encoding="utf-8")
+
+    state_path = vault / "llmwiki-state.json"
+    monkeypatch.setattr(build_mod, "REPO_ROOT", vault)
+    monkeypatch.setattr(build_mod, "RAW_DIR", vault / "raw")
+    monkeypatch.setattr(build_mod, "RAW_SESSIONS", vault / "raw" / "sessions")
+    monkeypatch.setattr(build_mod, "DEFAULT_OUT_DIR", vault / "site")
+
+    rc = build_site(
+        out_dir=vault / "site",
+        raw_sessions=vault / "raw" / "sessions",
+        raw_dir=vault / "raw",
+        wiki_dir=vault / "wiki",
+    )
+    assert rc == 0
+
+    state = read_state(state_path)
+    pipeline = state["synth"]["pipeline"]
+
+    assert pipeline["trusted_entities"] == 1
+    assert pipeline["trusted_concepts"] == 1
+    assert pipeline["topic_entities"] == 1
+    assert pipeline["topic_concepts"] == 1
+    assert "topic_other" in pipeline, "topic_other missing from synth.pipeline"
+
+    sidecar = (vault / "llmwiki-state.js").read_text(encoding="utf-8")
+    assert '"topic_entities"' in sidecar, "topic_entities missing from vault sidecar JS"
+    assert '"topic_concepts"' in sidecar, "topic_concepts missing from vault sidecar JS"
+    assert '"topic_other"' in sidecar, "topic_other missing from vault sidecar JS"

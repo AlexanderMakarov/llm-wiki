@@ -4,7 +4,7 @@ Candidate pages live under `wiki/candidates/<kind>/<slug>.md`. They are usually 
 
 Separately, `llmwiki candidates list` and `site/candidates.html` also list **Possible duplicate pages**: live entity/concept/project pages that vocabulary folding treats as the same topic (#365). Those are not harvest stubs — decide **merge-pages** (fold one live page into the other) or **keep-distinct** (durable; the pair stops resurfacing). Doctor (`candidates.duplicate_pairs`) and lint (`duplicate_page_pairs`) surface the pending count the same way overdue stubs are flagged.
 
-Home **Candidates** (Knowledge layer) and Analytics **Candidates to review** show the stub backlog after `llmwiki build`. Open `site/candidates.html` (header: Home → Raw → **Candidates** …) to read what is pending: it lists every stub **and** possible duplicate pairs, and prints the `llmwiki candidates apply --vault <vault> --actions -` command plus a ready-made JSON batch to pipe into it.
+Home **Pipeline state → Candidates to review** (and **Metrics → Knowledge** for topic-graph counts) show the review backlog and knowledge totals after `llmwiki build`. Open `site/candidates.html` (header: Home → Raw → **Candidates** …) to read what is pending: it lists every stub **and** possible duplicate pairs, and prints the `llmwiki candidates apply --vault <vault> --actions -` command plus a ready-made JSON batch to pipe into it.
 
 Usage: `/wiki-candidates`
 
