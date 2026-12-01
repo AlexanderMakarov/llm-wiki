@@ -196,6 +196,12 @@ DEFAULT_OUT_DIR = REPO_ROOT / "site"
 # Users drop a `wiki/projects/<slug>.md` file with frontmatter.
 PROJECTS_META_DIR = REPO_ROOT / "wiki" / "projects"
 
+# Minimum topic nodes required for graph.html to render the topic co-occurrence
+# map. Fewer than 5 nodes produces a sparse map with too few edges to be useful,
+# so graph.html falls back to the page-level link graph below this floor while
+# curated topic pages still render individually (#248).
+_TOPIC_GRAPH_MIN_NODES = 5
+
 
 # ─── frontmatter ───────────────────────────────────────────────────────────
 
@@ -3584,7 +3590,6 @@ def build_site(
     # index, and topic pages further down. Graph HTML / topic pages still
     # render below; only the CPU-side construction, which writes nothing, is
     # hoisted.
-    _TOPIC_GRAPH_MIN_NODES = 5
     topic_graph: dict[str, Any] | None = None
     try:
         # #248: every curated entity/concept page becomes a node, however
@@ -3637,8 +3642,6 @@ def build_site(
         "candidates_stale": int(review_summary.get("to_review_stale") or 0),
         "candidates_by_kind": dict(review_summary.get("to_review_by_kind") or {}),
         "candidates_stale_days": int(review_summary.get("stale_days") or 30),
-        "trusted_entities": int(review_summary.get("trusted_entities") or 0),
-        "trusted_concepts": int(review_summary.get("trusted_concepts") or 0),
     }
     wiki_value.update(topic_metrics)
     use_topic_graph = bool(topic_graph) and len(topic_nodes) >= _TOPIC_GRAPH_MIN_NODES

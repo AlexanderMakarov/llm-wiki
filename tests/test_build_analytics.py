@@ -383,7 +383,7 @@ def test_render_analytics_explicit_zero_topic_entities_not_overridden_by_trusted
 def test_build_site_writes_topic_metrics_into_pipeline_and_sidecar(
     tmp_path: Path, monkeypatch
 ):  # @regression
-    """build_site writes exact trusted_* and topic_* counts into synth.pipeline and its JS sidecar."""
+    """build_site writes canonical topic_* counts (and no legacy trusted_* keys) into synth.pipeline, site sidecar, and Home/Analytics Knowledge cards."""
     vault = _seed_build_vault(tmp_path)
     entities_dir = vault / "wiki" / "entities"
     concepts_dir = vault / "wiki" / "concepts"
@@ -416,13 +416,25 @@ def test_build_site_writes_topic_metrics_into_pipeline_and_sidecar(
     state = read_state(state_path)
     pipeline = state["synth"]["pipeline"]
 
-    assert pipeline["trusted_entities"] == 1
-    assert pipeline["trusted_concepts"] == 1
+    assert "trusted_entities" not in pipeline
+    assert "trusted_concepts" not in pipeline
     assert pipeline["topic_entities"] == 1
     assert pipeline["topic_concepts"] == 1
-    assert "topic_other" in pipeline, "topic_other missing from synth.pipeline"
+    assert isinstance(pipeline["topic_other"], int)
 
-    sidecar = (vault / "llmwiki-state.js").read_text(encoding="utf-8")
-    assert '"topic_entities"' in sidecar, "topic_entities missing from vault sidecar JS"
-    assert '"topic_concepts"' in sidecar, "topic_concepts missing from vault sidecar JS"
-    assert '"topic_other"' in sidecar, "topic_other missing from vault sidecar JS"
+    site_sidecar = (vault / "site" / "llmwiki-state.js").read_text(encoding="utf-8")
+    assert '"trusted_entities"' not in site_sidecar
+    assert '"trusted_concepts"' not in site_sidecar
+    assert '"topic_entities"' in site_sidecar, "topic_entities missing from site sidecar JS"
+    assert '"topic_concepts"' in site_sidecar, "topic_concepts missing from site sidecar JS"
+    assert '"topic_other"' in site_sidecar, "topic_other missing from site sidecar JS"
+
+    expected_triad = (
+        f"{pipeline['topic_entities']} · {pipeline['topic_concepts']} · {pipeline['topic_other']}"
+    )
+    home_html = (vault / "site" / "index.html").read_text(encoding="utf-8")
+    analytics_html = (vault / "site" / "analytics.html").read_text(encoding="utf-8")
+    assert expected_triad in home_html, "Home Knowledge card does not match synth.pipeline topic_*"
+    assert expected_triad in analytics_html, (
+        "Analytics Knowledge card does not match synth.pipeline topic_*"
+    )

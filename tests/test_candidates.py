@@ -17,7 +17,6 @@ from llmwiki.candidates import (
     MIRRORED_SUBDIRS,
     KeyFactsBackendError,
     _age_days,
-    _count_trusted_pages,
     _find_candidate,
     _parse_frontmatter,
     _rewrite_status,
@@ -142,49 +141,57 @@ def test_candidate_review_summary(tmp_path: Path):
     assert summary["to_review_by_kind"] == {"entities": 1, "concepts": 1}
     assert summary["to_review_stale"] == 1
     assert summary["stale_days"] == DEFAULT_STALE_DAYS
-    assert summary["trusted_entities"] == 1
-    assert summary["trusted_concepts"] == 1  # _context.md excluded
+    assert "trusted_entities" not in summary
+    assert "trusted_concepts" not in summary
     pipeline = apply_review_summary_to_pipeline(
-        {"stages": ["raw", "synthesized"], "rows": []},
+        {
+            "stages": ["raw", "synthesized"],
+            "rows": [],
+            "trusted_entities": 9,
+            "trusted_concepts": 4,
+        },
         wiki,
         now=datetime(2026, 4, 20, tzinfo=UTC),
     )
     assert "to_review" in pipeline["stages"]
     assert pipeline["to_review"] == 2
-    assert pipeline["trusted_entities"] == 1
-    assert pipeline["trusted_concepts"] == 1
+    assert "trusted_entities" not in pipeline
+    assert "trusted_concepts" not in pipeline
 
 
-# ─── #387 trusted-count regression ──────────────────────────────────
+# ─── #387 legacy trusted_* self-heal regression ──────────────────────
 # @spec: 387-pipeline-trusted-vs-topic-graph
 
 
-def test_count_trusted_pages_skips_underscore_files_and_readme(tmp_path: Path):  # @regression
-    """_count_trusted_pages counts only plain curated *.md pages, skipping _*.md and README.md."""
-    root = tmp_path / "wiki" / "entities"
-    root.mkdir(parents=True)
-    (root / "RealEntity.md").write_text("# RealEntity\n", encoding="utf-8")
-    (root / "AnotherEntity.md").write_text("# AnotherEntity\n", encoding="utf-8")
-    (root / "_context.md").write_text("folder context\n", encoding="utf-8")
-    (root / "_draft.md").write_text("WIP draft\n", encoding="utf-8")
-    (root / "README.md").write_text("entities folder readme\n", encoding="utf-8")
-
-    assert _count_trusted_pages(tmp_path / "wiki", "entities") == 2
-
-
-def test_candidate_review_summary_excludes_draft_and_readme(tmp_path: Path):  # @regression
-    """candidate_review_summary trusted_* counts exclude _*.md and README.md files."""
+def test_apply_review_summary_strips_legacy_trusted_keys(tmp_path: Path):  # @regression
+    """apply_review_summary_to_pipeline strips legacy trusted_* keys while preserving to_review* counters."""
     wiki = _mk_wiki(tmp_path)
-    (wiki / "entities" / "Alpha.md").write_text(
-        "---\ntitle: Alpha\nstatus: reviewed\n---\n\n# Alpha\n", encoding="utf-8"
+    (wiki / "candidates" / "entities" / "Pending.md").write_text(
+        "---\ntitle: Pending\ntype: entity\nstatus: pending\ncreated: 2026-04-19\n---\n\n# Pending\n",
+        encoding="utf-8",
     )
-    (wiki / "entities" / "_draft.md").write_text("WIP draft entity\n", encoding="utf-8")
-    (wiki / "entities" / "README.md").write_text("entities folder\n", encoding="utf-8")
-    (wiki / "concepts" / "_draft.md").write_text("WIP draft concept\n", encoding="utf-8")
-
-    summary = candidate_review_summary(wiki)
-    assert summary["trusted_entities"] == 1
-    assert summary["trusted_concepts"] == 0
+    pipeline = apply_review_summary_to_pipeline(
+        {
+            "stages": ["raw", "synthesized"],
+            "rows": [],
+            "trusted_entities": 12,
+            "trusted_concepts": 5,
+            "topic_entities": 3,
+            "topic_concepts": 2,
+            "topic_other": 1,
+        },
+        wiki,
+        now=datetime(2026, 4, 20, tzinfo=UTC),
+    )
+    assert "trusted_entities" not in pipeline
+    assert "trusted_concepts" not in pipeline
+    assert pipeline["to_review"] == 1
+    assert pipeline["to_review_by_kind"] == {"entities": 1}
+    assert pipeline["to_review_stale"] == 0
+    assert pipeline["stale_days"] == DEFAULT_STALE_DAYS
+    assert pipeline["topic_entities"] == 3
+    assert pipeline["topic_concepts"] == 2
+    assert pipeline["topic_other"] == 1
 
 
 # ─── is_candidate / dir helpers ──────────────────────────────────────
