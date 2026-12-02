@@ -113,14 +113,14 @@ def test_should_skip_lint_early_actionable_error() -> None:
 def test_should_not_skip_lint_on_warning_only() -> None:
     early = [
         Finding(
-            id="env.extra_graph_missing",
-            area="B",
-            message="no graph",
+            id="synth.backend_dummy",
+            area="F",
+            message="dummy backend",
             fix="fix",
             actionable=True,
             severity="warning",
-            tier=FixTier.DANGEROUS,
-            runner="install_extra:graph",
+            tier=FixTier.GUIDED,
+            runner=None,
         )
     ]
     assert should_skip_lint(error_lookup=False, early_findings=early) is False

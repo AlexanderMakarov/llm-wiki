@@ -134,8 +134,8 @@ def test_acceptance_error_match_known_extra(
         ]
     )
     out = capsys.readouterr().out.lower()
-    assert code != 0
-    assert "markitdown" in out or "add" in out or "extra" in out
+    assert code == 0
+    assert "env.extra_add_missing" in out
 
 
 def test_acceptance_yes_heals_index_sync_not_synth(

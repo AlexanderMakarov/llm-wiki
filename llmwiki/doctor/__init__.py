@@ -92,8 +92,12 @@ def _vault_unusable_reason(vault: Path | None) -> str | None:
 
 
 def _exit_for_findings(findings: list[Finding]) -> int:
-    """R8: 1 when actionable problems remain, else 0."""
-    if any(f.actionable for f in findings):
+    """R8: 1 when any ``error`` / ``warning`` finding remains, else 0.
+
+    Severity gates the exit, not ``actionable``: ``info`` findings (e.g. a
+    missing optional extra) stay healable but never fail a run on their own.
+    """
+    if any(f.severity in {"error", "warning"} for f in findings):
         return 1
     return 0
 

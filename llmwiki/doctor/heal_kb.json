@@ -124,7 +124,7 @@
       "message": "Optional [graph] extra is missing — graphify is not importable in this interpreter.",
       "fix": "Install the graph extra into this interpreter (see install hint), then retry llmwiki graph.",
       "actionable": true,
-      "severity": "warning",
+      "severity": "info",
       "tier": "dangerous",
       "runner": "install_extra:graph"
     },
@@ -176,7 +176,7 @@
       "message": "Optional [add] extra is missing — markitdown is not importable, so PDF/DOCX ingest will fail.",
       "fix": "Install the add extra into this interpreter (see install hint), then retry llmwiki add.",
       "actionable": true,
-      "severity": "warning",
+      "severity": "info",
       "tier": "dangerous",
       "runner": "install_extra:add"
     },

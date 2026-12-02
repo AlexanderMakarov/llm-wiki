@@ -378,9 +378,11 @@ python3 -m llmwiki doctor --vault /path/to/vault --check
 
 | Code | Meaning |
 |---|---|
-| `0` | Nothing actionable remains (healthy, or agreed fixes applied and re-check clean). |
-| `1` | Actionable problems remain (declined, failed, or still broken after re-check). |
+| `0` | No findings, or only `info` findings remain. |
+| `1` | An `error` or `warning` finding remains (declined, failed, or still broken after re-check). |
 | `2` | Vault/config missing or unusable (no lint / no heal menu beyond configure/init guidance). |
+
+Severity sets the exit code; a fix offer does not. A lean install without `[add]` or `[graph]` is supported: `env.extra_add_missing` and `env.extra_graph_missing` are `info` findings that doctor still offers to install, but they never fail `--check` on their own. Lint `info` findings (orphans, stale candidates, unverified claims, and similar) are listed the same way and also do not fail the exit code.
 
 Live detectors cover areas A–O (interpreter/extras, vault/config, adapters, synthesis backend, lint fold including index drift and provenance, overdue backlog, migrations, automation, site freshness, agent-kit, privacy). Catalog match and unknown-assist (`--error`) use the bundled heal KB; safe runners may apply under confirm or `--yes`, dangerous tiers (including synth) always need an explicit TTY confirm.
 
