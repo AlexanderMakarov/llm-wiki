@@ -3640,7 +3640,7 @@ def build_parser() -> argparse.ArgumentParser:
 
         Default is the heal loop (diagnose, confirm, apply, re-check). --check and --dry-run diagnose only and apply nothing. --error looks up one pasted symptom without a full lint pass first. --yes auto-applies the safe fix set only; dangerous repairs still ask on a TTY.
 
-        Exit 2 when no usable vault or wiki/ is configured; exit 1 when actionable problems remain; exit 0 when nothing actionable remains.
+        Exit 2 when no usable vault or wiki/ is configured; exit 1 when any error or warning finding remains; exit 0 when only info findings (such as a missing optional extra) or none remain.
         """,
     )
     doctor.add_argument(

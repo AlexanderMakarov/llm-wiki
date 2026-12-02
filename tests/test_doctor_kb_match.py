@@ -184,7 +184,7 @@ def test_cli_error_match_and_unknown(
             "converting .pdf needs markitdown",
         ]
     )
-    assert code == 1
+    assert code == 0
     out = capsys.readouterr().out
     assert "env.extra_add_missing" in out
 

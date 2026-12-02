@@ -18,7 +18,7 @@ import pytest
 from llmwiki.automation_status import save_status, status_path, vault_automation_log_path
 from llmwiki.automation_units import DiscoveryResult, InstalledUnit, unit_names
 from llmwiki.cli import main
-from llmwiki.doctor import DoctorMode, run_doctor
+from llmwiki.doctor import DoctorMode, run_doctor, runnable_findings
 from llmwiki.doctor.checks import (
     DETECTOR_IDS_A_TO_F,
     check_automation,
@@ -28,6 +28,7 @@ from llmwiki.doctor.checks import (
 )
 from llmwiki.doctor.kb import load_heal_kb
 from llmwiki.doctor.models import Finding
+from llmwiki.doctor.report import render_text
 from llmwiki.doctor.runners import install_automation_argv
 from llmwiki.install_hint import PythonEnv
 from llmwiki.synth.base import DummySynthesizer
@@ -107,6 +108,59 @@ def test_missing_add_extra_emits_catalog_id(
     ids = {f.id for f in findings}
     assert "env.extra_add_missing" in ids
     assert "env.extra_graph_missing" not in ids
+
+
+@pytest.mark.parametrize(
+    ("missing", "finding_id", "runner"),
+    [
+        ("markitdown", "env.extra_add_missing", "install_extra:add"),
+        ("graphify", "env.extra_graph_missing", "install_extra:graph"),
+    ],
+)
+def test_missing_extra_is_actionable_info(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    missing: str,
+    finding_id: str,
+    runner: str,
+) -> None:
+    vault = _scaffold_vault(tmp_path / "vault")
+    _patch_healthy_deps(monkeypatch)
+    monkeypatch.setattr(
+        "llmwiki.doctor.checks.find_spec",
+        lambda name: None if name == missing else object(),
+    )
+
+    findings = run_checks_a_to_f(vault, cfg={"synthesis": {"backend": "claude"}})
+    found = next(f for f in findings if f.id == finding_id)
+    assert (found.severity, found.actionable, found.runner) == ("info", True, runner)
+
+
+def test_lean_install_check_exits_0_and_extras_stay_healable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vault = _scaffold_vault(tmp_path / "vault")
+    _patch_healthy_deps(monkeypatch)
+    monkeypatch.setattr(
+        "llmwiki.doctor.checks.find_spec",
+        lambda name: None if name in {"markitdown", "graphify"} else object(),
+    )
+
+    report = run_doctor(
+        vault,
+        mode=DoctorMode.CHECK,
+        cfg={"synthesis": {"backend": "claude"}},
+    )
+    extras = {"env.extra_add_missing", "env.extra_graph_missing"}
+    assert extras <= {f.id for f in report.findings}
+    assert all(
+        f.severity == "info" for f in report.findings if f.id in extras
+    )
+    assert extras <= {f.id for f in runnable_findings(report.findings)}
+    assert report.exit_code == 0
+    text = render_text(report)
+    can_apply = text.split("— doctor can apply (with consent) —", 1)[1]
+    assert "env.extra_add_missing" in can_apply.split("— manual / guided", 1)[0]
 
 
 def test_dummy_backend_finding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
