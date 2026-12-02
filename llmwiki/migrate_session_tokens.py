@@ -280,18 +280,32 @@ def run_migration(
     )
     from llmwiki.cursor_usage_ledger import (  # noqa: PLC0415
         apply_ledger_totals_to_raw_sessions,
+        dry_run_ledger_rows,
+        purge_ledger_rows,
         sync_cursor_usage_ledger,
     )
 
     # One load + one write of usage/session-tokens.json for the whole run.
     with session_tokens_batch(vault):
         set_active_vault(vault)
-        for _line in sync_cursor_usage_ledger(
-            vault, cfg, dry_run=dry_run, force_rescan=not dry_run
-        ):
-            pass
-        if not dry_run:
-            apply_ledger_totals_to_raw_sessions(vault, dry_run=False)
+        report["ledger_status"] = list(
+            sync_cursor_usage_ledger(
+                vault, cfg, dry_run=dry_run, force_rescan=not dry_run
+            )
+        )
+        # Dry-run counts must reflect the rescan the real run would save.
+        ledger_rows = dry_run_ledger_rows(vault, cfg) if dry_run else None
+        # Purge before raw seed so stripped token_totals are not re-upserted.
+        stripped, removed = purge_ledger_rows(
+            vault, cfg, dry_run=dry_run, by_conv=ledger_rows
+        )
+        report["ledger_raw_stripped"] = stripped
+        report["ledger_removed"] = removed
+        patched, upserted = apply_ledger_totals_to_raw_sessions(
+            vault, cfg, dry_run=dry_run, by_conv=ledger_rows
+        )
+        report["ledger_raw_patched"] = patched
+        report["ledger_upserts"] = upserted
         for _line in sync_cursor_usage_api(
             vault, cfg, dry_run=dry_run, force_poll=not dry_run
         ):
@@ -341,8 +355,9 @@ def run_migration(
                 )
 
         site_dir = vault / "site"
-        changed = int(report.get("raw_upserts") or 0) + int(
-            report.get("origin_upserts") or 0
+        changed = sum(
+            int(report.get(k) or 0)
+            for k in ("raw_upserts", "origin_upserts", "ledger_upserts", "ledger_removed")
         )
         # Drop leftover all-zero stubs; then raise known from discovery (no empty stubs).
         if not dry_run:
@@ -441,19 +456,26 @@ def _coverage_from_origins_and_raw(
 
     since_by_agent: dict[str, str] = {}
     days = usage_data.get("days") if isinstance(usage_data.get("days"), dict) else {}
-    cursor_days = sorted(
-        d
-        for d, agents in days.items()
-        if isinstance(agents, dict) and "cursor_cli" in agents
-    )
-    if cursor_days:
-        since_by_agent["cursor_cli"] = cursor_days[0]
+    for agent_name in ("cursor_cli", "cursor_ide"):
+        agent_days = sorted(
+            d
+            for d, agents in days.items()
+            if isinstance(agents, dict) and agent_name in agents
+        )
+        if agent_days:
+            since_by_agent[agent_name] = agent_days[0]
     return known, since_by_agent
 
 
 def print_report(report: dict[str, Any]) -> None:
     mode = "dry-run" if report.get("dry_run") else "apply"
     print(f"session-tokens migrate ({mode}) — vault {report.get('vault')}")
+    for line in report.get("ledger_status") or []:
+        print(f"  {line}")
+    print(f"  cursor usage ledger upserts: {report.get('ledger_upserts', 0)}")
+    print(f"  cursor usage ledger raw token_totals patched: {report.get('ledger_raw_patched', 0)}")
+    print(f"  cursor usage ledger rows removed: {report.get('ledger_removed', 0)}")
+    print(f"  cursor usage ledger raw token_totals stripped: {report.get('ledger_raw_stripped', 0)}")
     print(f"  raw frontmatter upserts: {report.get('raw_upserts', 0)}")
     print(f"  raw skipped (empty totals): {report.get('raw_skipped_empty', 0)}")
     print(f"  raw token_totals patched: {report.get('raw_patched', 0)}")

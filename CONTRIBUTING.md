@@ -276,6 +276,8 @@ llmwiki processes session transcripts that may contain PII, API keys, file paths
 
 **Never hard-wrap prose at a fixed column.** One paragraph is one line, however long. Line width is the renderer's job, not the file's.
 
+**Be concise in every `.md` file** (docs, CHANGELOG, CONTRIBUTING, rules, specs, agent notes). Prefer short sentences and tight bullets; cut filler and hedges; one idea per sentence. When a paragraph grows verbose, rewrite the whole paragraph shorter — do not append clarifying clauses onto an already-long line. Tables and fenced code stay as dense as the content needs.
+
 Wrapping is fine inside fenced code blocks, tables, and anywhere the line is not prose.
 
 ## Site look and feel

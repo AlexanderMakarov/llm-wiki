@@ -990,6 +990,8 @@ Steady-state `sync` only writes session Tokens for **new or fingerprint-changed*
 2. Re-reads capable agent stores still on disk (Claude Code, Codex CLI, Cursor CLI, …) using `config.json` adapter settings, to map real turn usage into the four buckets, patch raw frontmatter when a matching session page exists, and upsert the usage file (including metrics-only rows when usage is measurable but no raw page exists). Origin sessions with empty totals are skipped the same way as raw seed.
 3. Refreshes slim public `site/session-tokens.js` (aggregates only) when the vault already has a `site/` tree — Analytics Tokens can then update without a full HTML rebuild.
 
+Before those steps: refresh the Cursor IDE ledger, purge rows the current `cursor_ide`/ledger gates reject, then upsert in-window threads (#404). The report includes ledger status/upserts/removals; `--dry-run` counts without writing.
+
 **Cursor Agent turn usage:** `store.db` message JSON does not carry input/output/cache turn fields. Install the IDE hook with `python3 -m llmwiki.cursor_token_events --install-hook` (writes a POSIX `/bin/sh` `stop` handler into `~/.cursor/` and merges `hooks.json`; or ingest Agent CLI `stream-json` via `--ingest-stream-json FILE`). Events land in `~/.cursor/llmwiki-cursor-token-events.jsonl`; sync and migrate join by `conversation_id` (= chat `agentId`). Do **not** invent totals from context-window occupancy. Prefer `--dry-run` first. See [state-persistence.md](state-persistence.md) and [UPGRADING.md](../UPGRADING.md).
 
 ```bash
