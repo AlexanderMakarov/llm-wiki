@@ -210,6 +210,7 @@ usage/
 .cursor/rules/*
 !.cursor/rules/contributing.mdc
 !.cursor/rules/awos-cursor-runtime.mdc
+!.cursor/rules/markdown-prose.mdc
 # Project slash commands (including flat AWOS `/awos-*` wrappers) must ship —
 # without them other developers cannot run the Cursor AWOS loop (#114).
 !.cursor/commands/
