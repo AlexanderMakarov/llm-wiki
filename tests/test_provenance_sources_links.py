@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from llmwiki.build import render_session
+from llmwiki.path_names import href_segment
 from llmwiki.topics import build_topic_graph
 from llmwiki.topics_page import build_topic_pages
 from llmwiki.trace import (
@@ -72,6 +73,15 @@ def test_raw_site_copy_href_flat_and_nested_docs():
     assert raw_site_copy_href("raw/docs/note.md") == "documents/note.md"
     assert (
         raw_site_copy_href("raw/docs/proj/note.md") == "documents/proj/note.md"
+    )
+
+
+def test_raw_site_copy_href_encodes_native_script_segments():
+    project = "Հայերեն"
+    filename = "փաստաթուղթ.md"
+
+    assert raw_site_copy_href(f"raw/docs/{project}/{filename}") == (
+        f"documents/{href_segment(project)}/{href_segment(filename)}"
     )
 
 

@@ -42,6 +42,7 @@ from llmwiki.categories import scan_tags
 from llmwiki.config_schedule import _load_sessions_config, active_vault, bind_vault
 from llmwiki.lint import LintOptions, UnknownRuleError, load_pages, run_lint
 from llmwiki.lint.report import render_json as render_lint_json
+from llmwiki.path_names import ensure_under_root
 from llmwiki.pipeline_lock import pipeline_lock
 from llmwiki.queue_ops import lookup_add_operation, unknown_add_operation
 from llmwiki.schema import PAGE_KINDS
@@ -612,12 +613,10 @@ def _safe_path(rel: str) -> Path | None:
         return None
     head = Path(rel).parts[0] if Path(rel).parts else ""
     base = _root() if head in {"wiki", "raw"} else SOURCE_ROOT
-    p = (base / rel).resolve()
     try:
-        p.relative_to(base.resolve())
-    except ValueError:
+        return ensure_under_root(base / rel, base)
+    except (OSError, ValueError):
         return None
-    return p
 
 
 def _is_read_page_allowed(p: Path) -> bool:
@@ -637,6 +636,8 @@ def _is_read_page_allowed(p: Path) -> bool:
         except ValueError:
             return False
     if not rel_parts:
+        return False
+    if any(part.startswith(".") for part in rel_parts):
         return False
     head = rel_parts[0]
     # Top-level allowlisted directory?

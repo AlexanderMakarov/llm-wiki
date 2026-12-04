@@ -10,6 +10,10 @@ How to upgrade between `llmwiki` releases. Most releases are drop-in (`pip insta
 
 The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderMakarov/llm-wiki/blob/main/CHANGELOG.md) — this guide focuses on "what might break".
 
+## Unreleased — native-script path and URL segments (#383)
+
+Newly minted document, project, topic, category, and synthesized-page segments keep native-script letters. Long segments keep their head and tail, and filesystem refusal falls back to a stable `doc-<hash>` name. Hrefs percent-encode the same logical segment. Existing digit-only folders are not renamed; no bulk migration is required. Windows-specific filename rules remain unsupported.
+
 ## Unreleased — Possible duplicate pages + `candidates list --json` shape (#365)
 
 `llmwiki candidates list --json` no longer returns a **top-level JSON array** of stub rows. It returns an object:

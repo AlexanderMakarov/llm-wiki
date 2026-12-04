@@ -836,6 +836,20 @@ def test_unsafe_project_or_date_is_ambiguous_and_nothing_is_written(
     assert not (vault / "wiki" / "escape").exists()
 
 
+def test_native_script_project_and_slug_are_safe_migration_segments(tmp_path: Path) -> None:
+    vault = tmp_path / "vault"
+    project = "Հայերեն"
+    slug = "փաստաթուղթ"
+    _legacy_doc(vault, slug=slug, project=project, wiki="none", state=False)
+
+    report = run_migration(vault=vault, dry_run=True, now=NOW)
+
+    assert not report["blocked"]
+    [group] = report["groups"]
+    assert group["status"] == "clear"
+    assert group["whole_raw"] == f"raw/docs/{project}/{slug}.md"
+
+
 def test_containment_check_rejects_a_target_that_resolves_outside_the_vault_roots(
     tmp_path: Path,
 ) -> None:

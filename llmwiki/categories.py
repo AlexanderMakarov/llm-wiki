@@ -24,9 +24,10 @@ Usage::
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
+
+from llmwiki.path_names import path_segment
 
 # Tag scanning lives in llmwiki.tag_utils (shared with search_facets).
 from llmwiki.tag_utils import scan_tags
@@ -129,7 +130,7 @@ def generate_dataview_categories(
     for tag, page_rels in sorted(tags.items()):
         if len(page_rels) < min_count:
             continue
-        slug = re.sub(r"[^a-z0-9_-]+", "-", tag)
+        slug = path_segment(tag.casefold()) or "category"
         path = out_dir / f"{slug}.md"
         path.write_text(dataview_page(tag), encoding="utf-8")
         written.append(path)
@@ -149,7 +150,7 @@ def generate_static_categories(
     for tag, page_rels in sorted(tags.items()):
         if len(page_rels) < min_count:
             continue
-        slug = re.sub(r"[^a-z0-9_-]+", "-", tag)
+        slug = path_segment(tag.casefold()) or "category"
         path = out_dir / f"{slug}.md"
         path.write_text(static_page(tag, page_rels, pages), encoding="utf-8")
         written.append(path)

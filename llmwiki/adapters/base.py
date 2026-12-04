@@ -11,23 +11,17 @@ class returns.
 
 from __future__ import annotations
 
-import re as _re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-# #sec-7 (#551): project slugs flow into raw/ + site/ paths. The same
-# sanitiser regex is used by build.py for project_slug rendering — keep
-# them aligned. Anything outside [A-Za-z0-9._-] gets replaced with `_`,
-# leading dots are stripped so the slug can't form a hidden directory.
-_PROJECT_SLUG_RE = _re.compile(r"[^A-Za-z0-9._-]")
+from llmwiki.path_names import path_segment
 
 
 def _safe_project_slug(raw: str) -> str:
     """Drop path traversal + non-portable characters from a project slug."""
-    s = _PROJECT_SLUG_RE.sub("_", raw)
-    s = s.lstrip(".")
+    s = path_segment(raw).lstrip(".")
     return s or "unnamed"
 
 

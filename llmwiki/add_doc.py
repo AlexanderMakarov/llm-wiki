@@ -35,6 +35,7 @@ from llmwiki.convert import _resolve_convert_config, _substitute_path_username
 from llmwiki.doc_chunking import doc_size_error
 from llmwiki.htmlmd import html_to_markdown
 from llmwiki.install_hint import install_hint, python_module_command
+from llmwiki.path_names import ensure_under_root, materialize_dir, materialize_file
 from llmwiki.slugs import derive_title, slugify
 from llmwiki.synth.pipeline import _normalise_slug
 
@@ -767,8 +768,7 @@ def resolve_write_target(
 
     Raises AddError when an explicit --project slugifies to nothing
     usable (e.g. "../.." or "†"): falling back to the raw string would
-    let a caller escape docs_dir or write a non-ASCII dirname the site
-    can't route to (_SAFE_SEG_RE)."""
+    let a caller escape docs_dir or bypass the shared segment policy."""
     base_slug = slugify(title) or "untitled"
 
     if project:
@@ -782,7 +782,7 @@ def resolve_write_target(
         proj = slug
         target = docs_dir / proj
 
-    return proj, slug, target
+    return proj, slug, ensure_under_root(target, docs_dir)
 
 
 def write_raw_doc(
@@ -794,6 +794,7 @@ def write_raw_doc(
     extra_tags: tuple[str, ...] = (),
     today: str | None = None,
     force_new: bool = False,
+    notices: list[str] | None = None,
 ) -> list[Path]:
     """Write one converted doc as a single file under raw/docs/<project>/.
 
@@ -823,16 +824,53 @@ def write_raw_doc(
     if not body.endswith("\n"):
         body += "\n"
 
-    target.mkdir(parents=True, exist_ok=True)
-    fm = _frontmatter(title, slug, proj, extra_tags, day, doc.source_label,
-                      content_sha256=content_hash, extractor=doc.extractor)
-    path = target / f"{slug}.md"
-    # Exclusive create — concurrent add must never clobber (raw/ immutability).
     try:
-        with path.open("x", encoding="utf-8") as fh:
-            fh.write(fm + body)
+        directory_source = project if project is not None else title
+        target, directory_fallback = materialize_dir(
+            docs_dir,
+            directory_source,
+            preferred_segment=proj,
+            root=docs_dir,
+        )
+        if directory_fallback:
+            proj = target.name
+            if project is None:
+                slug = proj
+            else:
+                base_slug = slugify(title) or "untitled"
+                slug = _dedupe(base_slug, lambda value: _slug_taken(target, value))
+            if notices is not None:
+                notices.append(
+                    f"filesystem refused preferred directory name; used fallback {proj!r}"
+                )
+
+        def file_content(actual_slug: str) -> str:
+            fm = _frontmatter(
+                title,
+                actual_slug,
+                proj,
+                extra_tags,
+                day,
+                doc.source_label,
+                content_sha256=content_hash,
+                extractor=doc.extractor,
+            )
+            return fm + body
+
+        path, file_fallback = materialize_file(
+            target,
+            title,
+            file_content,
+            preferred_segment=slug,
+            suffix=".md",
+            root=docs_dir,
+        )
     except FileExistsError as exc:
-        raise AddError(f"refusing to overwrite existing raw file {path}") from exc
+        raise AddError(f"refusing to overwrite existing raw file {exc.filename}") from exc
+    if file_fallback and notices is not None:
+        notices.append(
+            f"filesystem refused preferred file name; used fallback {path.name!r}"
+        )
     return [path]
 
 
@@ -922,9 +960,18 @@ def add_sources(
                 )
                 titles.append(final_title)
                 continue
-            paths = write_raw_doc(doc, docs_dir, explicit_title=title,
-                                  project=project, extra_tags=tags, today=today,
-                                  force_new=force_new)
+            fallback_notices: list[str] = []
+            paths = write_raw_doc(
+                doc,
+                docs_dir,
+                explicit_title=title,
+                project=project,
+                extra_tags=tags,
+                today=today,
+                force_new=force_new,
+                notices=fallback_notices,
+            )
+            warnings.extend(f"{src}: {notice}" for notice in fallback_notices)
             written.extend(paths)
             titles.append(final_title)
             docs.append({"title": final_title, "paths": paths})

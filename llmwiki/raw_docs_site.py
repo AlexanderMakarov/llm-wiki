@@ -25,17 +25,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from llmwiki._frontmatter import parse_frontmatter
+from llmwiki.path_names import href_segment, is_safe_segment
 from llmwiki.render.data import write_js_sidecar
 from llmwiki.trace import (
     build_source_file_index,
     format_sources_html,
     provenance_links_for_raw,
 )
-
-# Path-safe segment — same alphabet as build._safe_slug (#405). Files
-# whose relative path contains any other segment are skipped (they
-# could otherwise escape out_dir when composing output paths).
-_SAFE_SEG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 # "Doc Title (part 3/11: Section)" → "Doc Title" — kbbuilder's chunk
 # title decoration, stripped when we present chunks as one document.
@@ -82,6 +78,11 @@ class RawDocFile:
     @property
     def out_rel(self) -> str:
         """Site-relative HTML path, e.g. ``documents/grp/chunk-01.html``."""
+        return "/".join(href_segment(part) for part in PurePosixPath(self.output_rel).parts)
+
+    @property
+    def output_rel(self) -> str:
+        """Site-output path with native-script filesystem segments."""
         return f"documents/{self.rel.with_suffix('.html')}"
 
     @property
@@ -116,6 +117,7 @@ class DocEntry:
     id: str = ""              # e.g. document:proj/base-slug
     folder_parts: tuple[str, ...] = ()
     part_files: list[RawDocFile] = field(default_factory=list)
+    output_rel: str = ""       # site-output path; unlike url, not percent-encoded
 
 
 def clean_chunk_title(title: str) -> str:
@@ -139,6 +141,12 @@ def _part_sort_key(f: RawDocFile) -> tuple[str, int]:
 
 def canonical_document_url(folder_parts: tuple[str, ...], base_slug: str) -> str:
     """Site-relative path for the unified document page (#305)."""
+    output_rel = _canonical_document_output_rel(folder_parts, base_slug)
+    return "/".join(href_segment(part) for part in PurePosixPath(output_rel).parts)
+
+
+def _canonical_document_output_rel(folder_parts: tuple[str, ...], base_slug: str) -> str:
+    """Site-output path for a unified document, retaining native-script names."""
     if folder_parts:
         return f"documents/{'/'.join(folder_parts)}/{base_slug}.html"
     return f"documents/{base_slug}.html"
@@ -239,7 +247,7 @@ def scan_raw_docs(docs_dir: Path) -> list[RawDocFile]:
         rel = PurePosixPath(p.relative_to(docs_dir).as_posix())
         if any(part.startswith("_") for part in rel.parts):
             continue
-        if not all(_SAFE_SEG_RE.match(part) for part in rel.parts):
+        if not all(is_safe_segment(part) for part in rel.parts):
             continue
         try:
             text = p.read_text(encoding="utf-8")
@@ -312,6 +320,7 @@ def group_documents(files: list[RawDocFile]) -> list[DocEntry]:
                 id=document_id(folder_parts, base),
                 folder_parts=folder_parts,
                 part_files=chunks,
+                output_rel=_canonical_document_output_rel(folder_parts, base),
             ))
     entries.sort(key=lambda e: (e.date, e.title), reverse=True)
     return entries
@@ -751,14 +760,14 @@ def render_document_pages(
             + body
             + page_foot(prefix)
         )
-        out_path = out_dir / Path(*entry.url.split("/"))
+        out_path = out_dir / Path(*entry.output_rel.split("/"))
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(page, encoding="utf-8")
         written.append(out_path)
 
         for i, part in enumerate(entry.part_files, start=1):
             # Sibling .md copy for FR2 (raw) Sources fallback.
-            md_dest = out_dir / Path(*part.out_rel.split("/"))
+            md_dest = out_dir / Path(*part.output_rel.split("/"))
             md_dest = md_dest.with_suffix(".md")
             md_dest.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -766,7 +775,7 @@ def render_document_pages(
             except OSError:
                 pass
 
-            if part.out_rel == entry.url:
+            if part.output_rel == entry.output_rel:
                 continue
             # Non-canonical part URL → stub only (no duplicate article body).
             anchor = anchors[i - 1] if i - 1 < len(anchors) else part_anchor_id(i)
@@ -776,7 +785,7 @@ def render_document_pages(
                 part_label=f"{entry.title} (part {i})",
                 doc_title=entry.title,
             )
-            stub_path = out_dir / Path(*part.out_rel.split("/"))
+            stub_path = out_dir / Path(*part.output_rel.split("/"))
             stub_path.parent.mkdir(parents=True, exist_ok=True)
             stub_path.write_text(stub_html, encoding="utf-8")
             written.append(stub_path)

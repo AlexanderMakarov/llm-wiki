@@ -24,6 +24,7 @@ import pytest
 from llmwiki import REPO_ROOT
 from llmwiki.mcp.server import (
     _is_read_page_allowed,
+    _safe_path,
     tool_wiki_read_page,
 )
 
@@ -68,6 +69,18 @@ def test_blocked_paths_rejected(rel: str):
         f"{rel!r} should NOT be readable via MCP — it leaks "
         f"sensitive host info or source code"
     )
+
+
+def test_safe_path_rejects_traversal_and_accepts_native_script_segments():
+    assert _safe_path("../outside.md") is None
+    native_path = _safe_path("wiki/Հայերեն.md")
+    assert native_path is not None
+    assert native_path.parent.name == "wiki"
+    assert native_path.name == "Հայերեն.md"
+
+
+def test_nested_dotfiles_are_not_readable():
+    assert not _is_read_page_allowed(REPO_ROOT / "wiki" / ".secret.md")
 
 
 # ─── tool_wiki_read_page integration ───────────────────────────────────

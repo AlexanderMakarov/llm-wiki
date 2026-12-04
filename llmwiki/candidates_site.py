@@ -39,6 +39,7 @@ from llmwiki.candidates_near_match import (
 )
 from llmwiki.dismissal_ledger import ledger_path, upsert_keep_distinct
 from llmwiki.page_merge import merge_pages
+from llmwiki.path_names import href_segment
 from llmwiki.synth.base import BaseSynthesizer
 from llmwiki.topics import (
     DuplicatePagePair,
@@ -94,8 +95,9 @@ def _duplicate_page_href(kind: str, title: str, slug: str) -> str:
     topic pages under ``topics/``.
     """
     if kind == "projects":
-        return f"projects/{slug}.html"
-    return f"topics/{topic_slug(title or slug)}.html"
+        return f"projects/{href_segment(f'{slug}.html')}"
+    topic = topic_slug(title or slug)
+    return f"topics/{href_segment(f'{topic}.html')}"
 
 
 def duplicate_pair_payload(pair: DuplicatePagePair) -> dict[str, Any]:

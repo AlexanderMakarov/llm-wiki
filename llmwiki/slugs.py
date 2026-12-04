@@ -1,26 +1,15 @@
 """Shared slug + title derivation for added documents (issue #16).
 
 Canonical slug rules for document ingestion: prefer real content headings, strip site-name suffixes,
-transliterate Cyrillic instead of collapsing to a junk fallback, and emit only site-safe ASCII
-(subset of raw_docs_site._SAFE_SEG_RE).
+and retain readable Unicode letters in safe path segments.
 """
 
 from __future__ import annotations
 
 import re
-import unicodedata
 from urllib.parse import urlparse
 
-# Russian → Latin. Enough for the observed failure case where
-# Russian document titles slugging to ''); other scripts fall through
-# NFKD folding and, if nothing survives, the caller's next candidate.
-_CYRILLIC = {
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo",
-    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
-    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
-    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
-    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
-}
+from llmwiki.path_names import path_segment
 
 _BOILERPLATE_HEADINGS = frozenset({"source: external", "document", "untitled", "home"})
 
@@ -35,15 +24,11 @@ _WORKSPACE_MARKERS = ("draft", "production", "Desktop")
 
 
 def slugify(text: str, max_len: int = 80) -> str:
-    """Kebab-case ASCII slug. Returns '' when nothing survives —
-    callers fall to their next title candidate, never a junk literal."""
-    s = text.lower()
-    s = "".join(_CYRILLIC.get(ch, ch) for ch in s)
-    s = unicodedata.normalize("NFKD", s)
-    s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    s = re.sub(r"^https?://", "", s)
-    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
-    return s[:max_len].rstrip("-")
+    """Return a case-folded safe path segment, or ``""`` when unusable."""
+    segment = path_segment(text.casefold())
+    if max_len == 80:
+        return segment
+    return segment[:max_len].rstrip("-")
 
 
 def project_slug_from_encoded_dir(name: str) -> str:
