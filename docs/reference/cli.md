@@ -137,6 +137,8 @@ Default outcome: raw file(s) written, synth-pending refreshed, site rebuilt. No 
 
 Stdin (`add -`) and MCP `content` use the piped-text conversion path: frontmatter `source: "piped"` (never a `/tmp/…` provenance). Prefer `--title` for stdin; otherwise title derives from the first heading / body start.
 
+New path and URL segments keep native-script letters. Long segments retain their head and tail; if the filesystem refuses a preferred name, add retries with a stable `doc-<hash>` segment and reports the fallback. Windows-specific filename rules are not supported.
+
 **Source-layer guardrail:** pass the user's exact path, URL, or text. Do not reconstruct input from `wiki/sources/` or other derived pages unless the user asked.
 
 ### Flags
@@ -378,9 +380,11 @@ python3 -m llmwiki doctor --vault /path/to/vault --check
 
 | Code | Meaning |
 |---|---|
-| `0` | Nothing actionable remains (healthy, or agreed fixes applied and re-check clean). |
-| `1` | Actionable problems remain (declined, failed, or still broken after re-check). |
+| `0` | No findings, or only `info` findings remain. |
+| `1` | An `error` or `warning` finding remains (declined, failed, or still broken after re-check). |
 | `2` | Vault/config missing or unusable (no lint / no heal menu beyond configure/init guidance). |
+
+Severity sets the exit code; a fix offer does not. A lean install without `[add]` or `[graph]` is supported: `env.extra_add_missing` and `env.extra_graph_missing` are `info` findings that doctor still offers to install, but they never fail `--check` on their own. Lint `info` findings (orphans, stale candidates, unverified claims, and similar) are listed the same way and also do not fail the exit code.
 
 Live detectors cover areas A–O (interpreter/extras, vault/config, adapters, synthesis backend, lint fold including index drift and provenance, overdue backlog, migrations, automation, site freshness, agent-kit, privacy). Catalog match and unknown-assist (`--error`) use the bundled heal KB; safe runners may apply under confirm or `--yes`, dangerous tiers (including synth) always need an explicit TTY confirm.
 
@@ -989,6 +993,8 @@ Steady-state `sync` only writes session Tokens for **new or fingerprint-changed*
 1. Seeds the usage file from existing `raw/sessions/*.md` when `token_totals` has at least one non-zero bucket (agent from frontmatter tags such as `cursor-cli` / `claude-code`, after loading the full adapter registry). All-zero / missing totals are skipped — they do not inflate coverage `known`. Sessions that sync would filter (lookback / headless / subagents) still count when they have measurable usage — same metrics-without-raw policy as steady-state `sync`.
 2. Re-reads capable agent stores still on disk (Claude Code, Codex CLI, Cursor CLI, …) using `config.json` adapter settings, to map real turn usage into the four buckets, patch raw frontmatter when a matching session page exists, and upsert the usage file (including metrics-only rows when usage is measurable but no raw page exists). Origin sessions with empty totals are skipped the same way as raw seed.
 3. Refreshes slim public `site/session-tokens.js` (aggregates only) when the vault already has a `site/` tree — Analytics Tokens can then update without a full HTML rebuild.
+
+Before those steps: refresh the Cursor IDE ledger, purge rows the current `cursor_ide`/ledger gates reject, then upsert in-window threads (#404). The report includes ledger status/upserts/removals; `--dry-run` counts without writing.
 
 **Cursor Agent turn usage:** `store.db` message JSON does not carry input/output/cache turn fields. Install the IDE hook with `python3 -m llmwiki.cursor_token_events --install-hook` (writes a POSIX `/bin/sh` `stop` handler into `~/.cursor/` and merges `hooks.json`; or ingest Agent CLI `stream-json` via `--ingest-stream-json FILE`). Events land in `~/.cursor/llmwiki-cursor-token-events.jsonl`; sync and migrate join by `conversation_id` (= chat `agentId`). Do **not** invent totals from context-window occupancy. Prefer `--dry-run` first. See [state-persistence.md](state-persistence.md) and [UPGRADING.md](../UPGRADING.md).
 

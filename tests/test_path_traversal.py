@@ -54,6 +54,9 @@ def test_safe_slug_rejects_unsafe_input(bad):
     "1234",
     "_underscore",
     ".dotprefix",
+    "Հայերեն",
+    "中文-标题",
+    "café",
 ])
 def test_safe_slug_accepts_safe_input(good):
     assert _safe_slug(good, fallback="_X") == good
@@ -64,10 +67,8 @@ def test_safe_slug_strips_quotes():
     assert _safe_slug("'single'") == "single"
 
 
-def test_safe_slug_handles_unicode_by_rejecting():
-    # Unicode chars (CJK / emoji) are outside [A-Za-z0-9._-] → fallback.
-    # This is conservative; safe Unicode handling is out-of-scope.
-    assert _safe_slug("日本語") == "_unknown"
+def test_safe_slug_accepts_native_script_and_rejects_unicode_symbols():
+    assert _safe_slug("日本語") == "日本語"
     assert _safe_slug("project🦀") == "_unknown"
 
 

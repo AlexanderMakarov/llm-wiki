@@ -20,7 +20,6 @@ session's wikilink set + compiled ``site_url`` + title).
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
@@ -31,6 +30,7 @@ from typing import Any
 from llmwiki.candidates import discarded_names
 from llmwiki.dismissal_ledger import is_keep_distinct_pair
 from llmwiki.graph import WIKI_DIR, scan_pages
+from llmwiki.path_names import href_segment, path_segment
 from llmwiki.topics_consolidate import load_cache
 from llmwiki.wikilinks import build_page_alias_map, norm_page_key, strip_anchor
 
@@ -40,13 +40,9 @@ from llmwiki.wikilinks import build_page_alias_map, norm_page_key, strip_anchor
 # (Markdown vs Markitdown 0.89, kbbuilder vs code-kbbuilder 0.78).
 _DEFAULT_SIMILARITY = 0.90
 
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
-
-
 def topic_slug(name: str) -> str:
     """Filesystem-safe slug for a topic page (``topics/<slug>.html``)."""
-    s = _SLUG_RE.sub("-", name.strip().lower()).strip("-")
-    return s or "topic"
+    return path_segment(name.casefold()) or "topic"
 
 
 @dataclass
@@ -843,7 +839,7 @@ def build_topic_graph(
             # `topic`, so `type` alone can't group the graph — `kind` is what
             # the viewer's Cluster control partitions on.
             "kind": page.kind if page else KIND_OTHER,
-            "site_url": f"topics/{t.slug}.html",
+            "site_url": f"topics/{href_segment(f'{t.slug}.html')}",
             "session_count": t.count,
             "degree": degree.get(t.canonical, 0),
             "aliases": sorted(t.aliases),

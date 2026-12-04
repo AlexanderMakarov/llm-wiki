@@ -21,11 +21,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from llmwiki.adapters.settings import adapter_enabled_flag
 from llmwiki.cursor_token_usage import map_cursor_usage_to_claude_usage
 from llmwiki.cursor_usage_api import conversation_has_hook_usage
+from llmwiki.sync.lookback import resolve_effective_since
 from llmwiki.usage import usage_dir
 
 CACHE_NAME = "cursor-usage-ledger-cache.json"
+FINGERPRINT_PREFIX = "cursor-usage-ledger:"
+_LEDGER_AGENT = "cursor_ide"
 _VOLATILE_TTL_SECONDS = 60.0
 _BUCKET_KEYS = ("input", "cache_creation", "cache_read", "output")
 
@@ -51,6 +55,25 @@ def resolve_cursor_usage_ledger_enabled(config: Mapping[str, Any] | None) -> boo
         if text in ("1", "true", "on", "yes"):
             return True
     return True
+
+
+def _cursor_ide_disabled(config: Mapping[str, Any] | None) -> bool:
+    cfg = dict(config) if isinstance(config, Mapping) else None
+    return adapter_enabled_flag(cfg, _LEDGER_AGENT) is False
+
+
+def ledger_gate(config: Mapping[str, Any] | None) -> tuple[bool, datetime | None]:
+    """Return ``(active, since)`` for ledger upserts under vault settings.
+
+    Inactive when ``cursor_usage_ledger`` is off or ``adapters.cursor_ide`` is
+    explicitly disabled. ``since`` is the durable ``cursor_ide`` lookback
+    (``adapters.cursor_ide.since`` → ``filters.since``); ``None`` = unlimited.
+    Raises :class:`ValueError` on an invalid lookback date.
+    """
+    if not resolve_cursor_usage_ledger_enabled(config) or _cursor_ide_disabled(config):
+        return False, None
+    cfg = dict(config) if isinstance(config, Mapping) else None
+    return True, resolve_effective_since(None, cfg, _LEDGER_AGENT)
 
 
 def global_vscdb_path() -> Path:
@@ -278,6 +301,12 @@ def sync_cursor_usage_ledger(
     """Refresh ``usage/cursor-usage-ledger-cache.json`` from global ``state.vscdb``."""
     if not resolve_cursor_usage_ledger_enabled(config):
         return []
+    if _cursor_ide_disabled(config):
+        return ["cursor usage ledger: skipped (cursor_ide adapter disabled)"]
+    try:
+        ledger_gate(config)
+    except ValueError as e:
+        return [f"cursor usage ledger: skipped (invalid cursor_ide lookback: {e})"]
     db_path = global_vscdb_path()
     if not db_path.is_file():
         return ["cursor usage ledger: global state.vscdb not found (skipped)"]
@@ -296,6 +325,26 @@ def sync_cursor_usage_ledger(
     save_cache(vault, scanned)
     n = len(scanned.get("by_conversation") or {})
     return [f"cursor usage ledger: merged {n} composer thread(s) with tokens"]
+
+
+def dry_run_ledger_rows(
+    vault: Path, config: Mapping[str, Any] | None
+) -> dict[str, Any] | None:
+    """``by_conversation`` a forced rescan would save, without writing the cache.
+
+    ``None`` means the real run would keep the on-disk cache (ledger gated off,
+    no ``state.vscdb``, or the DB is unchanged since the last saved scan).
+    """
+    try:
+        active, _since = ledger_gate(config)
+    except ValueError:
+        return None
+    db_path = global_vscdb_path()
+    if not active or not db_path.is_file() or _db_unchanged(load_cache(vault), db_path):
+        return None
+    scanned = _volatile_get(db_path) or scan_global_vscdb(db_path)
+    by_conv = scanned.get("by_conversation")
+    return by_conv if isinstance(by_conv, dict) else {}
 
 
 def ledger_totals_for_conversation(vault: Path, conversation_id: str) -> dict[str, int] | None:
@@ -350,30 +399,107 @@ def conversation_has_ledger_usage(vault: Path, conversation_id: str) -> bool:
     return ledger_totals_for_conversation(vault, conversation_id) is not None
 
 
-def _last_activity_from_ledger_row(row: Mapping[str, Any]) -> str:
+def _last_activity_from_ledger_row(row: Mapping[str, Any]) -> str | None:
+    """Header ``lastUpdatedAt`` as ISO, or ``None`` when the row is undated."""
     try:
         ms = int(row.get("last_updated_ms") or 0)
     except (TypeError, ValueError):
         ms = 0
     if ms > 0:
         return datetime.fromtimestamp(ms / 1000.0, tz=UTC).isoformat()
-    return datetime.now(UTC).isoformat()
+    return None
+
+
+def _in_window(last_activity: str | None, since: datetime | None) -> bool:
+    """Undated activity never counts as current, even without a lookback."""
+    if not last_activity:
+        return False
+    text = last_activity.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        ts = datetime.fromisoformat(text)
+    except ValueError:
+        return False
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=UTC)
+    return since is None or ts >= since
+
+
+def _iter_ledger_buckets(by_conv: Mapping[str, Any]):
+    """Yield ``(session_key, bucket, row)`` for measurable cache rows."""
+    for session_key, row in sorted(by_conv.items()):
+        if not isinstance(session_key, str) or not session_key.strip():
+            continue
+        if not isinstance(row, Mapping):
+            continue
+        totals = row.get("totals")
+        if not isinstance(totals, Mapping):
+            continue
+        bucket = {k: int(totals.get(k) or 0) for k in _BUCKET_KEYS}
+        if not any(bucket.values()):
+            continue
+        yield session_key.strip(), bucket, row
+
+
+def _resolve_ledger_row(
+    row: Mapping[str, Any], raw_path: Path | None
+) -> tuple[str, dict[str, Any], str, str | None]:
+    """Return ``(raw_text, raw_meta, agent, last_activity)`` for one ledger row.
+
+    Activity is the raw session's ``ended``/``started``/``date`` when present,
+    else the Composer header timestamp, else ``None`` (undated).
+    """
+    from llmwiki._frontmatter import parse_frontmatter  # noqa: PLC0415
+    from llmwiki.migrate_session_tokens import _adapter_name_from_meta  # noqa: PLC0415
+
+    text = ""
+    meta: dict[str, Any] = {}
+    agent = _LEDGER_AGENT
+    last_activity = _last_activity_from_ledger_row(row)
+    if raw_path is not None:
+        try:
+            text = raw_path.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        if text:
+            meta, _body = parse_frontmatter(text)
+            for key in ("ended", "started", "date"):
+                val = meta.get(key)
+                if isinstance(val, str) and val.strip():
+                    last_activity = val.strip()
+                    break
+            resolved = _adapter_name_from_meta(meta)
+            if resolved in ("cursor_ide", "cursor_cli"):
+                agent = resolved
+    return text, meta, agent, last_activity
 
 
 def apply_ledger_totals_to_raw_sessions(
     vault: Path,
+    config: Mapping[str, Any] | None,
     *,
     dry_run: bool = False,
+    by_conv: Mapping[str, Any] | None = None,
 ) -> tuple[int, int]:
-    """Upsert ledger totals for ``sessionId`` keys; hook JSONL still wins."""
-    from llmwiki._frontmatter import parse_frontmatter  # noqa: PLC0415
+    """Upsert ledger totals for ``sessionId`` keys; hook JSONL still wins.
+
+    Gated by :func:`ledger_gate`: nothing is written when the ledger or the
+    ``cursor_ide`` adapter is disabled, and rows whose activity is undated or
+    before the ``cursor_ide`` lookback are skipped. ``dry_run`` counts what
+    would be patched / upserted without writing. ``by_conv`` replaces the
+    on-disk cache rows (see :func:`dry_run_ledger_rows`).
+    """
     from llmwiki.adapters import discover_all  # noqa: PLC0415
     from llmwiki.cursor_usage_api import _raw_paths_by_session_id  # noqa: PLC0415
-    from llmwiki.migrate_session_tokens import (  # noqa: PLC0415
-        _adapter_name_from_meta,
-        _last_activity_from_meta,
-        patch_raw_token_totals,
-    )
+    from llmwiki.migrate_session_tokens import patch_raw_token_totals  # noqa: PLC0415
+
+    try:
+        active, since = ledger_gate(config)
+    except ValueError:
+        return 0, 0
+    if not active:
+        return 0, 0
 
     discover_all()
     from llmwiki.session_tokens_usage import (  # noqa: PLC0415
@@ -381,67 +507,41 @@ def apply_ledger_totals_to_raw_sessions(
         upsert_session_tokens,
     )
 
-    cache = load_cache(vault)
-    by_conv = cache.get("by_conversation")
-    if not isinstance(by_conv, dict) or not by_conv:
+    if by_conv is None:
+        by_conv = load_cache(vault).get("by_conversation")
+    if not isinstance(by_conv, Mapping) or not by_conv:
         return 0, 0
 
     raw_by_sid = _raw_paths_by_session_id(vault / "raw" / "sessions")
     patched = upserted = 0
     site_dir = vault / "site"
 
-    for session_key, row in sorted(by_conv.items()):
-        if not isinstance(session_key, str) or not session_key.strip():
-            continue
-        session_key = session_key.strip()
-        if not isinstance(row, Mapping):
-            continue
+    for session_key, bucket, row in _iter_ledger_buckets(by_conv):
         if conversation_has_hook_usage(session_key):
             continue
-        totals = row.get("totals")
-        if not isinstance(totals, Mapping):
-            continue
-        bucket = {
-            "input": int(totals.get("input") or 0),
-            "cache_creation": int(totals.get("cache_creation") or 0),
-            "cache_read": int(totals.get("cache_read") or 0),
-            "output": int(totals.get("output") or 0),
-        }
-        if not any(bucket.values()):
-            continue
-
         raw_path = raw_by_sid.get(session_key)
         in_raw = raw_path is not None
         metrics_only = not in_raw
-        last_activity = _last_activity_from_ledger_row(row)
+        text, meta, agent, last_activity = _resolve_ledger_row(row, raw_path)
+        if last_activity is None or not _in_window(last_activity, since):
+            continue
 
-        agent = "cursor_ide"
-        if raw_path is not None:
-            try:
-                text = raw_path.read_text(encoding="utf-8")
-            except OSError:
-                text = ""
-            if text:
-                meta, _body = parse_frontmatter(text)
-                last_activity = _last_activity_from_meta(meta, raw_path.stat().st_mtime)
-                resolved = _adapter_name_from_meta(meta)
-                if resolved in ("cursor_ide", "cursor_cli"):
-                    agent = resolved
-                existing_line = meta.get("token_totals")
-                if existing_line is None or not str(existing_line).strip():
-                    if dry_run:
+        if raw_path is not None and text:
+            existing_line = meta.get("token_totals")
+            if existing_line is None or not str(existing_line).strip():
+                if dry_run:
+                    patched += 1
+                else:
+                    new_text = patch_raw_token_totals(text, bucket)
+                    if new_text != text:
+                        raw_path.write_text(new_text, encoding="utf-8")
                         patched += 1
-                    else:
-                        new_text = patch_raw_token_totals(text, bucket)
-                        if new_text != text:
-                            raw_path.write_text(new_text, encoding="utf-8")
-                            patched += 1
 
         if dry_run:
             upserted += 1
             continue
 
-        fp = f"cursor-usage-ledger:{session_key}:{json.dumps(bucket, sort_keys=True)}"
+        fp = f"{FINGERPRINT_PREFIX}{session_key}:{json.dumps(bucket, sort_keys=True)}"
         if upsert_session_tokens(
             vault,
             session_key=session_key,
@@ -457,6 +557,90 @@ def apply_ledger_totals_to_raw_sessions(
     if upserted and site_dir.is_dir() and not dry_run:
         emit_session_tokens_sidecar(vault, site_dir)
     return patched, upserted
+
+
+def purge_ledger_rows(
+    vault: Path,
+    config: Mapping[str, Any] | None,
+    *,
+    dry_run: bool = False,
+    by_conv: Mapping[str, Any] | None = None,
+) -> tuple[int, int]:
+    """Remove ledger-sourced Tokens the current gates would no longer write.
+
+    With the gate inactive, every stub whose fingerprint starts with
+    :data:`FINGERPRINT_PREFIX` is dropped. With it active, only cache rows the
+    lookback rejects are dropped: a ledger-fingerprinted stub, or a
+    ``cursor_ide`` stub whose totals equal the cached bucket. A stub absent
+    from the cache is kept, since an empty or partial scan (locked or drifted
+    ``state.vscdb``, pruned chats) is not a rejection. Raw ``token_totals``
+    equal to a rejected bucket are stripped so the raw seed pass does not
+    re-add them. ``by_conv`` replaces the on-disk cache rows. Returns
+    ``(raw_stripped, sessions_removed)``.
+    """
+    from llmwiki.cursor_usage_api import _raw_paths_by_session_id  # noqa: PLC0415
+    from llmwiki.migrate_session_tokens import remove_raw_token_totals  # noqa: PLC0415
+    from llmwiki.session_tokens_usage import (  # noqa: PLC0415
+        load_session_tokens,
+        rebuild_aggregates_from_sessions,
+        save_session_tokens,
+    )
+    from llmwiki.viz_tokens import parse_token_totals  # noqa: PLC0415
+
+    try:
+        active, since = ledger_gate(config)
+    except ValueError:
+        return 0, 0
+
+    if by_conv is None:
+        by_conv = load_cache(vault).get("by_conversation")
+    if not isinstance(by_conv, Mapping):
+        by_conv = {}
+
+    raw_by_sid = _raw_paths_by_session_id(vault / "raw" / "sessions")
+    keep: set[str] = set()
+    rejected: dict[str, dict[str, int]] = {}
+    raw_stripped = 0
+    for session_key, bucket, row in _iter_ledger_buckets(by_conv):
+        raw_path = raw_by_sid.get(session_key)
+        text, meta, _agent, last_activity = _resolve_ledger_row(row, raw_path)
+        if active and _in_window(last_activity, since):
+            keep.add(session_key)
+            continue
+        rejected[session_key] = bucket
+        if raw_path is None or not text or parse_token_totals(meta) != bucket:
+            continue
+        raw_stripped += 1
+        if not dry_run:
+            raw_path.write_text(remove_raw_token_totals(text), encoding="utf-8")
+
+    data = load_session_tokens(vault)
+    sessions = data.get("sessions")
+    if not isinstance(sessions, dict):
+        return raw_stripped, 0
+    drop: list[str] = []
+    for key, stub in sessions.items():
+        if not isinstance(stub, dict) or key in keep:
+            continue
+        fp = str(stub.get("fingerprint") or "")
+        if fp.startswith(FINGERPRINT_PREFIX) and (not active or key in rejected):
+            drop.append(key)
+            continue
+        bucket = rejected.get(key)
+        if bucket is None or stub.get("agent") != _LEDGER_AGENT:
+            continue
+        stub_totals = stub.get("totals")
+        if not isinstance(stub_totals, Mapping):
+            continue
+        if {k: int(stub_totals.get(k) or 0) for k in _BUCKET_KEYS} == bucket:
+            drop.append(key)
+    if drop and not dry_run:
+        for key in drop:
+            del sessions[key]
+        rebuild_aggregates_from_sessions(data)
+        data["updated_at"] = datetime.now(UTC).isoformat()
+        save_session_tokens(vault, data)
+    return raw_stripped, len(drop)
 
 
 def bubble_token_usage_record(rec: Mapping[str, Any]) -> dict[str, int] | None:

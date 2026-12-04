@@ -161,7 +161,7 @@ started: 2026-01-01T00:00:00+00:00
     (tmp_path / "usage" / "cursor-usage-ledger-cache.json").write_text(
         json.dumps(cache), encoding="utf-8"
     )
-    patched, upserted = apply_ledger_totals_to_raw_sessions(tmp_path)
+    patched, upserted = apply_ledger_totals_to_raw_sessions(tmp_path, {})
     assert patched == 1
     assert upserted == 1
     assert "token_totals:" in raw.read_text(encoding="utf-8")

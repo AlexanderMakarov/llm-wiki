@@ -1,7 +1,7 @@
 # Functional Specification: `llmwiki doctor` — heal the install and vault until sound
 
 - **Roadmap Item:** Guided health check — `llmwiki doctor` (#110)
-- **Status:** Completed (amended 2026-10-13: heal loop, not read-only reporter)
+- **Status:** Completed (amended 2026-10-13: heal loop, not read-only reporter; amended 2026-12-02: severity-gated exit, #418)
 - **Author:** Aleksandr Makarov
 - **Issue:** [#110](https://github.com/AlexanderMakarov/llm-wiki/issues/110)
 - **Date:** 2026-10-12 (amended 2026-10-13)
@@ -23,7 +23,7 @@ Doctor’s bundled catalog is organized by these areas. Each area may have many 
 | # | Area | What doctor looks for | Example failure themes (from product + issues) |
 |---|------|------------------------|--------------------------------------------------|
 | A | **Install & interpreter** | Which Python runs `llmwiki`, how it was reached, whether the distribution name/install path matches docs | Wrong/missing PyPI name (`llm-wiki` vs `llm-wiki-plus`, #210); Homebrew tap missing (#212); editable checkout vs wheel; uv venv without `pip`; multiple Pythons |
-| B | **Optional extras** | Whether `[add]`, `[graph]`, `[e2e]` (and aliases) import in *this* interpreter; install into this interpreter when confirmed | PDF/docx add dies without converters (#169); graph without `[graph]`; e2e-only deps |
+| B | **Optional extras** | Whether `[add]`, `[graph]`, `[e2e]` (and aliases) import in *this* interpreter; install into this interpreter when confirmed. A missing extra is an `info` finding: lean installs are legitimate and do not fail the exit code | PDF/docx add dies without converters (#169); graph without `[graph]`; e2e-only deps |
 | C | **Config & vault binding** | Which `config.json` loaded; vault root; wiki present; settings parse | No `vault.default_path` / missing wiki (exit 2); clone mistaken for vault; settings unreadable |
 | D | **Session sources / adapters** | Which adapters are present vs enabled; store paths visible; sync readiness | Core vs contrib surprise (#182); missing store; quarantine backlog |
 | E | **Ingest / `add`** | Readiness to land documents; run converter install or guided add repairs when confirmed | Missing markitdown/trafilatura; known add/MCP failure patterns (#286) |
@@ -106,8 +106,8 @@ Doctor’s bundled catalog is organized by these areas. Each area may have many 
 - **As a** script author, **I want** reliable exit codes in check/heal runs, **so that** automation can gate — without making exit codes the product’s focus.
   - **Acceptance Criteria:**
     - [ ] Exit **2** when vault/config is missing or unusable.
-    - [ ] Exit **1** when actionable problems remain (declined, failed, or still broken after re-check).
-    - [ ] Exit **0** when nothing actionable remains (healthy, or all agreed fixes applied and re-check clean).
+    - [ ] Exit **1** when any `error` or `warning` finding remains (declined, failed, or still broken after re-check).
+    - [ ] Exit **0** when no findings or only `info` findings remain. Severity gates the exit; `actionable` only means doctor can suggest or run a fix, including for `info` findings.
 
 ### R9 — Hard stop without a vault
 
@@ -149,3 +149,7 @@ Doctor’s bundled catalog is organized by these areas. Each area may have many 
 - `--yes-all` that skips confirms for dangerous tiers (unless added later)
 - Other Phase 2 roadmap items (#109, etc.)
 - Changing `llmwiki lint`’s own default exit policy when invoked alone
+
+## Change Log
+
+- **2026-12-02 (#418):** R8 exit codes follow severity, not `actionable`: `error` / `warning` → 1, none or only `info` → 0, unusable vault → 2. `actionable` means doctor can suggest or run a fix, for any severity. Area B: missing `[add]` / `[graph]` extras (`env.extra_add_missing`, `env.extra_graph_missing`) are `info` findings that keep their install runners, so a lean install passes `--check`. Lint `info` findings (orphans, stale candidates, unverified claims, and similar) are listed but do not fail the exit code.

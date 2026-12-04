@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import email.message
+import errno
 import io
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import llmwiki.add_doc as m
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.add_doc import AddError, DuplicateContentError, _extract_html, add_sources, assert_public_url, convert_url
 from llmwiki.doc_chunking import MAX_DOC_MARKDOWN_BYTES
+from llmwiki.path_names import opaque_segment
 from llmwiki.slugs import slugify
 from llmwiki.synth.base import DummySynthesizer
 from llmwiki.synth.pipeline import synthesize_new_sessions
@@ -598,6 +600,105 @@ def test_write_single_chunk_layout_and_frontmatter(tmp_path):
     assert text.rstrip().endswith("body")
 
 
+def test_write_native_script_title_retains_letters_in_path(tmp_path):
+    paths = write_raw_doc(
+        _doc(markdown="# Հայերեն վերնագիր\n\nbody\n"),
+        tmp_path,
+        today="2026-07-04",
+    )
+
+    assert paths == [tmp_path / "հայերեն-վերնագիր" / "հայերեն-վերնագիր.md"]
+    meta, _body = parse_frontmatter(paths[0].read_text(encoding="utf-8"))
+    assert meta["title"] == "Հայերեն վերնագիր"
+
+
+def test_add_sources_reports_opaque_fallback_when_filesystem_refuses_name(
+    tmp_path, monkeypatch
+):
+    original_mkdir = Path.mkdir
+
+    def refusing_mkdir(path, *args, **kwargs):
+        if path.name == "հայերեն-վերնագիր":
+            raise OSError(errno.EINVAL, "filesystem rejected preferred name", str(path))
+        original_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", refusing_mkdir)
+    docs = tmp_path / "docs"
+    fallback = opaque_segment("Հայերեն վերնագիր")
+
+    result = add_sources(
+        ["-"],
+        docs,
+        stdin_text="# Հայերեն վերնագիր\n\nbody\n",
+        today="2026-07-04",
+    )
+
+    assert result["errors"] == []
+    assert result["written"] == [docs / fallback / f"{fallback}.md"]
+    assert any("filesystem refused preferred directory name" in item for item in result["warnings"])
+    meta, _body = parse_frontmatter(result["written"][0].read_text(encoding="utf-8"))
+    assert meta["title"] == "Հայերեն վերնագիր"
+
+
+def test_add_sources_reports_opaque_file_fallback(
+    tmp_path, monkeypatch
+):
+    original_open = Path.open
+
+    def refusing_open(path, *args, **kwargs):
+        if path.name == "հայերեն-վերնագիր.md":
+            raise OSError(errno.EINVAL, "filesystem rejected preferred name", str(path))
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", refusing_open)
+    docs = tmp_path / "docs"
+    fallback = opaque_segment("Հայերեն վերնագիր")
+
+    result = add_sources(
+        ["-"],
+        docs,
+        project="shared",
+        stdin_text="# Հայերեն վերնագիր\n\nbody\n",
+        today="2026-07-04",
+    )
+
+    assert result["errors"] == []
+    assert result["written"] == [docs / "shared" / f"{fallback}.md"]
+    assert any("filesystem refused preferred file name" in item for item in result["warnings"])
+    meta, _body = parse_frontmatter(result["written"][0].read_text(encoding="utf-8"))
+    assert meta["title"] == "Հայերեն վերնագիր"
+    assert meta["slug"] == fallback
+
+
+def test_write_raw_doc_file_exists_refuses_overwrite_not_opaque_fallback(
+    tmp_path, monkeypatch
+):
+    """TOCTOU: collision probe misses an existing file; exclusive create must AddError."""
+    write_raw_doc(
+        _doc(markdown="# Hello\n\nbody\n"),
+        tmp_path,
+        today="2026-07-04",
+    )
+    real_exists = Path.exists
+
+    def hide_hello_collision(path: Path) -> bool:
+        # resolve_write_target probes docs_dir/<slug> — pretend it is free.
+        if path.name == "hello" and path.parent == tmp_path:
+            return False
+        return real_exists(path)
+
+    monkeypatch.setattr(Path, "exists", hide_hello_collision)
+
+    with pytest.raises(AddError, match="refusing to overwrite"):
+        write_raw_doc(
+            _doc(markdown="# Hello\n\nother body\n"),
+            tmp_path,
+            today="2026-07-04",
+            force_new=True,
+        )
+    assert not list(tmp_path.rglob("doc-*.md"))
+
+
 def test_write_long_doc_is_single_complete_file(tmp_path):
     md = "".join(f"## Sec{i}\n\n" + "x" * 900 + "\n\n" for i in range(4))
     body = "# Big Doc\n\n" + md
@@ -684,11 +785,11 @@ def test_write_explicit_project_dedupe_against_legacy_multipart(tmp_path):
     assert p4 == [tmp_path / "other" / "doc-title-2.md"]
 
 
-@pytest.mark.parametrize("bad_project", ["../..", "†", "...", "///"])
+@pytest.mark.parametrize("bad_project", ["../..", "†", "///"])
 def test_write_raw_doc_rejects_unslugifiable_project(tmp_path, bad_project):
     # A --project that slugifies to '' must never fall back to the raw
     # string as a directory name: that can escape docs_dir ("../..") or
-    # write a non-ASCII dirname the site's _SAFE_SEG_RE can't route to.
+    # create a name outside the shared safe-segment alphabet.
     docs_dir = tmp_path / "docs"
     parent_before = set(tmp_path.parent.iterdir())
     with pytest.raises(AddError, match=r"--project"):

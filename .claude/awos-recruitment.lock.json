@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "project_id": "0e89740d-c7cb-441e-aa28-17edbafd87d4",
+  "skills": {
+    "pytest-best-practices": {
+      "server": "https://recruitment.awos.provectus.pro",
+      "installed_at": "2026-12-03T05:39:19.892Z",
+      "hash": "8fe1e09a0aa2ebc4e3fb6876745c4a7088bc2188e1d6b15babc5bcb3b3546e4e",
+      "files": {
+        "SKILL.md": "a09258fc354a954b9344a049072342f4e8f81abd6fd606dc58a6307995c457a4",
+        "references/fixtures.md": "befdcebecd6346fd218d3b1c78b3f61b7adb5f240dbc254818f4adf1fa751c13",
+        "references/mocking.md": "ec546b9752a0df35377a0163abfe046abec22a57cbd3c356b6c65bc83c30d900",
+        "references/parametrization.md": "27518229538de050c2759d9f88c6c3d894ec3afbd579e5abaff223aa96cecf09",
+        "references/patterns.md": "2cc6a7a25e7539e705a105b0eba9cff4e7d1010f7cad3faf6031dee2f53d9463"
+      },
+      "commit": "aac82ce",
+      "released": "2026-09-24"
+    }
+  }
+}

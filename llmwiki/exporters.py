@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from llmwiki import __version__
+from llmwiki.path_names import href_segment
 
 # ─── helpers ──────────────────────────────────────────────────────────────
 
@@ -237,7 +238,7 @@ def write_graph_jsonld(
             "name": meta.get("title") or slug,
             "dateCreated": meta.get("started") or meta.get("date"),
             "isPartOf": {"@id": f"project/{project}"},
-            "url": f"sessions/{project}/{url_stem}.html",
+            "url": f"sessions/{href_segment(project)}/{href_segment(f'{url_stem}.html')}",
         }
         if meta.get("model"):
             node["creator"] = {"@type": "SoftwareApplication", "name": str(meta["model"])}
@@ -300,11 +301,11 @@ def write_sitemap(
     for rel, lastmod, priority in (extra_pages or []):
         lines.append(url(rel, lastmod=lastmod, priority=priority))
     for project in sorted(groups.keys()):
-        lines.append(url(f"projects/{project}.html", priority="0.8"))
+        lines.append(url(f"projects/{href_segment(f'{project}.html')}", priority="0.8"))
     for p, meta, _ in sources:
         project = str(meta.get("project") or p.parent.name)
         # #415: use path.stem for URL — matches build.py's session HTML output path
-        lines.append(url(f"sessions/{project}/{p.stem}.html",
+        lines.append(url(f"sessions/{href_segment(project)}/{href_segment(f'{p.stem}.html')}",
                          lastmod=(str(meta.get("started", "")).split("T")[0] or None),
                          priority="0.6"))
     lines.append("</urlset>")
@@ -344,7 +345,7 @@ def write_rss(
         slug = str(meta.get("slug", p.stem))
         title = str(meta.get("title", slug))
         # #415: use path.stem for URL — matches build.py's session HTML output path
-        href_rel = f"sessions/{project}/{p.stem}.html"
+        href_rel = f"sessions/{href_segment(project)}/{href_segment(f'{p.stem}.html')}"
         link = f"{site_base_url.rstrip('/')}/{href_rel}" if site_base_url else href_rel
         summary = _plain_text(body)[:300]
         started = str(meta.get("started", ""))

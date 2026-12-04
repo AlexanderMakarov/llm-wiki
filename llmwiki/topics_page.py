@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from llmwiki._frontmatter import parse_frontmatter
+from llmwiki.path_names import href_segment
 from llmwiki.render.collapse_section import collapse_section, collapse_sections_wrap
 from llmwiki.topics import KIND_OTHER, topic_slug
 from llmwiki.wikilinks import WIKILINK_RE, strip_anchor
@@ -269,7 +270,8 @@ def topic_url(name: str, node_urls: dict[str, str]) -> str:
     resolves to its project page instead (#108, FR4). A topic missing from
     ``node_urls`` falls back to its own page.
     """
-    return node_urls.get(name) or f"topics/{topic_slug(name)}.html"
+    slug = topic_slug(name)
+    return node_urls.get(name) or f"topics/{href_segment(f'{slug}.html')}"
 
 
 def _topic_href(name: str, node_urls: dict[str, str]) -> str:

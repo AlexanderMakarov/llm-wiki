@@ -91,6 +91,7 @@ from llmwiki.models_page import (
     render_model_info_card,
     render_models_index,
 )
+from llmwiki.path_names import href_segment, is_safe_segment
 from llmwiki.project_topics import (
     extract_session_topics,
     get_project_topics,
@@ -217,21 +218,14 @@ from llmwiki._frontmatter import (  # noqa: E402
 # ─── discovery ─────────────────────────────────────────────────────────────
 
 
-# #405 path-traversal guard. Site paths are composed by joining `out_dir`
-# with `project_slug` and other slug values from frontmatter. A poisoned
-# `project: ../../etc/passwd` would otherwise write outside `out_dir`.
-_SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-
-
 def _safe_slug(value: str | None, *, fallback: str = "_unknown") -> str:
     """Return a path-safe single-segment slug.
 
     Rejects empty values, traversal segments (``..``), absolute paths
-    (leading ``/`` or backslash), null bytes, and anything containing
-    characters outside ``[A-Za-z0-9._-]``. Falls back to ``fallback`` so
-    the build keeps going on poisoned frontmatter — the offending
-    session lands under a clearly abnormal slug rather than escaping
-    ``out_dir``.
+    (leading ``/`` or backslash), null bytes, and non-canonical segment
+    text. Native-script letters use the same safe alphabet as document
+    paths. Falls back to ``fallback`` so poisoned frontmatter cannot
+    escape ``out_dir``.
     """
     if not value:
         return fallback
@@ -239,11 +233,7 @@ def _safe_slug(value: str | None, *, fallback: str = "_unknown") -> str:
     # Strip surrounding quotes leaked from naive YAML parsers.
     if len(s) >= 2 and s[0] == s[-1] and s[0] in ("'", '"'):
         s = s[1:-1]
-    if not s or s in (".", ".."):
-        return fallback
-    if "/" in s or "\\" in s or "\x00" in s:
-        return fallback
-    if not _SAFE_SLUG_RE.match(s):
+    if not is_safe_segment(s):
         return fallback
     return s
 
@@ -895,7 +885,7 @@ def _build_metadata_comment(
         fields.append(f"tools_used: [{', '.join(tools)}]")
     fields.append(f"reading_min: {reading_min}")
     stem = html_stem or slug
-    fields.append(f"md_source: sources/{project_slug}/{stem}.md")
+    fields.append(f"md_source: sources/{href_segment(project_slug)}/{href_segment(f'{stem}.md')}")
     body = "\n".join(fields)
     return f"<!-- llmwiki:metadata\n{body}\n-->\n"
 
@@ -1368,8 +1358,9 @@ def render_session(
 
     bits: list[str] = []
     if meta.get("project"):
+        project_href = href_segment(str(meta["project"]))
         bits.append(
-            f'<a href="../../projects/{html.escape(str(meta["project"]))}.html">{html.escape(str(meta["project"]))}</a>'
+            f'<a href="../../projects/{project_href}.html">{html.escape(str(meta["project"]))}</a>'
         )
     # Agent badge — shows Claude / Codex / Copilot / Cursor / Gemini
     bits.append(render_agent_badge(meta))
@@ -1426,11 +1417,12 @@ def render_session(
     # IMPORTANT: The HTML file is named `<path.stem>.html` (e.g. date-slug),
     # NOT `<slug>.html`. The Download .md link + canonical must use path.stem.
     html_stem = path.stem
-    raw_md_path = f"../../sources/{project_slug}/{path.name}"
+    project_href = href_segment(project_slug)
+    raw_md_path = f"../../sources/{project_href}/{href_segment(path.name)}"
     resume_html = render_resume_block(meta, path)
     actions_html = f"""<div class="session-actions">
   <button class="btn btn-primary" type="button" aria-label="Copy session content as markdown" title="Copy as markdown" onclick="copyMarkdown(this)">Copy as markdown</button>
-  <a class="btn" href="../../projects/{html.escape(project_slug)}.html">← {html.escape(project_slug)}</a>
+  <a class="btn" href="../../projects/{project_href}.html">← {html.escape(project_slug)}</a>
   <a class="btn" href="{html.escape(raw_md_path)}" download>Download .md</a>
   <textarea class="md-source" hidden>{raw_md_for_copy}</textarea>
 </div>
@@ -1444,7 +1436,7 @@ def render_session(
         except ValueError:
             raw_rel = ""
         if raw_rel:
-            session_href = f"sessions/{project_slug}/{html_stem}.html"
+            session_href = f"sessions/{project_href}/{href_segment(f'{html_stem}.html')}"
             links = provenance_links_for_raw(
                 vault,
                 raw_rel,
@@ -1457,7 +1449,7 @@ def render_session(
     crumbs = [
         ("Home", "index.html"),
         ("Projects", "projects/index.html"),
-        (project_slug, f"projects/{project_slug}.html"),
+        (project_slug, f"projects/{project_href}.html"),
         (str(slug), ""),
     ]
     breadcrumbs = breadcrumbs_bar(crumbs, link_prefix="../../")
@@ -1607,7 +1599,7 @@ def render_project_page(
         model = meta.get("model", "")
         umsgs = meta.get("user_messages", "")
         tcalls = meta.get("tool_calls", "")
-        href = f"../sessions/{project_slug}/{p.stem}.html"
+        href = f"../sessions/{href_segment(project_slug)}/{href_segment(f'{p.stem}.html')}"
         badge = render_freshness(meta)
         return f"""  <a class="card" href="{href}">
     <div class="card-title">{html.escape(str(title))}</div>
@@ -1911,12 +1903,13 @@ def render_sessions_index(
         cwd_cell = (
             f"<code>{html.escape(cwd_local)}</code>" if cwd_local else ""
         )
-        href = f"{project}/{p.stem}.html"
+        project_href = href_segment(str(project))
+        href = f"{project_href}/{href_segment(f'{p.stem}.html')}"
         rows.append(
             f"""        <tr data-project="{html.escape(str(project))}" data-agent="{html.escape(agent_label)}" data-model="{html.escape(str(model))}" data-date="{html.escape(str(date))}" data-slug="{html.escape(str(slug))}">
           <td><a href="{html.escape(str(href))}">{html.escape(str(display_title))}</a>{desc_line}</td>
           <td>{render_agent_badge(meta)}</td>
-          <td><a href="../projects/{html.escape(str(project))}.html">{html.escape(str(project))}</a></td>
+          <td><a href="../projects/{project_href}.html">{html.escape(str(project))}</a></td>
           <td>{html.escape(str(date))}</td>
           <td class="session-cwd">{cwd_cell}</td>
           <td><code>{html.escape(str(model))}</code></td>
@@ -2202,7 +2195,7 @@ def render_analytics(
         else:
             date_range_html = ""
         cards.append(
-            f"""  <a class="card card-project" href="projects/{html.escape(project)}.html">
+            f"""  <a class="card card-project" href="projects/{href_segment(project)}.html">
     <div class="card-title">{html.escape(project)}</div>
     <div class="card-meta">{main_count} main · {len(sessions) - main_count} sub-agent</div>
     {date_range_html}
@@ -2895,7 +2888,7 @@ def build_search_index(
         plain = md_to_plain_text(body)[:1200]
         entry = {
             "id": f"session:{project}/{p.stem}",
-            "url": f"sessions/{project}/{p.stem}.html",
+            "url": f"sessions/{href_segment(project)}/{href_segment(f'{p.stem}.html')}",
             "title": slug,
             "type": "session",
             "project": project,
@@ -2920,7 +2913,7 @@ def build_search_index(
         chunk_path = chunks_dir / f"{project_slug}.json"
         data = json.dumps(entries, ensure_ascii=False)
         chunk_path.write_text(data, encoding="utf-8")
-        rel = f"search-chunks/{project_slug}.json"
+        rel = f"search-chunks/{href_segment(f'{project_slug}.json')}"
         # #20: keyed by its manifest path, which is the exact string the
         # client already holds — no key-derivation rules to keep in sync.
         write_js_sidecar(chunk_path, rel, data)
@@ -2934,7 +2927,7 @@ def build_search_index(
         meta_entries.append(
             {
                 "id": f"project:{project}",
-                "url": f"projects/{project}.html",
+                "url": f"projects/{href_segment(f'{project}.html')}",
                 "title": project,
                 "type": "project",
                 "project": project,
@@ -3058,7 +3051,7 @@ def build_search_index(
             body_parts.append(desc)
         meta_entries.append({
             "id": f"topic:{slug}",
-            "url": str(node.get("site_url") or f"topics/{slug}.html"),
+            "url": str(node.get("site_url") or f"topics/{href_segment(f'{slug}.html')}"),
             "title": name,
             "type": "topic",
             # #108 FR11: the palette badge names the kind the map and the

@@ -834,7 +834,7 @@ def check_privacy_posture(*, emit_info: bool = False) -> list[Finding]:
     """Area O — non-actionable redaction posture reminder (drafts only).
 
     Default is silent: drafts already use placeholders. Opt-in ``emit_info``
-    for explicit posture listing; never fails the exit code (actionable=false).
+    for explicit posture listing; never fails the exit code (severity=info).
     """
     if not emit_info:
         return []

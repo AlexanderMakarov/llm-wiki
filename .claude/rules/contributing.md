@@ -39,6 +39,8 @@ You are changing **this repository's own code or docs**, not a user's vault. [`C
 
 **Never hard-wrap prose at a fixed column.** One paragraph is one line, however long. Line width is the renderer's job, not the file's.
 
+**Be concise in every `.md` file.** Short sentences, tight bullets, no filler. When editing, rewrite the whole paragraph shorter rather than appending hedges. Full rule: CONTRIBUTING *Markdown conventions*.
+
 ## Before you push
 
 Run both, from the repo root:

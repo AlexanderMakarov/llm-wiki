@@ -13,13 +13,14 @@ from pathlib import Path
 import pytest
 
 from llmwiki.cli import build_parser, main
-from llmwiki.doctor import DoctorMode, run_doctor
+from llmwiki.doctor import DoctorMode, _exit_for_findings, run_doctor
 from llmwiki.doctor.kb import (
     HealKBError,
     list_areas,
     load_heal_kb,
     validate_catalog,
 )
+from llmwiki.doctor.models import Finding, FixTier
 
 _FORBIDDEN = frozenset({"retired", "deprecated", "superseded_by"})
 _AREAS = frozenset("ABCDEFGHIJKLMNO")
@@ -117,6 +118,42 @@ def test_missing_wiki_exit_code_2(tmp_path: Path) -> None:
 def test_none_vault_exit_code_2() -> None:
     report = run_doctor(None, mode=DoctorMode.CHECK)
     assert report.exit_code == 2
+
+
+def _finding_with(severity: str, *, actionable: bool = True) -> Finding:
+    return Finding(
+        id=f"test.{severity}",
+        area="B",
+        message="m",
+        fix="f",
+        actionable=actionable,
+        severity=severity,
+        tier=FixTier.DANGEROUS,
+        runner="install_extra:graph",
+    )
+
+
+@pytest.mark.parametrize(
+    ("severities", "expected"),
+    [
+        ([], 0),
+        (["info"], 0),
+        (["info", "info"], 0),
+        (["warning"], 1),
+        (["error"], 1),
+        (["info", "warning"], 1),
+    ],
+)
+def test_exit_gated_by_severity_not_actionable(
+    severities: list[str], expected: int
+) -> None:
+    findings = [_finding_with(s) for s in severities]
+    assert all(f.actionable for f in findings)
+    assert _exit_for_findings(findings) == expected
+
+
+def test_non_actionable_warning_still_exits_1() -> None:
+    assert _exit_for_findings([_finding_with("warning", actionable=False)]) == 1
 
 
 def test_usable_vault_check_runs_without_crash(tmp_path: Path) -> None:

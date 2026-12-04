@@ -22,6 +22,7 @@ from llmwiki.graph import (
     _verify_site_url,
     build_graph,
 )
+from llmwiki.path_names import href_segment
 from llmwiki.render.graph_viewer import GRAPH_VIEWER_JS
 
 # ─── _compute_site_url ────────────────────────────────────────────────────
@@ -269,6 +270,27 @@ def test_raw_doc_source_file_under_raw_docs_maps_to_documents():
         "iso-audit-overview-02", "sources",
     )
     assert url == "documents/citation-iso/iso-audit-overview-02.html"
+
+
+def test_native_raw_doc_source_file_maps_to_percent_encoded_document_url():
+    project = "Հայերեն"
+    slug = "փաստաթուղթ"
+    text = f"---\ntitle: X\nsource_file: raw/docs/{project}/{slug}.md\n---\n"
+
+    url = _compute_site_url(text, ("sources", project, f"{slug}.md"), slug, "sources")
+
+    assert url == f"documents/{href_segment(project)}/{href_segment(slug)}.html"
+
+
+def test_native_encoded_site_url_verifies_against_unicode_output_path(tmp_path: Path):
+    project = "Հայերեն"
+    slug = "փաստաթուղթ"
+    page = tmp_path / "documents" / project / f"{slug}.html"
+    page.parent.mkdir(parents=True)
+    page.write_text("page", encoding="utf-8")
+    url = f"documents/{href_segment(project)}/{href_segment(slug)}.html"
+
+    assert _verify_site_url(url, tmp_path) == url
 
 
 def test_raw_doc_flat_source_file_ignores_project():

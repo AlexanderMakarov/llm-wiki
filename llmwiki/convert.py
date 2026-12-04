@@ -2093,7 +2093,7 @@ def convert_all(
         for line in sync_cursor_usage_ledger(vault_root, config, dry_run=dry_run):
             print(f"  {line}")
         if not dry_run:
-            apply_ledger_totals_to_raw_sessions(vault_root, dry_run=False)
+            apply_ledger_totals_to_raw_sessions(vault_root, config, dry_run=False)
         for line in sync_cursor_usage_api(vault_root, config, dry_run=dry_run):
             print(f"  {line}")
 

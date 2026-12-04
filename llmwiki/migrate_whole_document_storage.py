@@ -61,6 +61,7 @@ from llmwiki._system_pages import is_archived_path
 from llmwiki.add_doc import _frontmatter as _raw_doc_frontmatter
 from llmwiki.add_doc import compute_content_hash
 from llmwiki.migrate_source_page_paths import _rewrite_sources_list
+from llmwiki.path_names import is_safe_segment
 from llmwiki.raw_docs_site import (
     _CHUNK_STEM_SUFFIX_RE,
     _PART_BREADCRUMB_RE,
@@ -97,12 +98,6 @@ RECOVERY_DIR_NAME = ".llmwiki-whole-doc-recovery"
 _PART_TITLE_RE = re.compile(r"\s*\(part (?P<i>\d+)/(?P<n>\d+)(?::.*)?\)\s*$")
 _ALIASES_HEADING_RE = re.compile(r"^##[ \t]+Aliases[ \t]*$", re.MULTILINE)
 _H2_RE = re.compile(r"^##[ \t]+", re.MULTILINE)
-# A frontmatter ``project`` / ``date`` becomes a path segment of the whole-doc
-# raw file and canonical page. Same alphabet the site routes
-# (``raw_docs_site._SAFE_SEG_RE``), but no leading dot: ``.``, ``..`` and hidden
-# names are never a project.
-_SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-
 _RAW_DOC_STAMP_TAGS = frozenset({"wiki-add", "raw-doc"})
 
 
@@ -225,9 +220,7 @@ def _str_tags(meta: dict[str, Any]) -> list[str]:
 
 def _safe_segment(value: str, *, allow_empty: bool = False) -> bool:
     """True when ``value`` can be one path segment (no separator, no dot-only name)."""
-    if not value:
-        return allow_empty
-    return bool(_SAFE_SEGMENT_RE.match(value))
+    return is_safe_segment(value, allow_empty=allow_empty)
 
 
 def _inside(path: Path, root: Path) -> bool:
