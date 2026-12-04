@@ -63,9 +63,10 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return meta, body
 
 
-#: Keys whose value is always text. A session ``slug:`` names a file, so
-#: ``0123`` or ``12e4`` must not become a number (#265).
-TEXT_KEYS: frozenset[str] = frozenset({"slug"})
+#: Keys whose value is always text. A session ``slug:`` names a file and
+#: ``project:`` names the folder it is filed under, so ``0123``, ``12e4`` or
+#: ``-2025`` must not become a number (#265).
+TEXT_KEYS: frozenset[str] = frozenset({"slug", "project"})
 
 
 def _parse_text(raw: str) -> str:
