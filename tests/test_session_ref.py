@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import llmwiki.adapters as adapters_mod
-from llmwiki.adapters.base import BaseAdapter, SessionRef, portable_session_key_fragment
+from llmwiki.adapters.base import BaseAdapter, SessionRef, _safe_project_slug, portable_session_key_fragment
 from llmwiki.convert import convert_all
 
 
@@ -34,6 +34,10 @@ def test_portable_session_key_fragment_under_home(tmp_path: Path, monkeypatch):
     f.parent.mkdir()
     f.write_text("{}\n")
     assert portable_session_key_fragment(f) == "store/a.jsonl"
+
+
+def test_safe_project_slug_retains_native_script_letters() -> None:
+    assert _safe_project_slug("Հայերեն նախագիծ") == "Հայերեն-նախագիծ"
 
 
 def test_default_discover_session_refs_wraps_files(tmp_path: Path):

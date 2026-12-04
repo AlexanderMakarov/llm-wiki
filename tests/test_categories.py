@@ -173,6 +173,12 @@ def test_dataview_generator_slugifies_tag(tmp_path: Path):
     assert "-" in written[0].name
 
 
+def test_dataview_generator_keeps_native_script_tag(tmp_path: Path):
+    tags = {"հայերեն թեմա": ["a.md", "b.md"]}
+    written = generate_dataview_categories(tags, tmp_path, min_count=2)
+    assert [path.name for path in written] == ["հայերեն-թեմա.md"]
+
+
 def test_dataview_generator_creates_out_dir(tmp_path: Path):
     out = tmp_path / "categories"
     tags = {"tag": ["a.md", "b.md"]}
@@ -213,6 +219,14 @@ def test_static_generator_custom_min_count(tmp_path: Path):
     }
     written = generate_static_categories(pages, tmp_path, min_count=1)
     assert len(written) == 1
+
+
+def test_static_generator_keeps_native_script_tag(tmp_path: Path):
+    pages = {
+        "a.md": _mk_page({"title": "A", "tags": "[հայերեն թեմա]"}),
+    }
+    written = generate_static_categories(pages, tmp_path, min_count=1)
+    assert [path.name for path in written] == ["հայերեն-թեմա.md"]
 
 
 # ─── Noise tags ──────────────────────────────────────────────────────

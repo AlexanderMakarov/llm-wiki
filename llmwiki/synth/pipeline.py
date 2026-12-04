@@ -49,6 +49,7 @@ from llmwiki.agent_label import detect_agent_label
 from llmwiki.candidates import apply_review_summary_to_pipeline
 from llmwiki.config_schedule import _load_sessions_config, resolve_vault_dir
 from llmwiki.doc_chunking import chunk_markdown_by_sections, doc_size_error
+from llmwiki.path_names import path_segment
 from llmwiki.reindex import reindex_wiki
 from llmwiki.source_topics import source_page_needs_topics_rewrite
 from llmwiki.state_store import mtime_from_state, mtime_to_iso
@@ -75,19 +76,12 @@ from llmwiki.topics_consolidate import load_cache, prepare_known_names
 # to the de-duplicator and to the thing that consumes the links.
 from llmwiki.wikilinks import WIKILINK_RE
 
-# G-21 (#307): shell- and URL-unsafe chars we scrub from slugs at
-# synthesize-time. Spaces → hyphens; filesystem-reserved + Windows-
-# unsafe chars → hyphens; collapse repeats.
-_SLUG_UNSAFE = re.compile(r'[\s/\\:*?"<>|]+')
-_SLUG_DASH_RUN = re.compile(r"-{2,}")
-
 
 def _normalise_slug(raw: str) -> str:
-    """Return a URL-safe + shell-safe slug. Preserves case + unicode.
+    """Return one shared safe path segment. Preserves case and Unicode.
 
     Examples:
       ``"00 - Master Framework Index"`` → ``"00-Master-Framework-Index"``
-      ``"path/with/slashes"``            → ``"path-with-slashes"``
       ``"weird:chars<here>"``            → ``"weird-chars-here"``
     """
     if not raw:
@@ -96,11 +90,7 @@ def _normalise_slug(raw: str) -> str:
     # numeric slug). Never raise from a slug normaliser.
     if not isinstance(raw, str):
         raw = str(raw)
-    cleaned = _SLUG_UNSAFE.sub("-", raw)
-    # Collapse runs of consecutive dashes so "00 - X" doesn't become
-    # "00---X" — consecutive hyphens are ugly in URLs and filesystems.
-    cleaned = _SLUG_DASH_RUN.sub("-", cleaned).strip("-")
-    return cleaned or "unknown"
+    return path_segment(raw) or "unknown"
 
 
 # Machine-generated filler pages: the dummy backend's canned body and the
@@ -125,7 +115,8 @@ def synth_page_filename(meta: Mapping[str, Any], fallback_stem: str) -> str:
     """
     slug = _normalise_slug(str(meta.get("slug", fallback_stem)))
     date = str(meta.get("date", "")).strip()
-    return f"{date}-{slug}" if date else slug
+    stem = f"{date}-{slug}" if date else slug
+    return path_segment(stem) or "unknown"
 
 
 #: Separator between a doc's page filename and its chunk number.

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 from llmwiki.adapters.claude_code import ClaudeCodeAdapter
 from llmwiki.slugs import (
     derive_title,
@@ -21,15 +19,17 @@ def test_slugify_basic():
     assert slugify("Hello, World!") == "hello-world"
 
 
-def test_slugify_accents_folded():
-    assert slugify("Café Über naïve") == "cafe-uber-naive"
+def test_slugify_retains_latin_accents():
+    assert slugify("Café Über naïve") == "café-über-naïve"
 
 
-def test_slugify_cyrillic_transliterated():
-    # Regression: a Cyrillic title must not collapse to ''.
-    # must NOT collapse to '' (the old literal-'document' failure).
-    s = slugify("Получение загранпаспорта РФ в Армении")
-    assert s == "poluchenie-zagranpasporta-rf-v-armenii"
+def test_slugify_retains_native_script():
+    assert slugify("Получение загранпаспорта РФ в Армении") == "получение-загранпаспорта-рф-в-армении"
+    assert slugify("Հայերեն վերնագիր") == "հայերեն-վերնագիր"
+
+
+def test_slugify_native_titles_with_same_digits_remain_distinct():
+    assert slugify("Հայերեն 12") != slugify("Русский 12")
 
 
 def test_slugify_empty_returns_empty():
@@ -39,15 +39,13 @@ def test_slugify_empty_returns_empty():
 
 def test_slugify_caps_at_80_chars_no_trailing_dash():
     s = slugify("word " * 40)
-    assert len(s) <= 80
+    assert len(s.encode("utf-8")) <= 80
     assert not s.endswith("-")
 
 
-def test_slugify_output_is_site_safe():
-    # raw_docs_site._SAFE_SEG_RE requires ^[A-Za-z0-9._-]+$ — anything else
-    # is silently invisible to the site build.
+def test_slugify_output_uses_shared_path_cleanup():
     s = slugify("Weird 「title」 withّ marks — and stuff")
-    assert re.fullmatch(r"[a-z0-9-]+", s)
+    assert s == "weird-title-withّ-marks-and-stuff"
 
 
 # ── strip_site_suffix ────────────────────────────────────────────────

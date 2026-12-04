@@ -137,6 +137,8 @@ Default outcome: raw file(s) written, synth-pending refreshed, site rebuilt. No 
 
 Stdin (`add -`) and MCP `content` use the piped-text conversion path: frontmatter `source: "piped"` (never a `/tmp/…` provenance). Prefer `--title` for stdin; otherwise title derives from the first heading / body start.
 
+New path and URL segments keep native-script letters. Long segments retain their head and tail; if the filesystem refuses a preferred name, add retries with a stable `doc-<hash>` segment and reports the fallback. Windows-specific filename rules are not supported.
+
 **Source-layer guardrail:** pass the user's exact path, URL, or text. Do not reconstruct input from `wiki/sources/` or other derived pages unless the user asked.
 
 ### Flags

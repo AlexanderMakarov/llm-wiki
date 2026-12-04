@@ -32,6 +32,7 @@ LEGACY_LAUNCHD = "com.llmwiki.maintain"
 
 _SLUG_MAX = 24
 _HASH_LEN = 8
+# Scheduler identifiers stay ASCII-tight for systemd/launchd portability.
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
 
 

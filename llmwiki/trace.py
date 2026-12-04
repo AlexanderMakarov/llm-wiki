@@ -26,6 +26,7 @@ from typing import Literal
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.candidates import parse_sources_field, resolve_source_page
 from llmwiki.graph import _compute_site_url, _verify_site_url
+from llmwiki.path_names import href_segment
 
 Role = Literal["page", "source", "raw"]
 Status = Literal["ok", "missing"]
@@ -350,16 +351,16 @@ def raw_site_copy_href(raw_location: str, *, project: str = "") -> str | None:
         if not rest:
             return None
         if "/" in rest:
-            return f"sources/{rest}"
+            return "sources/" + "/".join(href_segment(part) for part in Path(rest).parts)
         proj = (project or "").strip()
         if not proj:
             return None
-        return f"sources/{proj}/{Path(rest).name}"
+        return f"sources/{href_segment(proj)}/{href_segment(Path(rest).name)}"
     if loc.startswith("raw/docs/"):
         rest = loc[len("raw/docs/") :]
         if not rest or ".." in Path(rest).parts:
             return None
-        return f"documents/{rest}"
+        return "documents/" + "/".join(href_segment(part) for part in Path(rest).parts)
     return None
 
 

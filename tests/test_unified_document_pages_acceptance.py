@@ -6,17 +6,20 @@ criteria (GitHub #305). Fixtures use in-process build helpers — no live vault 
 Layer: integration (build pipeline over temp fixtures)
 # @layer: integration
 # @spec: 304-unified-document-pages
+# @spec: 383-native-script-paths
 # @regression
 """
 
 from __future__ import annotations
 
+import errno
 import json
 import re
 from pathlib import Path
 
 import pytest
 
+from llmwiki.add_doc import add_sources
 from llmwiki.build import (
     breadcrumbs_bar,
     build_search_index,
@@ -26,6 +29,7 @@ from llmwiki.build import (
     page_head,
 )
 from llmwiki.exporters import export_all
+from llmwiki.path_names import href_segment, opaque_segment
 from llmwiki.raw_docs_site import (
     base_slug_from_stem,
     build_tree,
@@ -105,6 +109,84 @@ def mixed_vault(tmp_path: Path) -> Path:
     _write_doc(d, "acme/beta-notes.md", "Beta Notes", "2026-08-02",
                body="Beta unique content.")
     return d
+
+
+def test_added_native_script_documents_keep_distinct_paths_urls_and_search_titles(tmp_path: Path) -> None:
+    """Native-script adds with shared digits retain distinct names that agree with encoded URLs and searchable titles."""
+    docs_dir = tmp_path / "raw" / "docs"
+    titles = ("Հայերեն 12 տեղեկանք", "Русский 12 справочник")
+    written: list[Path] = []
+    for title in titles:
+        result = add_sources(
+            ["-"],
+            docs_dir,
+            stdin_text=f"# {title}\n\nSearchable body for {title}.\n",
+            today="2026-12-03",
+        )
+        assert result["errors"] == []
+        written.extend(result["written"])
+
+    files = scan_raw_docs(docs_dir)
+    entries = group_documents(files)
+
+    assert len(written) == len(files) == len(entries) == 2
+    assert {path.parent.name for path in written} == {
+        "հայերեն-12-տեղեկանք",
+        "русский-12-справочник",
+    }
+    expected_urls = {
+        f"documents/{href_segment(path.parent.name)}/{href_segment(path.stem)}.html"
+        for path in written
+    }
+    assert {entry.url for entry in entries} == expected_urls
+
+    out = tmp_path / "site"
+    out.mkdir()
+    _render_pages(entries, docs_dir, out)
+    build_search_index([], {}, out, doc_entries=entries)
+
+    for path in written:
+        assert (out / "documents" / path.parent.name / f"{path.stem}.html").is_file()
+    index = json.loads((out / "search-index.json").read_text(encoding="utf-8"))
+    documents = [entry for entry in index["entries"] if entry["type"] == "document"]
+    assert {entry["title"] for entry in documents} == set(titles)
+
+
+def test_filesystem_fallback_preserves_title_notice_and_searchability(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refused native directory uses the stable hash while preserving the original title and an explicit notice."""
+    title = "Հայերեն պահուստ"
+    fallback = opaque_segment(title)
+    original_mkdir = Path.mkdir
+
+    def refusing_mkdir(path: Path, *args, **kwargs) -> None:
+        if path.name == "հայերեն-պահուստ":
+            raise OSError(errno.EINVAL, "filesystem rejected preferred name", str(path))
+        original_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", refusing_mkdir)
+    docs_dir = tmp_path / "raw" / "docs"
+    result = add_sources(
+        ["-"],
+        docs_dir,
+        stdin_text=f"# {title}\n\nSearchable fallback body.\n",
+        today="2026-12-03",
+    )
+
+    assert result["errors"] == []
+    assert result["written"] == [docs_dir / fallback / f"{fallback}.md"]
+    assert any("filesystem refused preferred directory name" in warning for warning in result["warnings"])
+
+    entries = group_documents(scan_raw_docs(docs_dir))
+    out = tmp_path / "site"
+    out.mkdir()
+    build_search_index([], {}, out, doc_entries=entries)
+
+    index = json.loads((out / "search-index.json").read_text(encoding="utf-8"))
+    document = next(entry for entry in index["entries"] if entry["type"] == "document")
+    assert document["title"] == title
+    assert document["url"] == f"documents/{fallback}/{fallback}.html"
 
 
 # ═══════════════════════════════════════════════════════════════════════════

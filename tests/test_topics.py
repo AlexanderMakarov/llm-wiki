@@ -98,6 +98,21 @@ def test_vocabulary_clusters_case_and_near_duplicates(tmp_path: Path):
     assert openclaw.count == 2  # s1, s2 (presence, not occurrence)
 
 
+def test_topic_slug_keeps_native_script():
+    assert topic_slug("Հայկական թեմա") == "հայկական-թեմա"
+
+
+def test_topic_graph_encodes_native_script_url(tmp_path: Path):
+    wiki = _make_wiki(tmp_path, {
+        "s1": ["Հայկական թեմա"],
+        "s2": ["Հայկական թեմա"],
+    })
+    graph = build_topic_graph(wiki, min_sessions=2)
+    topic = graph["nodes"][0]
+    assert topic["site_url"].startswith("topics/%D5")
+    assert topic["site_url"].endswith(".html")
+
+
 def test_cooccurrence_edges_and_bridging_sessions(tmp_path: Path):
     wiki = _make_wiki(tmp_path, {
         "s1": ["OpenClaw", "Bun"],

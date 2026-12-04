@@ -22,11 +22,13 @@ import shutil
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from llmwiki import REPO_ROOT
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki._system_pages import is_archived_path
 from llmwiki.config_schedule import resolve_vault_dir
+from llmwiki.path_names import href_segment
 from llmwiki.render.graph_viewer import GRAPH_VIEWER_JS
 from llmwiki.wikilinks import WIKILINK_RE, build_page_alias_map, resolve_wikilink_target, strip_anchor
 
@@ -113,7 +115,7 @@ def _compute_site_url(text: str, rel_parts: tuple[str, ...],
     if slug == "index" and len(rel_parts) == 1:
         return "index.html"
     if len(rel_parts) >= 2 and rel_parts[0] == "projects":
-        return f"projects/{slug}.html"
+        return f"projects/{href_segment(f'{slug}.html')}"
     if len(rel_parts) >= 2 and rel_parts[0] == "sources":
         project = _source_project(text, rel_parts)
         # Primary: ``source_file`` frontmatter (CC-converted sessions).
@@ -131,23 +133,27 @@ def _compute_site_url(text: str, rel_parts: tuple[str, ...],
                 rel = sf.split("raw/docs/", 1)[1].removesuffix(".md")
                 if not rel or ".." in Path(rel).parts:
                     return None
-                return f"documents/{rel}.html"
+                rel_parts = Path(rel).parts
+                encoded = "/".join(href_segment(part) for part in (*rel_parts[:-1], f"{rel_parts[-1]}.html"))
+                return f"documents/{encoded}"
             try:
                 rel = sf.split("raw/sessions/", 1)[1]
             except IndexError:
                 return None
             rel = rel.removesuffix(".md")
             if "/" in rel:
-                return f"sessions/{rel}.html"
+                rel_parts = Path(rel).parts
+                encoded = "/".join(href_segment(part) for part in (*rel_parts[:-1], f"{rel_parts[-1]}.html"))
+                return f"sessions/{encoded}"
             if not project:
                 return None
-            return f"sessions/{project}/{rel}.html"
+            return f"sessions/{href_segment(project)}/{href_segment(f'{rel}.html')}"
         # No source_file: session pages and wiki-add raw docs both land here,
         # and they compile under different roots — pick by the raw-doc tags.
         raw_stem = _source_raw_stem(text, slug)
         if project and raw_stem:
             root = "documents" if _is_raw_doc_page(text) else "sessions"
-            return f"{root}/{project}/{raw_stem}.html"
+            return f"{root}/{href_segment(project)}/{href_segment(f'{raw_stem}.html')}"
         return None
     if type_ in _NO_SITE_TYPES:
         return None
@@ -239,7 +245,7 @@ def _verify_site_url(site_url: str | None, site_dir: Path | None) -> str | None:
         return site_url
     if not site_dir.is_dir():
         return site_url
-    return site_url if (site_dir / site_url).is_file() else None
+    return site_url if (site_dir / unquote(site_url)).is_file() else None
 
 
 def build_graph(verify_site_dir: Path | None = None,

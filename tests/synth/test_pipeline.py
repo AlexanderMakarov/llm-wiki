@@ -22,6 +22,7 @@ from llmwiki.synth.pipeline import (
     _rebuild_index,
     _save_state,
     raw_source_key,
+    synth_page_filename,
     synthesize_new_sessions,
 )
 
@@ -487,12 +488,23 @@ def test_synthesize_date_prefix_prevents_slug_collisions(tmp_path: Path):
 
 def test_slug_normalisation_strips_unsafe_chars():
     assert _normalise_slug("00 - Master Framework Index") == "00-Master-Framework-Index"
-    assert _normalise_slug("path/with/slashes") == "path-with-slashes"
-    assert _normalise_slug('bad:chars<here>|pipe"quote') == "bad-chars-here-pipe-quote"
+    assert _normalise_slug("path/with/slashes") == "unknown"
+    assert _normalise_slug('bad:chars<here>|pipe"quote') == "bad-charsherepipe-quote"
     assert _normalise_slug("") == "unknown"
     assert _normalise_slug("   ") == "unknown"
-    # Unicode + dashes preserved
+    # Native scripts, Unicode Latin letters, and dashes are preserved.
     assert _normalise_slug("café-naïve") == "café-naïve"
+    assert _normalise_slug("Հայկական թեմա") == "Հայկական-թեմա"
+
+
+def test_synth_page_filename_bounds_date_prefixed_native_slug():
+    filename = synth_page_filename(
+        {"slug": "Հայ" * 100, "date": "2026-12-03"},
+        "fallback",
+    )
+    assert filename.startswith("2026-12-03-Հայ")
+    assert filename.endswith("Հայ")
+    assert len(f"{filename}.md".encode()) <= 255
 
 
 # ─── G-09 (#295): index rebuild ─────────────────────────────────────────

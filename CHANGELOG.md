@@ -38,6 +38,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Changed
 
+- **Native-script path and URL segments (#383)** — new document, project, topic, category, and synthesized-page names keep Unicode letters instead of collapsing to ASCII or digits. Long names keep readable head and tail text; a filesystem refusal retries with a stable `doc-<hash>` name and reports it. Hrefs percent-encode the same logical segment. Windows-specific filename rules are not supported, and existing digit-only folders are not renamed. Docs: [`docs/reference/cli.md`](docs/reference/cli.md#add--add-a-document-to-the-wiki-16--273--311), [`docs/UPGRADING.md`](docs/UPGRADING.md).
+  - *Release note:* New paths and links keep native-script names, shorten long segments from both ends, and fall back to a stable hash when the filesystem refuses a name (#383).
+
 - **Pages-only demo session freshness between releases (#225)** — `.github/workflows/demo-session-freshness.yml` runs on cron `0 4 */6 * *` (+ `workflow_dispatch`): checks out `main`, slides synthetic demo session dates with offline `generate_demo_sessions.py --today` (UTC), builds, and deploys the same GitHub Pages site as tag `pages.yml`. No git write, no synth/LLM, no docs or usage regen; post-deploy version assert uses `main`’s `__version__` (may be ahead of the last tag). Release/tag `pages.yml` still publishes the committed full demo (sessions + docs + synth + usage) with that tag’s version. Maintainer docs and the `/release` skill describe both publishers; skipping a committed release-time demo regen stays separate from the schedule.
   - *Release note:* Live demo session dates refresh every ~6 days on Pages from `main` without a new release or bot commits (#225).
 
