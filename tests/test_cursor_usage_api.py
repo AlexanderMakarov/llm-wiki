@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from llmwiki import cursor_token_events, session_tokens_usage
 from llmwiki.adapters.contrib.cursor_cli import CursorCliAdapter
 from llmwiki.cursor_token_events import append_hook_event
 from llmwiki.cursor_usage_api import (
@@ -21,6 +22,7 @@ from llmwiki.cursor_usage_api import (
     usage_records_from_api_cache,
     user_id_from_jwt,
 )
+from llmwiki.cursor_usage_ledger import save_cache as save_ledger_cache
 from llmwiki.session_tokens_usage import load_session_tokens
 
 
@@ -204,6 +206,70 @@ def test_api_only_conversation_upserts_as_cursor_cli_metrics_only(tmp_path: Path
     assert stub["totals"]["input"] == 800
     assert stub["totals"]["output"] == 50
     assert data["by_agent"]["cursor_cli"]["measured"] == 1
+
+
+def _api_row(cid: str, input_tokens: int) -> dict:
+    return {
+        "events": [{"conversationId": cid, "timestamp": 1_700_000_000_000}],
+        "totals": {"input": input_tokens, "output": 5, "cache_read": 0, "cache_creation": 0},
+    }
+
+
+def test_apply_api_totals_reads_and_writes_shared_files_once(tmp_path: Path, monkeypatch):
+    """Large API caches must not re-read or rewrite shared usage files per conversation.
+
+    Sync used to parse and rewrite ``session-tokens.json`` and re-read the hook
+    log once per cached conversation, which looked like a hang on real vaults.
+    Hook- and ledger-measured conversations are still skipped.
+    """
+    log = tmp_path / "events.jsonl"
+    monkeypatch.setenv("LLMWIKI_CURSOR_TOKEN_EVENTS", str(log))
+    append_hook_event(
+        {"conversation_id": "conv-hook", "generation_id": "g1", "input_tokens": 1, "output_tokens": 1}
+    )
+    with log.open("a", encoding="utf-8") as fh:  # raw hook line: id only under camelCase
+        fh.write(
+            json.dumps(
+                {"conversation_id": None, "conversationId": "conv-hook-camel",
+                 "generation_id": "g2", "input_tokens": 1, "output_tokens": 1}
+            )
+            + "\n"
+        )
+    save_ledger_cache(
+        tmp_path,
+        {"by_conversation": {"conv-ledger": {"totals": {"input": 7, "output": 1}}}},
+    )
+    api_ids = [f"conv-api-{i:03d}" for i in range(40)]
+    by_conv = {cid: _api_row(cid, 100 + i) for i, cid in enumerate(api_ids)}
+    by_conv["conv-hook"] = _api_row("conv-hook", 9999)
+    by_conv["conv-hook-camel"] = _api_row("conv-hook-camel", 9999)
+    by_conv["conv-ledger"] = _api_row("conv-ledger", 9999)
+    save_cache(tmp_path, {"by_conversation": by_conv, "high_water_ms": 0})
+    (tmp_path / "raw" / "sessions").mkdir(parents=True)
+
+    writes: list[int] = []
+    real_write = session_tokens_usage._write_document
+    monkeypatch.setattr(
+        session_tokens_usage,
+        "_write_document",
+        lambda vault, data: (writes.append(1), real_write(vault, data))[1],
+    )
+    hook_reads: list[int] = []
+    real_load_events = cursor_token_events.load_events
+    monkeypatch.setattr(
+        cursor_token_events,
+        "load_events",
+        lambda **kw: (hook_reads.append(1), real_load_events(**kw))[1],
+    )
+
+    patched, upserted = apply_api_totals_to_raw_sessions(tmp_path)
+
+    assert (patched, upserted) == (0, len(api_ids))
+    assert len(writes) == 1
+    assert len(hook_reads) == 1
+    sessions = load_session_tokens(tmp_path)["sessions"]
+    assert set(sessions) == set(api_ids)
+    assert sessions["conv-api-007"]["totals"]["input"] == 107
 
 
 def _capture_dashboard_windows(monkeypatch) -> list[tuple[int, int]]:
