@@ -227,6 +227,14 @@ def test_apply_api_totals_reads_and_writes_shared_files_once(tmp_path: Path, mon
     append_hook_event(
         {"conversation_id": "conv-hook", "generation_id": "g1", "input_tokens": 1, "output_tokens": 1}
     )
+    with log.open("a", encoding="utf-8") as fh:  # raw hook line: id only under camelCase
+        fh.write(
+            json.dumps(
+                {"conversation_id": None, "conversationId": "conv-hook-camel",
+                 "generation_id": "g2", "input_tokens": 1, "output_tokens": 1}
+            )
+            + "\n"
+        )
     save_ledger_cache(
         tmp_path,
         {"by_conversation": {"conv-ledger": {"totals": {"input": 7, "output": 1}}}},
@@ -234,6 +242,7 @@ def test_apply_api_totals_reads_and_writes_shared_files_once(tmp_path: Path, mon
     api_ids = [f"conv-api-{i:03d}" for i in range(40)]
     by_conv = {cid: _api_row(cid, 100 + i) for i, cid in enumerate(api_ids)}
     by_conv["conv-hook"] = _api_row("conv-hook", 9999)
+    by_conv["conv-hook-camel"] = _api_row("conv-hook-camel", 9999)
     by_conv["conv-ledger"] = _api_row("conv-ledger", 9999)
     save_cache(tmp_path, {"by_conversation": by_conv, "high_water_ms": 0})
     (tmp_path / "raw" / "sessions").mkdir(parents=True)

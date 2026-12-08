@@ -20,7 +20,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from llmwiki.cursor_token_events import usage_records_for_conversation
+from llmwiki.cursor_token_events import (
+    conversation_ids_with_hook_usage,
+    usage_records_for_conversation,
+)
 from llmwiki.cursor_token_usage import map_cursor_usage_to_claude_usage
 from llmwiki.sync.lookback import resolve_effective_since
 from llmwiki.usage import usage_dir
@@ -712,8 +715,9 @@ def apply_api_totals_to_raw_sessions(
     Returns ``(patched_raw_files, upserted_sessions)``.
     """
     from llmwiki._frontmatter import parse_frontmatter  # noqa: PLC0415 — avoid import cycle
-    from llmwiki.cursor_token_events import conversation_ids_with_hook_usage  # noqa: PLC0415
-    from llmwiki.cursor_usage_ledger import conversation_ids_with_ledger_usage  # noqa: PLC0415
+    from llmwiki.cursor_usage_ledger import (  # noqa: PLC0415 — avoid import cycle
+        conversation_ids_with_ledger_usage,
+    )
     from llmwiki.migrate_session_tokens import (  # noqa: PLC0415
         _last_activity_from_meta,
         patch_raw_token_totals,

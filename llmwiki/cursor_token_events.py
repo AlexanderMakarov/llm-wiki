@@ -243,7 +243,10 @@ def conversation_ids_with_hook_usage(*, path: Path | None = None) -> set[str]:
     """
     by_cid: dict[str, list[dict[str, Any]]] = {}
     for event in load_events(path=path):
-        cid = str(event.get("conversation_id") or "").strip()
+        # Resolve like load_events: an empty conversation_id falls back to camelCase keys.
+        cid = str(event.get("conversation_id") or "").strip() or _conversation_id_from_payload(
+            event
+        )
         if cid:
             by_cid.setdefault(cid, []).append(event)
     return {cid for cid, events in by_cid.items() if _usage_records_from_events(events)}
