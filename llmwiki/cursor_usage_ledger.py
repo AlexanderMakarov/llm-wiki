@@ -351,11 +351,29 @@ def ledger_totals_for_conversation(vault: Path, conversation_id: str) -> dict[st
     cid = (conversation_id or "").strip()
     if not cid or conversation_has_hook_usage(cid):
         return None
-    cache = load_cache(vault)
-    by_conv = cache.get("by_conversation")
+    by_conv = load_cache(vault).get("by_conversation")
     if not isinstance(by_conv, dict):
         return None
-    row = by_conv.get(cid)
+    return _ledger_totals_from_row(by_conv.get(cid))
+
+
+def conversation_ids_with_ledger_usage(vault: Path) -> set[str]:
+    """Conversation ids with non-zero ledger totals, from one read of the cache.
+
+    Unlike :func:`conversation_has_ledger_usage` this does not exclude ids the
+    hook log already measures; callers that need that check it separately.
+    """
+    by_conv = load_cache(vault).get("by_conversation")
+    if not isinstance(by_conv, dict):
+        return set()
+    return {
+        cid
+        for cid, row in by_conv.items()
+        if isinstance(cid, str) and _ledger_totals_from_row(row) is not None
+    }
+
+
+def _ledger_totals_from_row(row: Any) -> dict[str, int] | None:
     if not isinstance(row, dict):
         return None
     totals = row.get("totals")

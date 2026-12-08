@@ -712,12 +712,15 @@ def apply_api_totals_to_raw_sessions(
     Returns ``(patched_raw_files, upserted_sessions)``.
     """
     from llmwiki._frontmatter import parse_frontmatter  # noqa: PLC0415 — avoid import cycle
+    from llmwiki.cursor_token_events import conversation_ids_with_hook_usage  # noqa: PLC0415
+    from llmwiki.cursor_usage_ledger import conversation_ids_with_ledger_usage  # noqa: PLC0415
     from llmwiki.migrate_session_tokens import (  # noqa: PLC0415
         _last_activity_from_meta,
         patch_raw_token_totals,
     )
     from llmwiki.session_tokens_usage import (  # noqa: PLC0415
         emit_session_tokens_sidecar,
+        session_tokens_batch,
         upsert_session_tokens,
     )
 
@@ -731,61 +734,65 @@ def apply_api_totals_to_raw_sessions(
     patched = upserted = 0
     site_dir = vault / "site"
 
-    for session_key, row in sorted(by_conv.items()):
-        if not isinstance(session_key, str) or not session_key.strip():
-            continue
-        session_key = session_key.strip()
-        if not isinstance(row, Mapping):
-            continue
-        if conversation_has_hook_usage(session_key):
-            continue
-        from llmwiki.cursor_usage_ledger import conversation_has_ledger_usage  # noqa: PLC0415
+    # Hook JSONL and ledger usage win over the API. Read each source once, not
+    # once per cached conversation.
+    measured_elsewhere = conversation_ids_with_hook_usage()
+    measured_elsewhere |= conversation_ids_with_ledger_usage(vault)
 
-        if conversation_has_ledger_usage(vault, session_key):
-            continue
-        bucket = _bucket_from_api_row(row)
-        if bucket is None:
-            continue
+    # One load and one save of session-tokens.json for the whole loop instead of
+    # one per conversation, which made sync look hung on large API caches.
+    with session_tokens_batch(vault):
+        for session_key, row in sorted(by_conv.items()):
+            if not isinstance(session_key, str) or not session_key.strip():
+                continue
+            session_key = session_key.strip()
+            if not isinstance(row, Mapping):
+                continue
+            if session_key in measured_elsewhere:
+                continue
+            bucket = _bucket_from_api_row(row)
+            if bucket is None:
+                continue
 
-        raw_path = raw_by_sid.get(session_key)
-        in_raw = raw_path is not None
-        metrics_only = not in_raw
-        last_activity = _last_activity_from_api_row(row)
+            raw_path = raw_by_sid.get(session_key)
+            in_raw = raw_path is not None
+            metrics_only = not in_raw
+            last_activity = _last_activity_from_api_row(row)
 
-        if raw_path is not None:
-            try:
-                text = raw_path.read_text(encoding="utf-8")
-            except OSError:
-                text = ""
-            if text:
-                meta, _body = parse_frontmatter(text)
-                last_activity = _last_activity_from_meta(meta, raw_path.stat().st_mtime)
-                existing_line = meta.get("token_totals")
-                if existing_line is None or not str(existing_line).strip():
-                    if dry_run:
-                        patched += 1
-                    else:
-                        new_text = patch_raw_token_totals(text, bucket)
-                        if new_text != text:
-                            raw_path.write_text(new_text, encoding="utf-8")
+            if raw_path is not None:
+                try:
+                    text = raw_path.read_text(encoding="utf-8")
+                except OSError:
+                    text = ""
+                if text:
+                    meta, _body = parse_frontmatter(text)
+                    last_activity = _last_activity_from_meta(meta, raw_path.stat().st_mtime)
+                    existing_line = meta.get("token_totals")
+                    if existing_line is None or not str(existing_line).strip():
+                        if dry_run:
                             patched += 1
+                        else:
+                            new_text = patch_raw_token_totals(text, bucket)
+                            if new_text != text:
+                                raw_path.write_text(new_text, encoding="utf-8")
+                                patched += 1
 
-        if dry_run:
-            upserted += 1
-            continue
+            if dry_run:
+                upserted += 1
+                continue
 
-        fp = f"cursor-usage-api:{session_key}:{json.dumps(bucket, sort_keys=True)}"
-        if upsert_session_tokens(
-            vault,
-            session_key=session_key,
-            agent="cursor_cli",
-            totals=bucket,
-            fingerprint=fp,
-            last_activity=last_activity,
-            in_raw=in_raw,
-            metrics_only=metrics_only,
-        ):
-            upserted += 1
+            fp = f"cursor-usage-api:{session_key}:{json.dumps(bucket, sort_keys=True)}"
+            if upsert_session_tokens(
+                vault,
+                session_key=session_key,
+                agent="cursor_cli",
+                totals=bucket,
+                fingerprint=fp,
+                last_activity=last_activity,
+                in_raw=in_raw,
+                metrics_only=metrics_only,
+            ):
+                upserted += 1
 
     if upserted and site_dir.is_dir() and not dry_run:
         emit_session_tokens_sidecar(vault, site_dir)

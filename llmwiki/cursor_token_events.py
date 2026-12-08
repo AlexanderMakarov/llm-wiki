@@ -232,9 +232,27 @@ def usage_records_for_conversation(
     cid = (conversation_id or "").strip()
     if not cid:
         return []
+    return _usage_records_from_events(load_events(path=path, conversation_id=cid))
+
+
+def conversation_ids_with_hook_usage(*, path: Path | None = None) -> set[str]:
+    """Conversation ids whose hook log has measurable usage, from one read of the log.
+
+    Same answer as calling :func:`usage_records_for_conversation` per id, without
+    re-reading the whole JSONL for every conversation.
+    """
+    by_cid: dict[str, list[dict[str, Any]]] = {}
+    for event in load_events(path=path):
+        cid = str(event.get("conversation_id") or "").strip()
+        if cid:
+            by_cid.setdefault(cid, []).append(event)
+    return {cid for cid, events in by_cid.items() if _usage_records_from_events(events)}
+
+
+def _usage_records_from_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     seen_gens: set[str] = set()
     out: list[dict[str, Any]] = []
-    for event in load_events(path=path, conversation_id=cid):
+    for event in events:
         gen = _generation_id_from_payload(event) or str(
             event.get("generation_id") or ""
         ).strip()
