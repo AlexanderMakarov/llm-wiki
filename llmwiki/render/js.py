@@ -1483,7 +1483,7 @@ var LLMWIKI_MATCH = (function () {
   var HIT_CAP = 200;        // search/engine.py DEFAULT_HIT_CAP
   var SITE_BROWSE_CAP = 10; // empty-query preview only
   var SNIPPET_CHARS = 400;  // search/scoring.py extract_snippet max_chars
-  var LINES_SHOWN = 3;      // matching lines a row shows before folding
+  var LINES_SHOWN = 2;      // matching lines a row shows before folding
   var LINE_CONTEXT_BEFORE = 24; // keep the first mark inside the visible row
   var LINE_DISPLAY_CHARS = 160; // presentation only; matcher data stays intact
 
@@ -1665,6 +1665,15 @@ var LLMWIKI_MATCH = (function () {
     return true;
   }
 
+  function withMatchLines(entry, lines) {
+    var copy = {};
+    for (var k in entry) {
+      if (Object.prototype.hasOwnProperty.call(entry, k)) copy[k] = entry[k];
+    }
+    copy.matchLines = lines || [];
+    return copy;
+  }
+
   // Empty input is a compact browse preview. Any explicit query — text,
   // filters, or sort — may return the normal 200-result search cap. Filter-
   // only queries know their exact population, so their truncation note can
@@ -1712,7 +1721,10 @@ var LLMWIKI_MATCH = (function () {
     }
     var matched = searchMatchEntries(filtered, term, "");
     return {
-      rows: matched.pages.map(function (m) { return m.page.entry; }),
+      // Each row is the entry itself plus the matching lines the matcher
+      // found in its body (`matchLines`), so the row can show why it matched.
+      // A shallow copy: the shared index entry is never mutated.
+      rows: matched.pages.map(function (m) { return withMatchLines(m.page.entry, m.lines); }),
       truncated: matched.truncated,
       total: null,
       truncationMessage: null
@@ -1757,11 +1769,17 @@ var LLMWIKI_MATCH = (function () {
   function wikiRowHtml(m, index, termLower) {
     var clickable = index >= 0;
     var kind = String((m.page && m.page.kind) || "") || "wiki";
-    return '<li class="palette-row' + (clickable ? '' : ' palette-row-static') + '"' +
+    // #393: a `source` page is the long tail of any query (one per session);
+    // it keeps its place in the match order but reads quieter than the
+    // curated rows around it. Presentation only.
+    var muted = kind.toLowerCase() === "source" ? ' palette-row-source' : '';
+    return '<li class="palette-row' + muted + (clickable ? '' : ' palette-row-static') + '"' +
       (clickable ? ' data-i="' + index + '"' : ' aria-disabled="true"') + '>' +
+      '<span class="result-head">' +
       '<span class="result-type">' + esc(kind) + '</span>' +
       '<span class="result-title">' + markTerm(m.title || m.path, termLower) + '</span>' +
       (clickable ? '' : '<span class="result-nolink">no page on this site</span>') +
+      '</span>' +
       '<span class="result-meta">' + markTerm(m.path, termLower) + '</span>' +
       linesHtml(m.lines, termLower) +
       '</li>';
@@ -1772,9 +1790,13 @@ var LLMWIKI_MATCH = (function () {
     return '<li class="palette-row" data-i="' + index + '">' +
       // #108: a topic entry carries the kind the map and its page name
       // (Entity, Concept, …); everything else badges its type.
+      '<span class="result-head">' +
       '<span class="result-type">' + esc(entry.kind || entry.type || 'page') + '</span>' +
       '<span class="result-title">' + markTerm(entry.title, termLower) + '</span>' +
+      '</span>' +
       (meta ? '<span class="result-meta">' + markTerm(meta, termLower) + '</span>' : '') +
+      // #393: body-only hits show the matching lines, like Wiki rows do.
+      linesHtml(entry.matchLines, termLower) +
       '</li>';
   }
 

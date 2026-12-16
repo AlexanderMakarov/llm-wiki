@@ -483,12 +483,21 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
 .palette-header input { flex: 1; background: transparent; border: none; outline: none; font-family: var(--font); font-size: 0.95rem; color: var(--text); }
 .palette-header input::placeholder { color: var(--text-muted); }
 .palette-results { list-style: none; max-height: 50vh; overflow-y: auto; padding: 6px 0; }
-.palette-results li { padding: 10px 16px; cursor: pointer; border-left: 3px solid transparent; }
+.palette-results li { padding: 6px 16px; cursor: pointer; border-left: 3px solid transparent; }
 .palette-results li.active { background: var(--accent-bg); border-left-color: var(--accent); }
 .palette-results li:hover { background: var(--bg-alt); }
-.palette-results .result-title { font-weight: 500; font-size: 0.9rem; color: var(--text); }
-.palette-results .result-meta { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
-.palette-results .result-type { display: inline-block; padding: 1px 6px; background: var(--bg-code); border-radius: 3px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 6px; color: var(--accent); }
+.palette-results .result-title { font-weight: 500; font-size: 0.88rem; color: var(--text); }
+.palette-results .result-meta { display: block; font-size: 0.72rem; color: var(--text-muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-results .result-type { display: inline-block; padding: 1px 6px; background: var(--bg-code); border-radius: 3px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0; color: var(--accent); flex-shrink: 0; }
+/* #393: type badge + title share one line (title truncates), so a row is
+   head, path, then at most two matching lines. */
+.palette-results .result-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.palette-results .result-head .result-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #393: `source` wiki rows keep their match order but read quieter than
+   curated rows and Site rows. Presentation only. */
+.palette-results li.palette-row-source .result-title { font-weight: 400; color: var(--text-secondary); }
+.palette-results li.palette-row-source .result-type { background: transparent; color: var(--text-muted); }
+.palette-results li.palette-row-source .result-meta { color: var(--text-muted); opacity: 0.85; }
 /* #20: shown when the search data itself failed to load, so a broken index
    doesn't masquerade as "no matches". Not selectable — it isn't a result. */
 .palette-results li.palette-note { cursor: default; border-left-color: #b91c1c; color: #b91c1c; font-size: 0.85rem; }
@@ -497,7 +506,7 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
    zero-results lines are ordinary rows so one <ul> still carries the list;
    only `li[data-i]` is selectable, which is what keeps the keyboard off
    headings, notes, and wiki pages that have no reader page. */
-.palette-results li.palette-group { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; cursor: default; padding: 10px 16px 4px; border-top: 1px solid var(--border-subtle); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+.palette-results li.palette-group { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; cursor: default; padding: 8px 16px 2px; border-top: 1px solid var(--border-subtle); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
 .palette-results li.palette-group:first-child { border-top: none; }
 .palette-results li.palette-group:hover { background: transparent; }
 .palette-results .palette-group-label { font-weight: 600; color: var(--text); }
@@ -505,9 +514,8 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
 .palette-results li.palette-empty:hover { background: transparent; }
 .palette-results li.palette-row-static { cursor: default; }
 .palette-results li.palette-row-static:hover { background: transparent; }
-.palette-results .result-meta { display: block; }
-.palette-results .result-nolink { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px dashed var(--border); border-radius: 3px; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
-.palette-results .result-lines { display: block; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border-subtle); }
+.palette-results .result-nolink { display: inline-block; flex-shrink: 0; padding: 1px 6px; border: 1px dashed var(--border); border-radius: 3px; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.palette-results .result-lines { display: block; margin-top: 2px; padding-left: 8px; border-left: 2px solid var(--border-subtle); }
 .palette-results .result-line { display: block; font-family: var(--mono); font-size: 0.72rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-results .result-line-no { display: inline-block; min-width: 2.75em; color: var(--text-muted); }
 .palette-results .result-line-more { font-family: var(--font); font-style: italic; color: var(--text-muted); }
