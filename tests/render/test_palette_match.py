@@ -581,3 +581,141 @@ def test_the_matcher_block_stays_dom_free():
         if not line.lstrip().startswith("//")
     ]
     assert not [line for line in code if "document" in line]
+
+
+# ── #393 palette readability ──────────────────────────────────────────────
+#
+# @layer: unit
+# @spec: 393-cmdk-readability
+# @regression
+#
+# Four contracted behaviours:
+#   1. Site rows with matchLines render <mark> in their body snippets.
+#   2. Wiki rows with kind="source" carry palette-row-source; curated rows do not.
+#   3. Source demotion is presentation-only: DOM order matches the matcher's order.
+#   4. Both wiki and site rows wrap badge+title in result-head.
+
+def test_site_results_propagate_match_lines_for_body_only_hits(node_runner):
+    """siteResults attaches matchLines to each site row so body-only hits can render snippets.
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    result = node_runner({
+        "op": "site",
+        "entries": [{
+            "title": "Alpha",
+            "url": "sessions/alpha.html",
+            "type": "session",
+            "project": "demo",
+            "date": "2026-01-01",
+            "body": "the zanzibarine throughput was measured",
+        }],
+        "query": "zanzibarine",
+    })
+    assert len(result["rows"]) == 1
+    row = result["rows"][0]
+    assert "matchLines" in row, "site row must carry matchLines after a body-only hit"
+    assert any("zanzibarine" in line[1] for line in row["matchLines"])
+
+def test_site_body_only_hit_renders_mark_in_snippet_lines(node_runner):
+    """A Site row whose matchLines include the query term shows <mark> in its snippet block.
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    built = node_runner({"op": "html", "view": _view(
+        site={"rows": [{
+            "title": "Session notes",
+            "url": "sessions/s.html",
+            "type": "session",
+            "project": "demo",
+            "date": "2026-01-01",
+            "matchLines": [[3, "the zanzibarine throughput was measured"]],
+        }]},
+        term="zanzibarine",
+    )})
+    row = _row_for(built["html"], "Session notes")
+    assert "result-lines" in row, "snippet block must appear when matchLines are present"
+    assert "<mark>zanzibarine</mark>" in row
+
+def test_site_row_without_match_lines_has_no_snippet_block(node_runner):
+    """A Site row with no matchLines emits no result-lines block — negative case.
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    built = node_runner({"op": "html", "view": _view(
+        site={"rows": [{
+            "title": "Session notes",
+            "url": "sessions/s.html",
+            "type": "session",
+            "project": "demo",
+            "date": "2026-01-01",
+        }]},
+        term="zanzibarine",
+    )})
+    assert "result-lines" not in built["html"]
+    assert "<mark>zanzibarine</mark>" not in built["html"]
+
+def test_source_kind_wiki_row_carries_palette_row_source_class(node_runner, corpus):
+    """A wiki row whose kind is 'source' gets the palette-row-source CSS class.
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    source_entry = next(e for e in corpus if e["kind"] == "source")
+    built = node_runner({"op": "html", "view": _view(
+        wiki={"rows": [_wiki_row(source_entry, name_match=True)]},
+    )})
+    rows = built["html"].split('<li class="palette-row')
+    source_row = next((r for r in rows if source_entry["path"] in r), None)
+    assert source_row is not None
+    assert "palette-row-source" in source_row
+
+def test_curated_wiki_rows_have_no_palette_row_source_class(node_runner, corpus):
+    """Entity and concept wiki rows must NOT carry palette-row-source (negative case).
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    for kind in ("entity", "concept"):
+        entry = next(e for e in corpus if e["kind"] == kind)
+        built = node_runner({"op": "html", "view": _view(
+            wiki={"rows": [_wiki_row(entry, name_match=True)]},
+        )})
+        rows = built["html"].split('<li class="palette-row')
+        row = next((r for r in rows if entry["path"] in r), None)
+        assert row is not None
+        assert "palette-row-source" not in row, f"kind={kind!r} must not get muted presentation"
+
+def test_wiki_match_order_is_unchanged_by_source_presentation(node_runner, corpus):
+    """Source-kind CSS demotion is presentation-only: DOM row order equals match order.
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    source_entry = next(e for e in corpus if e["kind"] == "source")
+    entity_entry = next(e for e in corpus if e["kind"] == "entity")
+    # Source first (as the matcher might rank it), then entity.
+    built = node_runner({"op": "html", "view": _view(
+        wiki={"rows": [
+            _wiki_row(source_entry, name_match=True),
+            _wiki_row(entity_entry, name_match=True),
+        ]},
+    )})
+    html = built["html"]
+    source_pos = html.index(source_entry["path"])
+    entity_pos = html.index(entity_entry["path"])
+    assert source_pos < entity_pos, (
+        "source row must appear before entity row in DOM order regardless of its muted style"
+    )
+
+def test_wiki_and_site_rows_both_wrap_badge_and_title_in_result_head(node_runner, corpus):
+    """Both Wiki and Site rows wrap their type badge and title inside result-head.
+
+    # @spec: 393-cmdk-readability @regression
+    """
+    entity_entry = next(e for e in corpus if e["kind"] == "entity")
+    built = node_runner({"op": "html", "view": _view(
+        wiki={"rows": [_wiki_row(entity_entry)]},
+        site={"rows": [{"title": "Demo", "url": "sessions/d.html",
+                        "type": "session", "project": "demo", "date": "2026-01-01"}]},
+    )})
+    assert built["html"].count('<span class="result-head">') >= 2, (
+        "both wiki and site rows must contain a result-head wrapper"
+    )
