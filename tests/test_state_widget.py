@@ -7,6 +7,7 @@ from pathlib import Path
 
 from llmwiki import build as build_mod
 from llmwiki import raw_docs_site
+from llmwiki.agent_label import adapter_label, detect_agent_label
 from llmwiki.build import build_site, render_automation_details, render_automation_notice
 from llmwiki.raw_docs_site import render_dashboard_body
 from llmwiki.render import css, js
@@ -995,3 +996,31 @@ def test_build_skips_pipeline_refresh_when_on_disk_matches(
     assert sum(int(r.get("on_disk") or 0) for r in after["synth"]["pipeline"]["rows"]) == (
         before_on_disk
     )
+
+
+# ─── #422: Cursor IDE / Cursor CLI are separate agents ───────────────────
+
+
+def test_adapter_tag_names_the_agent_before_model_heuristics():
+    """A Cursor session running a Claude model still reads as its Cursor surface."""
+    ide = {"sessionId": "s-1", "tags": ["cursor-ide", "session-transcript"], "model": "claude-sonnet-4-5",
+           "source_file": "raw/sessions/2026-07-01-cursor-x.md"}
+    cli = {"sessionId": "s-2", "tags": ["cursor-cli", "session-transcript"], "model": ""}
+    assert detect_agent_label(ide) == ("Cursor IDE", "agent-cursor")
+    assert detect_agent_label(cli) == ("Cursor CLI", "agent-cursor")
+    assert detect_agent_label({"agent": "cursor"}) == ("Cursor", "agent-cursor")
+    assert detect_agent_label({"tags": ["cursor", "notes"]}) == ("Cursor", "agent-cursor")
+
+
+def test_wiki_page_default_tag_does_not_override_its_model():
+    """Only a raw transcript's tag names its adapter; a wiki page's default ``claude-code`` tag does not."""
+    page = {"type": "source", "tags": ["claude-code", "session-transcript"], "model": "gpt-5"}
+    assert detect_agent_label(page) == ("Codex", "agent-codex")
+    assert detect_agent_label({**page, "sessionId": "s-3"}) == ("Claude", "agent-claude")
+
+
+def test_adapter_label_matches_session_labels():
+    assert adapter_label("cursor_ide") == ("Cursor IDE", "agent-cursor")
+    assert adapter_label("cursor_cli") == ("Cursor CLI", "agent-cursor")
+    assert adapter_label("claude_code") == detect_agent_label({"tags": ["claude-code"]})
+    assert adapter_label("codex_cli") == ("Codex", "agent-codex")

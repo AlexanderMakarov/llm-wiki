@@ -580,6 +580,9 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
 /* #374: one red banner at the top of Home for every current problem (run parts, schedule, lint). */
 .problems-banner { margin: 0 0 16px; }
 .problems-banner[hidden] { display: none; }
+/* #422: per-agent import freshness under the agent badge in the Pipeline state table. */
+.state-row-import { font-size: 0.78rem; margin-top: 2px; color: var(--text-muted); }
+.state-row-import-bad { color: var(--danger, #b91c1c); font-weight: 600; }
 .problems-title { display: block; margin-bottom: 6px; }
 .problems-list { list-style: none; margin: 0; padding: 0; }
 .problems-entry { padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--danger, #b91c1c) 35%, transparent); }

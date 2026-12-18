@@ -12,18 +12,22 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from argparse import Namespace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from unittest.mock import patch
+
+import pytest
 
 import llmwiki.cli as cli_mod
 from llmwiki import quarantine as q
 from llmwiki.cli import _adapter_status
 from llmwiki.config_schedule import bind_vault, clear_vault_binding
-from llmwiki.convert import _migrate_legacy_state
+from llmwiki.convert import _migrate_legacy_state, convert_all
 from llmwiki.sync.status import cmd_sync_status
 
 
@@ -306,3 +310,98 @@ def _mk_sync_status_args(*, recent=0, vault=None, state_file=None):
     a.vault = vault
     a.state_file = state_file
     return a
+
+
+# ─── #422: "Agent imports" section ────────────────────────────────────────
+# @spec: context/spec/419-agent-import-freshness/functional-spec.md §2.3
+
+
+def _iso_ago(**delta) -> str:
+    return (datetime.now(UTC) - timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@pytest.fixture
+def agent_home(tmp_path, monkeypatch):
+    """A tmp HOME with one finished Claude Code session, the vault bound to tmp_path."""
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(cli_mod, "REPO_ROOT", tmp_path)
+    bind_vault(tmp_path)
+    src = tmp_path / ".claude" / "projects" / "demo-proj" / "s1.jsonl"
+    src.parent.mkdir(parents=True)
+    records = [
+        {"type": "user", "uuid": "u1", "timestamp": "2026-04-26T01:00:30.000Z",
+         "message": {"role": "user", "content": "hello"}, "cwd": "/Users/test/demo-proj"},
+        {"type": "assistant", "uuid": "a1", "timestamp": "2026-04-26T01:00:31.000Z",
+         "message": {"role": "assistant", "model": "claude-sonnet-4-5",
+                     "content": [{"type": "text", "text": "ok"}]}},
+    ]
+    src.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    two_hours_ago = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+    os.utime(src, (two_hours_ago, two_hours_ago))
+    return tmp_path
+
+
+def _write_adapters(vault: Path, adapters: dict) -> None:
+    (vault / "llmwiki-state.json").write_text(
+        json.dumps({"sync": {"files": {}, "meta": {}, "counters": {}, "adapters": adapters}}),
+        encoding="utf-8",
+    )
+
+
+def _agent_rows(out: str) -> dict[str, str]:
+    lines = out.split("Agent imports:", 1)[1].split("\n\n", 1)[0].splitlines()
+    return {line.split()[0]: line for line in lines[3:] if line.strip()} | {"_all": "\n".join(lines)}
+
+
+def test_sync_status_agent_imports_stale_with_lag(agent_home, capsys):
+    _write_adapters(agent_home, {"claude_code": {
+        "last_checked": _iso_ago(hours=1), "last_import": _iso_ago(days=9, hours=1),
+        "newest_source": _iso_ago(hours=1), "candidates": 1, "failed": 1,
+    }})
+    assert cmd_sync_status(_mk_sync_status_args(vault=agent_home)) == 0
+    row = _agent_rows(capsys.readouterr().out)["claude_code"].split()
+    assert row[1] == "STALE"
+    assert row[2:4] == ["9d", "ago"]
+    assert row[-1] == "9d"
+
+
+def test_sync_status_agent_imports_counts_pending(agent_home, capsys):
+    _write_adapters(agent_home, {"claude_code": {
+        "last_checked": _iso_ago(days=3), "last_import": _iso_ago(days=3),
+        "newest_source": _iso_ago(days=3), "candidates": 0, "failed": 0,
+    }})
+    assert cmd_sync_status(_mk_sync_status_args(vault=agent_home)) == 0
+    row = _agent_rows(capsys.readouterr().out)["claude_code"].split()
+    assert row[1] == "pending"
+    assert row[-3] == "1"
+
+
+def test_sync_status_agent_imports_ok_after_adapter_only_sync(agent_home, capsys):
+    _write_adapters(agent_home, {"claude_code": {
+        "last_checked": _iso_ago(days=3), "last_import": _iso_ago(days=9),
+        "newest_source": _iso_ago(days=3), "candidates": 1, "failed": 1,
+    }})
+    config_file = agent_home / "sessions_config.json"
+    config_file.write_text("{}", encoding="utf-8")
+    assert convert_all(
+        adapters=["claude_code"], out_dir=agent_home / "raw" / "sessions",
+        state_file=agent_home / "llmwiki-state.json", config_file=config_file,
+        ignore_file=agent_home / ".llmwikiignore",
+    ) == 0
+    capsys.readouterr()
+    assert cmd_sync_status(_mk_sync_status_args(vault=agent_home)) == 0
+    out = capsys.readouterr().out
+    rows = _agent_rows(out)
+    assert rows["claude_code"].split()[1] == "ok"
+    assert "/" not in rows["_all"]
+    assert str(agent_home) not in out
+
+
+def test_sync_status_agent_imports_shows_recorded_store_error(agent_home, capsys):
+    _write_adapters(agent_home, {"claude_code": {
+        "last_checked": _iso_ago(hours=1), "last_import": _iso_ago(days=2),
+        "newest_source": "", "candidates": 0, "failed": 1,
+        "error": "PermissionError: [Errno 13] Permission denied",
+    }})
+    assert cmd_sync_status(_mk_sync_status_args(vault=agent_home)) == 0
+    assert _agent_rows(capsys.readouterr().out)["claude_code"].split()[1] == "ERROR"

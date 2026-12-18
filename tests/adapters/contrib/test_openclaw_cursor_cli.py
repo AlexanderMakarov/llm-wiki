@@ -55,6 +55,15 @@ def test_openclaw_normalize_keeps_only_messages_and_flattens_user():
     assert isinstance(out[1]["message"]["content"], list)
 
 
+def test_openclaw_session_with_header_but_no_message_holds_no_conversation():
+    """An abandoned session is a known empty format; unknown records are not (#422)."""
+    ad = OpenClawAdapter()
+    abandoned = [{"type": "session", "id": "s"}, {"type": "model_change", "id": "m"}]
+    assert ad.normalize_records(abandoned) == []
+    assert ad.holds_no_conversation(abandoned) is True
+    assert ad.holds_no_conversation([{"kind": "turn", "text": "new store format"}]) is False
+
+
 def test_openclaw_discover_skips_trajectories(tmp_path: Path, monkeypatch):
     store = tmp_path / ".openclaw" / "agents" / "main" / "sessions"
     store.mkdir(parents=True)
