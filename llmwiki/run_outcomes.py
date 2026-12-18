@@ -231,21 +231,38 @@ def sync_failure(rc: int, *, state_file: Path, started_at: str) -> Failure | Non
         )
     counters = sync.get("counters", {})
     adapters = sorted(name for name, c in counters.items() if isinstance(c, dict))
-    failed = [name for name in adapters if int(counters[name].get("errored") or 0) > 0]
+    # #422: an adapter whose store could not be listed this run carries
+    # ``error`` on its fresh ``sync.adapters`` record.
+    records = sync.get("adapters", {})
+    records = records if isinstance(records, dict) else {}
+    store_errors = {
+        name: str(rec["error"])
+        for name, rec in records.items()
+        if isinstance(rec, dict) and rec.get("error")
+        and str(rec.get("last_checked") or "") >= started_at
+    }
+    adapters = sorted(set(adapters) | set(store_errors))
+    failed = [
+        name for name in adapters
+        if name in store_errors or int(counters.get(name, {}).get("errored") or 0) > 0
+    ]
     if not failed:
         return None
     rows = [
         e for e in quarantine.load(state_file)
         if e.adapter in failed and e.last_seen >= started_at
     ]
-    files = sum(int(counters[name].get("errored") or 0) for name in failed)
+    files = sum(
+        int(counters.get(name, {}).get("errored") or 0)
+        for name in failed if name not in store_errors
+    )
+    lines = [f"{name}: could not list sessions: {err}" for name, err in sorted(store_errors.items())]
+    if files:
+        lines.append(f"{files} file(s) could not be converted.")
     return Failure(
         scope="partial",
         summary=f"{len(failed)} of {len(adapters)} session sources failed ({', '.join(failed)})",
-        detail=_first_lines(
-            [f"{files} file(s) could not be converted."]
-            + [f"{e.adapter}: {e.source}: {e.error}" for e in rows]
-        ),
+        detail=_first_lines(lines + [f"{e.adapter}: {e.source}: {e.error}" for e in rows]),
         done=len(adapters) - len(failed),
         total=len(adapters),
         items=tuple(failed),

@@ -308,6 +308,17 @@ class BaseAdapter:
 
         return parse_jsonl(Path(path))
 
+    def holds_no_conversation(self, records: list[dict[str, Any]]) -> bool:
+        """True when ``records`` are this store's format but hold no conversation.
+
+        ``convert_all`` asks this only when ``normalize_records`` returned nothing
+        from records that did load. ``True`` makes the source a quiet skip (for
+        example a session opened and abandoned before any message); the default
+        ``False`` makes it an import error, since the importer read nothing from
+        content it could not recognise — usually a store-format change (#422).
+        """
+        return False
+
     def normalize_records(self, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Normalize agent-specific JSONL records into the shared Claude-style
         format that ``llmwiki.convert`` expects.
