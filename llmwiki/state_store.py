@@ -66,7 +66,8 @@ def default_state() -> dict[str, Any]:
             "items": [],
             "legacy_pending_paths": [],
         },
-        "sync": {"files": {}, "meta": {}, "counters": {}},
+        # #422: ``adapters`` holds one import-freshness record per adapter.
+        "sync": {"files": {}, "meta": {}, "counters": {}, "adapters": {}},
         "synth": {
             "files": {},
             "pending": [],
@@ -381,6 +382,8 @@ def _ensure_shape(raw: dict[str, Any]) -> dict[str, Any]:
         out["sync"]["meta"] = {}
     if not isinstance(out["sync"].get("counters"), dict):
         out["sync"]["counters"] = {}
+    if not isinstance(out["sync"].get("adapters"), dict):
+        out["sync"]["adapters"] = {}
     if not isinstance(out["synth"].get("files"), dict):
         out["synth"]["files"] = {}
     else:

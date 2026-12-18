@@ -35,24 +35,27 @@ Success: a broken agent import shows on the home page — as a Sync problem and 
     - [ ] Given a conversation whose every part is removed by the operator's configured filters, when sync runs, then no error or banner entry appears for it.
     - [ ] Given the unreadable conversation is later replaced by a readable one, when sync runs again, then the quarantine entry and the agent's stale mark disappear.
 
-### 2.2 Home "Agent imports" strip
+### 2.2 Import freshness in the Home "Pipeline state" table
 
-- The Home page shows a compact "Agent imports" line with one chip per agent that this wiki has synced from.
-- Each chip shows the agent name and its **last import age** (e.g. "claude_code · imported 2h ago", "openclaw · never imported").
-- An agent whose last sync attempt had import errors is marked **stale** with the word "stale" (not colour alone) and states how far its newest conversation is ahead of its last import (e.g. "openclaw · stale · imported 9d ago · lag 9d").
+- Each agent row of the Home "Pipeline state" table shows, under its agent badge, the agent's **last import age** (e.g. "imported 2 hours ago").
+- An agent whose last sync had import errors reads **stale** in red, with the word "stale" (not colour alone) and how far its newest conversation is ahead of its last import (e.g. "stale · lag 9 days").
+- An agent whose store could not be read at all reads "error: can't read store" in red.
 - Ages are relative to the moment the page is viewed, so an agent that stops importing ages visibly without a rebuild.
-- The strip shows only agent names, ages, and counts — no file paths, usernames, or conversation titles.
-- A wiki that has never synced from any agent (for example a demo or a site built on a machine without agents) shows no strip.
+- Cursor IDE and Cursor CLI are separate agents everywhere on the site (badges, analytics, the table), so each has its own row and freshness.
+- An agent with no imported conversation has no table row; its failures still show in the problems banner (§2.1, §2.4).
+- The line shows only ages and status words — no file paths, usernames, or conversation titles.
+- A row never reads "never imported": its sessions were imported. An agent the sync skips says why: "import turned off in config" (for example Cursor IDE when its import is disabled) or "store not found on this machine". An agent no sync has recorded yet reads "no sync record yet". A wiki that has never synced (a demo, a site built on a machine without agents) shows nothing extra.
+- The first sync with this feature takes an agent's last import time from what sync already processed, so agents with older imports do not start as "never".
   - **Acceptance Criteria:**
-    - [ ] Given OpenClaw's last sync left an unreadable conversation, when the operator opens Home, then the OpenClaw chip reads "stale" with its lag, and healthy agents show only their last-import age.
-    - [ ] Given that state, when the operator fixes the cause and runs a sync for OpenClaw only, then the OpenClaw chip no longer reads "stale".
-    - [ ] Given an agent that imported last 3 days ago and nothing since, when the operator opens Home, then its chip reads "imported 3d ago".
-    - [ ] The Home page never shows an absolute path in the strip.
-    - [ ] Given a wiki that has never synced from an agent, when Home is opened, then no "Agent imports" strip is shown and no error appears.
+    - [ ] Given OpenClaw's last sync left an unreadable conversation, when the operator opens Home, then the OpenClaw row reads "stale" with its lag, and healthy agents show only their last-import age.
+    - [ ] Given that state, when the operator fixes the cause and runs a sync for OpenClaw only, then the OpenClaw row no longer reads "stale".
+    - [ ] Given an agent that imported last 3 days ago and nothing since, when the operator opens Home, then its row reads "imported 3 days ago".
+    - [ ] Given Cursor IDE and Cursor CLI conversations, when Home is opened, then they are two rows with their own freshness.
+    - [ ] The table never shows an absolute path in the freshness line.
 
 ### 2.3 Sync status report
 
-- The existing sync status report gains an "Agent imports" section with one row per agent that sync would process on this machine, showing: agent name; status (ok, pending, STALE, or never); last import age; newest conversation age; how many finished conversations appeared since the last sync and wait for the next one (pending); how many failed in the last sync; and the lag for stale agents.
+- The existing sync status report gains an "Agent imports" section with one row per agent that sync would process on this machine, showing: agent name; status (ok, pending, STALE, ERROR, or never); last import age; newest conversation age; how many finished conversations appeared since the last sync and wait for the next one (pending); how many failed in the last sync; and the lag for stale agents.
 - Status words are plain text ("STALE"), so they read correctly when output goes to a file.
 - Conversations still in progress and conversations outside the agent's lookback window are not counted as pending.
 - Existing counters, quarantine summary, and recent-activity lines stay.
@@ -62,6 +65,17 @@ Success: a broken agent import shows on the home page — as a Sync problem and 
     - [ ] After a successful sync for OpenClaw only, the sync status report shows OpenClaw as ok.
     - [ ] The section never prints absolute paths.
 
+### 2.4 Unreadable agent stores are errors on Home
+
+- When sync cannot list an agent's conversations at all (store missing permissions, locked or corrupt database, an importer crash), that agent fails, the other agents still sync, and:
+  - the Home problems banner shows a Sync problem naming the agent with "could not list sessions" and the error;
+  - the agent's Pipeline state row reads "error: can't read store";
+  - the sync status report shows the agent as ERROR.
+- The next sync that lists the store clears the error by itself.
+  - **Acceptance Criteria:**
+    - [ ] Given one agent's store raises an error while listing, when sync runs, then the other agents still import, and the Home banner names the failing agent with its error.
+    - [ ] Given that error is fixed, when sync runs again, then the banner entry and the row's error disappear.
+
 ---
 
 ## 3. Scope and Boundaries
@@ -70,7 +84,9 @@ Success: a broken agent import shows on the home page — as a Sync problem and 
 
 - Treating unreadable new conversations as import errors (quarantine + Home Sync problem + error count).
 - Per-agent last import, newest conversation, failure count, and lag, recorded by each sync.
-- The Home "Agent imports" strip, computed when the page is viewed from what the last sync recorded.
+- Per-agent freshness in the Home Pipeline state table, computed when the page is viewed from what the last sync recorded.
+- Store-level listing failures reported as Sync problems on Home, with the other agents still syncing.
+- Splitting the Cursor label into Cursor IDE and Cursor CLI site-wide.
 - The "Agent imports" section in the sync status report, including the pending count.
 - Docs and changelog.
 
@@ -81,5 +97,6 @@ Success: a broken agent import shows on the home page — as a Sync problem and 
 - Detecting an agent that stopped writing conversations, or whose store moved (nothing new to import looks the same as a quiet agent); the growing last-import age is the signal.
 - Showing on Home the conversations that appeared since the last sync (pending); that needs a store scan and stays in the status report.
 - Automatic repair or re-import of failed conversations.
+- Counting, in the status report's pending number, a conversation that was still in progress at the last sync and has finished since. It is intended: the next sync imports it, and pending counts only conversations that appeared after the last sync.
 - Freshness of documents added by hand.
 - Other roadmap items, including projects index ranking (#129) and project aggregation (#126).

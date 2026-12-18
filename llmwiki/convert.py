@@ -25,7 +25,8 @@ from typing import Any
 from llmwiki import REPO_ROOT
 from llmwiki.adapters import REGISTRY, discover_adapters, discover_contrib  # noqa: F401 — test/back-compat surface
 from llmwiki.adapters.base import portable_session_key_fragment
-from llmwiki.adapters.settings import select_sync_adapters
+from llmwiki.adapters.settings import select_sync_adapters, skipped_sync_adapters
+from llmwiki.agent_label import adapter_label
 from llmwiki.config_schedule import resolve_vault_dir, user_config_path
 from llmwiki.cursor_usage_api import (
     apply_api_totals_to_raw_sessions,
@@ -422,11 +423,113 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
     _update_unified_state(_mut, path)
 
 
-def save_sync_meta(path: Path, *, meta: dict[str, Any], counters: dict[str, Any]) -> None:
+def _utc_iso(moment: datetime) -> str:
+    """ISO-8601 UTC second string, the format sync state stores."""
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+STORE_ERROR_MAX = 300
+
+
+def _newest_stamp(state: Mapping[str, Any], adapter_name: str) -> str:
+    """Newest ``sync.files`` stamp of one adapter, as an ISO string; ``""`` when none.
+
+    Seeds ``last_import`` for an adapter's first freshness record (#422): its
+    sessions were imported before freshness was recorded, so the newest source
+    sync already handled is the closest known import time.
+    """
+    prefix = f"{adapter_name}::"
+    stamps = [
+        parsed for key, value in state.items()
+        if isinstance(key, str) and key.startswith(prefix)
+        and (parsed := mtime_from_state(value)) is not None
+    ]
+    return _utc_iso(datetime.fromtimestamp(max(stamps), UTC)) if stamps else ""
+
+
+def _freshness_record(
+    adapter_name: str,
+    *,
+    converted: int,
+    failed: int,
+    refs: list[Any],
+    error: str = "",
+    history_import: str = "",
+    skipped: str = "",
+) -> dict[str, Any]:
+    """One adapter's ``sync.adapters`` record for this run (#422).
+
+    ``last_import`` / ``newest_source`` are ``""`` when this run has none;
+    ``save_sync_meta`` carries the stored values over. ``label`` is the Home
+    display label, so the Pipeline state row can find its records. ``error``
+    is set only when the store could not be listed. ``history_import`` is the
+    fallback ``last_import`` used only when neither this run nor the stored
+    record has one; ``save_sync_meta`` consumes it. ``skipped`` is set when a
+    full sync did not run the adapter (``disabled`` / ``no_store``).
+    """
+    checked_at = _utc_iso(datetime.now(UTC))
+    newest = max((ref.mtime for ref in refs), default=None)
+    record: dict[str, Any] = {
+        "label": adapter_label(adapter_name)[0],
+        "last_checked": checked_at,
+        "last_import": checked_at if converted else "",
+        "newest_source": _utc_iso(datetime.fromtimestamp(newest, UTC)) if newest is not None else "",
+        "candidates": len(refs),
+        "failed": failed,
+    }
+    if error:
+        record["error"] = error
+    if history_import:
+        record["history_import"] = history_import
+    if skipped:
+        record["skipped"] = skipped
+    return record
+
+
+UNREADABLE_REASON = "no readable conversation (store format may have changed)"
+
+
+def _is_nonempty_file(path: Path) -> bool:
+    """True when ``path`` is a regular file with at least one byte."""
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def save_sync_meta(
+    path: Path,
+    *,
+    meta: dict[str, Any],
+    counters: dict[str, Any],
+    adapters: dict[str, dict[str, Any]] | None = None,
+) -> None:
+    """Persist this run's ``sync.meta`` / ``sync.counters`` and merge ``sync.adapters``.
+
+    ``adapters`` maps an adapter name to this run's freshness record (#422).
+    Records merge per adapter, so an ``--adapter X`` run leaves the others
+    alone; an empty ``last_import`` / ``newest_source`` keeps the stored value,
+    and a still-empty ``last_import`` falls back to the record's ``history_import``.
+    """
     def _mut(s: dict[str, Any]) -> dict[str, Any]:
         sync = s.setdefault("sync", {})
         sync["meta"] = meta
         sync["counters"] = counters
+        if adapters:
+            stored_all = sync.get("adapters")
+            merged = dict(stored_all) if isinstance(stored_all, dict) else {}
+            for name, record in adapters.items():
+                prev = merged.get(name)
+                prev = prev if isinstance(prev, dict) else {}
+                row = dict(record)
+                history_import = str(row.pop("history_import", "") or "")
+                for carried in ("last_import", "newest_source"):
+                    if not row.get(carried):
+                        row[carried] = str(prev.get(carried) or "")
+                if not row["last_import"]:
+                    row["last_import"] = history_import
+                merged[name] = row
+            sync["adapters"] = merged
         return s
     _update_unified_state(_mut, path)
 
@@ -1987,6 +2090,33 @@ def render_session_markdown(
 
 # ─── orchestration ─────────────────────────────────────────────────────────
 
+def discover_lookback_refs(adapter: Any, since_dt: datetime | None) -> list[Any]:
+    """Discover an adapter's session refs inside the effective lookback.
+
+    Passes ``since_dt`` to ``discover_session_refs`` only when its signature
+    accepts it (#192: older overrides take no arguments), then drops refs whose
+    mtime is before the lookback. Shared by ``convert_all`` and the
+    ``sync --status`` pending count so both see the same candidates.
+    """
+    discover = adapter.discover_session_refs
+    try:
+        params = inspect.signature(discover).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "since_dt" in params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+    ):
+        refs = discover(since_dt=since_dt)
+    else:
+        refs = discover()
+    # Early mtime prune before any load (#192 hybrid). Cursor (and similar)
+    # may already have filtered in discover; this is the shared safety net.
+    if since_dt is not None:
+        since_ts = since_dt.timestamp()
+        refs = [ref for ref in refs if ref.mtime >= since_ts]
+    return refs
+
+
 def convert_all(
     adapters: list[str] | None = None,
     out_dir: Path | None = None,
@@ -2069,6 +2199,8 @@ def convert_all(
     # report which adapter saw what. Written under ``_counters`` in the
     # state file so there's no separate persistence surface to maintain.
     counters: dict[str, dict[str, int]] = {}
+    # #422: per-adapter import-freshness records, merged into sync.adapters.
+    freshness: dict[str, dict[str, Any]] = {}
 
     def _bump(adapter_name: str, field: str) -> None:
         c = counters.setdefault(adapter_name, {
@@ -2110,28 +2242,22 @@ def convert_all(
             durable_dt = None
         if durable_dt is not None and getattr(cls, "is_ai_session", True):
             durable_lookbacks[cls.name] = durable_dt
-        adapter = cls(config)
         print(f"==> adapter: {cls.name}")
-        # #192: optional discover_session_refs(since_dt=); BaseAdapter default
-        # ignores it. Call only when the signature accepts the kwarg so older
-        # overrides without since_dt still work.
-        discover = adapter.discover_session_refs
         try:
-            params = inspect.signature(discover).parameters
-        except (TypeError, ValueError):
-            params = {}
-        if "since_dt" in params or any(
-            p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
-        ):
-            sessions = discover(since_dt=since_dt)
-        else:
-            sessions = discover()
-        # Early mtime prune before any load (#192 hybrid): drop files whose
-        # mtime is before the effective lookback. Cursor (and similar) may
-        # already have filtered in discover; this is the shared safety net.
-        if since_dt is not None:
-            since_ts = since_dt.timestamp()
-            sessions = [ref for ref in sessions if ref.mtime >= since_ts]
+            adapter = cls(config)
+            sessions = discover_lookback_refs(adapter, since_dt)
+        except Exception as e:  # noqa: BLE001 — one store must not stop the others
+            # #422: an unreadable store is an error the Home banner shows,
+            # not a crash that kills every later adapter.
+            store_error = f"{type(e).__name__}: {e}"[:STORE_ERROR_MAX]
+            print(f"error: {cls.name}: could not list sessions: {store_error}", file=sys.stderr)
+            errors += 1
+            _bump(cls.name, "errored")
+            freshness[cls.name] = _freshness_record(
+                cls.name, converted=0, failed=1, refs=[], error=store_error,
+                history_import=_newest_stamp(state, cls.name),
+            )
+            continue
         # R5: primary count is after early filter ("what we have"), not the
         # full-store discovered total.
         print(f"  candidates: {len(sessions)} (after lookback filter)")
@@ -2242,7 +2368,24 @@ def convert_all(
             # Claude-style format before filtering/rendering. This lets each
             # adapter translate its native schema without touching the shared
             # renderer. The default implementation is a no-op for Claude Code.
+            loaded_any = bool(records)
+            loaded = records
             records = adapter.normalize_records(records)
+            if not records and loaded_any and adapter.holds_no_conversation(loaded):
+                # A recognised session with nothing in it yet: a quiet skip.
+                filtered += 1
+                _bump(cls.name, "filtered")
+                continue
+            if not records and (loaded_any or _is_nonempty_file(path)):
+                # #422: the store had content but the importer read no
+                # conversation out of it — most often a store-format change.
+                # Count it as an error (Home Sync problem) instead of a quiet
+                # skip, and leave sync.files unstamped so the next sync retries.
+                print(f"  error: {cls.name}: {path.name}: {UNREADABLE_REASON}", file=sys.stderr)
+                errors += 1
+                _bump(cls.name, "errored")
+                _quarantine_add(cls.name, str(path), UNREADABLE_REASON)
+                continue
             records = filter_records(records, drop_types)
             if not records:
                 filtered += 1
@@ -2499,6 +2642,13 @@ def convert_all(
             _bump(cls.name, "converted")
 
         print(f"  synced: {adapter_synced}")
+        freshness[cls.name] = _freshness_record(
+            cls.name,
+            converted=counters[cls.name]["converted"],
+            failed=counters[cls.name]["errored"],
+            refs=sessions,
+            history_import=_newest_stamp(state, cls.name),
+        )
         # #2 R6: adapter discovered sessions but every load/normalize/filter
         # produced zero records — usually a scaffold or wrong store format.
         c = counters[cls.name]
@@ -2514,6 +2664,15 @@ def convert_all(
                 f"but parsed 0 records — adapter may not implement this store "
                 f"format",
                 file=sys.stderr,
+            )
+
+    if not adapters:
+        # #422: a full sync also records which agents it did not run and why,
+        # so Home can say "import turned off" instead of guessing.
+        for skipped_name, reason in skipped_sync_adapters(config).items():
+            freshness[skipped_name] = _freshness_record(
+                skipped_name, converted=0, failed=0, refs=[], skipped=reason,
+                history_import=_newest_stamp(state, skipped_name),
             )
 
     if not dry_run:
@@ -2555,11 +2714,11 @@ def convert_all(
 
             refresh_token_coverage_known(vault_root, config)
         meta = {
-            "last_sync": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "last_sync": _utc_iso(datetime.now(UTC)),
             "version": 1,
         }
         save_state(state_file, state)
-        save_sync_meta(state_file, meta=meta, counters=counters)
+        save_sync_meta(state_file, meta=meta, counters=counters, adapters=freshness)
 
     print()
     print(

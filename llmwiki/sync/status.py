@@ -20,13 +20,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from llmwiki import quarantine as _q
+from llmwiki.adapters.settings import select_sync_adapters
 from llmwiki.config_schedule import (
     apply_default_vault,
     resolve_vault_dir,
     synthesis_status_hint,
 )
+from llmwiki.convert import _resolve_convert_config
 from llmwiki.log_reader import recent_events
 from llmwiki.state_store import get_state_file, read_state
+from llmwiki.sync.freshness import classify, count_pending, format_age
 
 
 def resolve_key_exists(key: str) -> bool:
@@ -40,6 +43,52 @@ def resolve_key_exists(key: str) -> bool:
     _, rel = key.split("::", 1)
     candidate = Path.home() / rel
     return candidate.exists() or Path(rel).exists()
+
+
+def _age(moment: datetime | None, now: datetime) -> str:
+    return f"{format_age((now - moment).total_seconds())} ago" if moment else "never"
+
+
+def _print_agent_imports(records: object, files_state: dict) -> None:
+    """Print the #422 "Agent imports" table for the adapters sync would run.
+
+    One row per adapter: verdict, last import / newest source ages, sources
+    pending since the last sync, last sync's failures, and lag. A discovery
+    error makes that row ``unknown`` instead of failing the report. No paths
+    are printed.
+    """
+    records = records if isinstance(records, dict) else {}
+    try:
+        config = _resolve_convert_config(None)
+        selected = select_sync_adapters(config)
+    except (OSError, ValueError) as e:
+        print(f"Agent imports: unavailable ({type(e).__name__})")
+        return
+    if not selected:
+        print("Agent imports: no session-store adapter available on this machine.")
+        return
+    now = datetime.now(UTC)
+    print("Agent imports:")
+    header = (
+        f"  {'agent':<16}  {'status':<8}  {'last import':>11}  {'newest':>8}  "
+        f"{'pending':>7}  {'failed':>6}  {'lag':>5}"
+    )
+    print(header)
+    print("  " + "-" * (len(header) - 2))
+    for cls in sorted(selected, key=lambda c: c.name):
+        record = records.get(cls.name)
+        try:
+            pending: int | None = count_pending(cls, config, files_state, record, now)
+        except Exception:  # noqa: BLE001 — one adapter's store must not break the report
+            pending = None
+        row = classify(cls.name, record, pending=pending, now=now)
+        status = row.verdict.upper() if row.verdict in ("stale", "error") else row.verdict
+        print(
+            f"  {cls.name:<16}  {status:<8}  {_age(row.last_import, now):>11}  "
+            f"{_age(row.newest_source, now) if row.newest_source else '-':>8}  "
+            f"{'?' if row.pending is None else row.pending:>7}  {row.failed:>6}  "
+            f"{format_age(row.lag_seconds):>5}"
+        )
 
 
 def cmd_sync_status(args: argparse.Namespace) -> int:
@@ -112,6 +161,9 @@ def cmd_sync_status(args: argparse.Namespace) -> int:
             )
     else:
         print("No per-adapter counters recorded (run `llmwiki sync` first).")
+
+    print()
+    _print_agent_imports(sync_state.get("adapters") if isinstance(sync_state, dict) else None, state)
 
     print()
     orphans = [

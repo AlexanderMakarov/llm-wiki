@@ -190,6 +190,15 @@ class OpenClawAdapter(BaseAdapter):
             )
         return out
 
+    def holds_no_conversation(self, records: list[dict[str, Any]]) -> bool:
+        """True for a session file with its header but no message yet (#422).
+
+        An OpenClaw session opened and abandoned holds only control records
+        (``session`` header, ``model_change``, …). It is a known format with
+        nothing to import, not a store-format change.
+        """
+        return any(isinstance(rec, dict) and rec.get("type") == "session" for rec in records)
+
     def is_headless_session(self, records: list[dict[str, Any]]) -> bool:
         """Always False — all OpenClaw session-store transcripts are kept (#180).
 

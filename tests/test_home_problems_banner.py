@@ -1,10 +1,11 @@
-"""Home problems banner: one red banner at the top of Home for every current problem.
+"""Home problems banner (one red banner for every current problem) and per-agent import freshness.
 
 Runs the page's own banner functions under ``node`` with a stub DOM (skipped
 when node is absent), so the assertions cover what a reader sees, not the
 shape of the JS source.
 
 # @spec: 374-no-silent-automation-failure
+# @spec: 419-agent-import-freshness
 """
 
 from __future__ import annotations
@@ -258,3 +259,101 @@ def test_an_outdated_setup_asks_to_rerun_install_automation(tmp_path):
         "at": "2026-10-31T05:01:00Z", "detail": "Re-run `llmwiki install-automation` once."}}})
     [entry] = _render(snapshot, tmp_path)["view"]["entries"]
     assert entry["lines"][0] == "problems-head=Schedule — setup outdated: re-run llmwiki install-automation"
+
+
+# ─── #422: import freshness under each agent in Pipeline state ────────────
+# @spec: context/spec/419-agent-import-freshness/functional-spec.md §2.2
+
+_HOUR_MS = 3_600_000
+
+
+def _iso_at(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _import_html(adapters: dict, label: str, tmp_path: Path) -> dict:
+    """Run the row helper for ``label`` over ``sync.adapters`` at the fixed clock."""
+    script = tmp_path / "imports.js"
+    script.write_text(
+        "\n".join([
+            _DOM_STUB,
+            f"Date.now = function () {{ return {_NOW_MS}; }};",
+            _js_block(js.JS, "function parseIsoTs(ts) {"),
+            _js_block(js.JS, "function formatDuration(sec) {"),
+            _js_block(js.JS, "function formatRelativeAge(d, nowMs) {"),
+            _js_block(js.JS, "function escapeHtml(s) {"),
+            _js_block(js.JS, "function agentImportLines(snapshot, label, nowMs) {"),
+            _js_block(js.JS, "function agentImportHtml(snapshot, label) {"),
+            f"var html = agentImportHtml({json.dumps({'sync': {'adapters': adapters}})}, {json.dumps(label)});",
+            "console.log(JSON.stringify({html: html, reported: REPORTED}));",
+        ]),
+        encoding="utf-8",
+    )
+    proc = subprocess.run(["node", str(script)], capture_output=True, text=True, check=True)
+    return json.loads(proc.stdout)
+
+
+def _line(text: str, bad: bool = False) -> str:
+    cls = "state-row-import state-row-import-bad" if bad else "state-row-import"
+    return f'<div class="{cls}">{text}</div>'
+
+
+@needs_node
+def test_agent_row_shows_last_import_age(tmp_path):
+    adapters = {"claude_code": {"label": "Claude", "last_import": _iso_at(_NOW_MS - 72 * _HOUR_MS), "failed": 0}}
+    assert _import_html(adapters, "Claude", tmp_path) == {
+        "html": _line("imported 3 days ago"), "reported": []}
+
+
+@needs_node
+def test_agent_row_reads_stale_with_lag_after_import_errors(tmp_path):
+    adapters = {"openclaw": {"label": "OpenClaw", "failed": 2,
+                             "last_import": _iso_at(_NOW_MS - 217 * _HOUR_MS),
+                             "newest_source": _iso_at(_NOW_MS - _HOUR_MS)}}
+    out = _import_html(adapters, "OpenClaw", tmp_path)
+    assert out["html"] == _line("imported 9 days ago") + _line("stale · lag 9 days", bad=True)
+
+
+@needs_node
+def test_agent_row_reports_unreadable_store(tmp_path):
+    """Cursor IDE and CLI are separate rows; only the failing one shows the error."""
+    adapters = {
+        "cursor_ide": {"label": "Cursor IDE", "failed": 1, "error": "OperationalError: database is locked",
+                       "last_import": _iso_at(_NOW_MS - 2 * _HOUR_MS)},
+        "cursor_cli": {"label": "Cursor CLI", "failed": 0, "last_import": _iso_at(_NOW_MS - 2 * _HOUR_MS)},
+    }
+    assert _import_html(adapters, "Cursor IDE", tmp_path)["html"] == (
+        _line("imported 2 hours ago") + _line("error: can't read store", bad=True))
+    assert _import_html(adapters, "Cursor CLI", tmp_path)["html"] == _line("imported 2 hours ago")
+
+
+@needs_node
+def test_agent_row_without_a_sync_record_shows_nothing_extra(tmp_path):
+    assert _import_html({}, "Claude", tmp_path) == {"html": "", "reported": []}
+
+
+@needs_node
+def test_agent_row_without_its_own_record_reads_no_sync_record_yet(tmp_path):
+    adapters = {"cursor_cli": {"label": "Cursor CLI", "failed": 0, "last_import": _iso_at(_NOW_MS - _HOUR_MS)}}
+    assert _import_html(adapters, "Cursor IDE", tmp_path)["html"] == _line("no sync record yet")
+
+
+@needs_node
+def test_agent_row_says_import_is_turned_off_in_config(tmp_path):
+    adapters = {"cursor_ide": {"label": "Cursor IDE", "failed": 0, "skipped": "disabled",
+                               "last_import": _iso_at(_NOW_MS - 72 * _HOUR_MS)}}
+    assert _import_html(adapters, "Cursor IDE", tmp_path)["html"] == (
+        _line("imported 3 days ago") + _line("import turned off in config"))
+
+
+@needs_node
+def test_agent_row_says_store_not_found_on_this_machine(tmp_path):
+    adapters = {"codex_cli": {"label": "Codex", "failed": 0, "skipped": "no_store", "last_import": ""}}
+    assert _import_html(adapters, "Codex", tmp_path)["html"] == _line("store not found on this machine")
+
+
+@needs_node
+def test_agent_row_never_claims_never_imported(tmp_path):
+    """A row exists only for imported sessions, so a record without an import time adds no age line."""
+    adapters = {"codex_cli": {"label": "Codex", "failed": 0, "last_import": ""}}
+    assert _import_html(adapters, "Codex", tmp_path) == {"html": "", "reported": []}
