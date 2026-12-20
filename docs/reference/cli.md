@@ -882,6 +882,17 @@ A recorded merge with no links anywhere in the wiki needs no `--redirect`: it is
 
 Idempotent: a second run finds nothing to rewrite and prints `nothing to migrate: no links to discarded candidates and no nested stubs`.
 
+### `claude-project-slugs` — recover Claude Code project names
+
+Claude Code imports keep native-script letters from the session's working directory. Username redaction also applies to the generated project name, and existing ignore rules for encoded project names still apply. If a vault contains truncated Claude Code project names such as `-2025`, preview the migration before applying it.
+
+```bash
+python3 -m llmwiki migrate claude-project-slugs --vault /path/to/vault --dry-run
+python3 -m llmwiki migrate claude-project-slugs --vault /path/to/vault
+```
+
+The migration reads the saved `cwd:` from raw session frontmatter. It re-files affected sessions and wiki summaries, updates the project profiles and links, and preserves synth state. An old project profile that covers multiple folders keeps its notes and links to the recovered projects. Existing destination conflicts block the migration. Re-running after a successful migration leaves the vault unchanged. Run `llmwiki build --vault /path/to/vault` afterward to refresh the generated site.
+
 ### `source-page-paths` — move source pages filed under a stale name
 
 A real `wiki/sources/` page is tied to its raw file by `source_file:`. When its filename differs from the one synth derives for that raw file today (`<date>-<slug>` under `wiki/sources/<project>/`), synth's duplicate guard skips the source on every run — reported as one `skipped N source(s) already claimed by a real page under another name` line — and `synth --estimate` / Home keep counting it as pending. Earlier naming schemes (a session description shared by many sessions, the whole raw filename after the date, a number-shaped slug that fell back to the raw filename) left such pages behind.

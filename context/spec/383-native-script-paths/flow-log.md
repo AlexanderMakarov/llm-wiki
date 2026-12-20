@@ -48,3 +48,9 @@
 
 - Issue link keyword for PR: `Closes #383` — acceptance criteria for native-script paths/URLs + shared materialize are delivered; encoded-dir session project loss remains out of scope per issue comment / functional Out-of-Scope.
 - Skill update committed separately (`e17f480`). Feature commit next; then push + PR.
+
+## Follow-up #440
+
+Claude Code session import and MCP attribution recover native-script project names from the working directory. The existing encoded-directory rule remains the fallback for import. The offline `claude-project-slugs` migration re-files existing sessions and source pages and retains ambiguous project profiles as links to the recovered projects.
+
+The local review follow-up preserves username redaction and existing exclusions, bounds transcript and session HTML filenames, and repairs scalar provenance and relative Markdown links. Shared source basenames use qualified references.

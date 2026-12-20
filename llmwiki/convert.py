@@ -37,9 +37,11 @@ from llmwiki.cursor_usage_ledger import (
     apply_ledger_totals_to_raw_sessions,
     sync_cursor_usage_ledger,
 )
+from llmwiki.path_names import bounded_filename
 from llmwiki.quarantine import add_entry as _quarantine_add
 from llmwiki.quarantine import clear_entry as _quarantine_clear
 from llmwiki.session_tokens_usage import emit_session_tokens_sidecar, upsert_session_tokens, usage_path
+from llmwiki.slugs import project_slug_from_native_cwd
 from llmwiki.state_store import mtime_from_state, mtime_to_iso
 from llmwiki.state_store import read_state as _read_unified_state
 from llmwiki.state_store import resolve_state_file as _resolve_state_file
@@ -1724,9 +1726,13 @@ def flat_output_name(
     the same minute), the caller passes a short stable hash of the
     source path here and we append ``--<hash>`` before ``.md``.
     """
-    ts = started.strftime("%Y-%m-%dT%H-%M")
-    suffix = f"--{disambiguator}" if disambiguator else ""
-    return f"{ts}-{project_slug}-{slug}{suffix}.md"
+    return session_output_name(started.strftime("%Y-%m-%dT%H-%M"), project_slug, slug, disambiguator)
+
+
+def session_output_name(stamp: str, project_slug: str, slug: str, disambiguator: str = "") -> str:
+    suffix = f"--{disambiguator}.md" if disambiguator else ".md"
+    # The build uses this same stem for a session's .html page.
+    return bounded_filename(f"{stamp}-{project_slug}-", slug, suffix, reserve=len(".html") - len(".md"))
 
 
 def _source_hash8(source_path: Path) -> str:
@@ -1765,6 +1771,20 @@ def _same_session_output(out_path: Path, own_session_id: str) -> bool:
         return False
     existing_id = _frontmatter_session_id(head)
     return bool(existing_id) and existing_id == own_session_id
+
+
+def _existing_claude_output(
+    out_dir: Path, started: datetime, slug: str, source: Path,
+    project: str, encoded_project: str, session_id: str,
+) -> tuple[str, str] | None:
+    """Keep resumed sessions at their existing filename until migration."""
+    suffix = _source_hash8(source)
+    for candidate in (project, encoded_project):
+        for disambiguator in ("", suffix):
+            name = flat_output_name(started, candidate, slug, disambiguator=disambiguator)
+            if _same_session_output(out_dir / name, session_id):
+                return name, candidate
+    return None
 
 
 def _md_output_owned(out_path: Path, new_text: str) -> bool:
@@ -1994,7 +2014,7 @@ def render_session_markdown(
         f'description: "{description_safe}"',
         f"tags: [{tag_adapter}, session-transcript]",
         f"date: {date_str}",
-        f"source_file: raw/sessions/{started.strftime('%Y-%m-%dT%H-%M')}-{project_slug}-{slug}.md",
+        f"source_file: raw/sessions/{flat_output_name(started, project_slug, slug)}",
         f"sessionId: {session_id}",
         f"slug: {slug}",
         f"project: {project_slug}",
@@ -2294,12 +2314,15 @@ def convert_all(
             # slug + run filters. Anything that bails after this point
             # has had to pay the slug cost, but that's true for every
             # session that actually gets converted.
-            project_slug = adapter.derive_project_slug(path)
-            if project and project not in project_slug:
+            encoded_project = project_slug = adapter.derive_project_slug(path)
+            # Claude Code's directory encoding loses native-script letters.
+            # Its filters need the final slug from the transcript's cwd.
+            use_native_cwd = cls.name == "claude_code" and path.suffix == ".jsonl"
+            if not use_native_cwd and project and project not in project_slug:
                 filtered += 1
                 _bump(cls.name, "filtered")
                 continue
-            if ignore and ignore.is_ignored(project=project_slug, filename=path.name):
+            if ignore and ignore.is_ignored(project=encoded_project, filename=path.name):
                 ignored_count += 1
                 _bump(cls.name, "ignored")
                 continue
@@ -2400,6 +2423,16 @@ def convert_all(
                 _quarantine_add(cls.name, str(path), UNREADABLE_REASON)
                 continue
             records = filter_records(records, drop_types)
+            if use_native_cwd:
+                project_slug = project_slug_from_native_cwd(redact(first_field(records, "cwd"))) or project_slug
+                if project and project not in project_slug:
+                    filtered += 1
+                    _bump(cls.name, "filtered")
+                    continue
+                if project_slug != encoded_project and ignore and ignore.is_ignored(project=project_slug, filename=path.name):
+                    ignored_count += 1
+                    _bump(cls.name, "ignored")
+                    continue
             if not records:
                 filtered += 1
                 empty_after_parse += 1
@@ -2543,7 +2576,17 @@ def convert_all(
                 _bump(cls.name, "errored")
                 _quarantine_add(cls.name, str(path), f"render failed: {e}")
                 continue
-            out_name = flat_output_name(started, project_slug, slug)
+            rendered_name = out_name = flat_output_name(started, project_slug, slug)
+            own_session_id = _frontmatter_session_id(md)
+            if use_native_cwd and project_slug != encoded_project:
+                existing = _existing_claude_output(
+                    out_dir, started, slug, path, project_slug, encoded_project, own_session_id,
+                )
+                if existing:
+                    out_name, stored_project = existing
+                    if stored_project != project_slug:
+                        md = md.replace(f"\nproject: {project_slug}\n", f"\nproject: {stored_project}\n", 1)
+                        project_slug = stored_project
             out_path = out_dir / out_name
             # #339: disambiguate when the canonical name would collide with
             # a DIFFERENT source. Two cases, both must trigger the retry:
@@ -2565,7 +2608,6 @@ def convert_all(
             # (double-slug) sibling. A matching sessionId means the
             # existing file is this source's own prior output, so
             # re-converting updates it in place.
-            own_session_id = _frontmatter_session_id(md)
             overwrite_own = False
             needs_disambig = False
             if not dry_run:
@@ -2582,18 +2624,6 @@ def convert_all(
                     disambiguator=_source_hash8(path),
                 )
                 out_path = out_dir / out_name
-                # #404: rewrite the source_file: frontmatter line so it
-                # matches the disambiguated filename. Without this the
-                # rendered markdown still pointed at the canonical name,
-                # breaking graph viewer links and any consumer that
-                # resolved source_file → site URL.
-                md = re.sub(
-                    r"^source_file: raw/sessions/[^\n]+$",
-                    f"source_file: raw/sessions/{out_name}",
-                    md,
-                    count=1,
-                    flags=re.MULTILINE,
-                )
                 # The disambiguated name is a stable hash of THIS source
                 # path, so a file already sitting there can only be a
                 # prior run's output for the same source (or an
@@ -2608,6 +2638,16 @@ def convert_all(
                     and _same_session_output(out_path, own_session_id)
                 ):
                     overwrite_own = True
+            # Collision retry and legacy-name reuse can both change the final
+            # filename. Keep provenance pointed at the file we actually wrote.
+            if out_name != rendered_name:
+                md = re.sub(
+                    r"^source_file: raw/sessions/[^\n]+$",
+                    f"source_file: raw/sessions/{out_name}",
+                    md,
+                    count=1,
+                    flags=re.MULTILINE,
+                )
             if not dry_run:
                 names_written_this_run.add(out_name)
             if dry_run:

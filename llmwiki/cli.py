@@ -30,6 +30,7 @@ from llmwiki import (
     automation_units,
     install_agent_kit,
     migrate_broken_provenance,
+    migrate_claude_project_slugs,
     migrate_discarded_topic_links,
     migrate_dismissal_ledger,
     migrate_doc_source_provenance,
@@ -1865,6 +1866,11 @@ _MIGRATIONS: tuple[tuple[str, str, str], ...] = (
         "Run once after upgrading past the release where discard started rewriting links, when lint link_integrity is dominated by links to discarded candidates, or when a candidate with a slash in its name is missing from candidates list. Reads only existing wiki pages — no LLM call, and raw/ is never written. Safe to re-run.",
     ),
     (
+        "claude-project-slugs",
+        "Recover Claude Code project names from the saved working directory and re-file affected sessions and wiki pages.",
+        "Preview with --dry-run after upgrading if non-Latin folders appear under a truncated project name. Runs offline and is safe to re-run.",
+    ),
+    (
         "source-page-paths",
         "Move real wiki/sources pages whose filename differs from the one synth derives for their source_file today to that derived path, rewrite the [[links]] and sources: entries that point at them, and record synth state for those sources.",
         "Run when every synth prints that sources were skipped because a real page already claims them, or when synth --estimate / Home keep counting sources as pending that already have a real page. If document source pages still have a blank source_file, run doc-source-provenance first. Reads only existing wiki pages and raw frontmatter — no LLM call, and raw/ is never written.",
@@ -2106,6 +2112,16 @@ def cmd_migrate_discarded_topic_links(args: argparse.Namespace) -> int:
     )
     migrate_discarded_topic_links.print_report(report)
     return 1 if report["errors"] or report["merges_skipped"] else 0
+
+
+def cmd_migrate_claude_project_slugs(args: argparse.Namespace) -> int:
+    """Repair Claude Code project names already imported into the vault (#440)."""
+    try:
+        migrate_claude_project_slugs.run_migration(args.vault, dry_run=args.dry_run)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Claude project slug migration blocked: {exc}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def cmd_migrate_source_page_paths(args: argparse.Namespace) -> int:
@@ -3922,6 +3938,14 @@ def build_parser() -> argparse.ArgumentParser:
              "live page answers to them, instead of reporting a suggested --redirect",
     )
     migrate_discarded.set_defaults(func=cmd_migrate_discarded_topic_links)
+
+    migrate_claude = add_migration(
+        "claude-project-slugs", *_mig_by_name["claude-project-slugs"],
+        short="Recover Claude Code project names from the saved cwd",
+    )
+    migrate_claude.add_argument("--vault", type=Path, required=True, help="Vault root to repair")
+    migrate_claude.add_argument("--dry-run", action="store_true", help="List planned changes without writing")
+    migrate_claude.set_defaults(func=cmd_migrate_claude_project_slugs)
 
     migrate_paths = add_migration(
         "source-page-paths", *_mig_by_name["source-page-paths"],

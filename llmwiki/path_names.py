@@ -13,6 +13,7 @@ from urllib.parse import quote
 _NAME_REFUSAL_ERRNOS = frozenset({errno.EINVAL, errno.ENAMETOOLONG})
 
 __all__ = [
+    "bounded_filename",
     "ensure_under_root",
     "href_segment",
     "is_safe_segment",
@@ -59,7 +60,15 @@ def _shorten_utf8(text: str, max_bytes: int) -> str:
     return "".join(head) + _SHORTEN_SEPARATOR + "".join(reversed(tail))
 
 
-def path_segment(text: str) -> str:
+def bounded_filename(prefix: str, stem: str, suffix: str, *, reserve: int = 0) -> str:
+    """Fit a UTF-8 filename while reserving bytes for a longer derived extension."""
+    budget = _MAX_COMPONENT_BYTES - len(suffix.encode("utf-8")) - reserve
+    if len(prefix.encode("utf-8")) > budget - 8:
+        prefix = _shorten_utf8(prefix, budget - 8)
+    return prefix + _shorten_utf8(stem, budget - len(prefix.encode("utf-8"))) + suffix
+
+
+def path_segment(text: str, *, max_bytes: int = _MAX_COMPONENT_BYTES) -> str:
     """Return one safe NFC path segment, or an empty string when unusable."""
     normalized = unicodedata.normalize("NFC", text)
     if "/" in normalized or "\\" in normalized:
@@ -86,8 +95,8 @@ def path_segment(text: str) -> str:
         unicodedata.category(char).startswith("L") and len(char.encode("utf-8")) > 1
         for char in segment
     )
-    max_bytes = _MULTIBYTE_STEM_BYTES if has_multibyte_letter else _ASCII_STEM_BYTES
-    return _shorten_utf8(segment, max_bytes)
+    stem_budget = _MULTIBYTE_STEM_BYTES if has_multibyte_letter else _ASCII_STEM_BYTES
+    return _shorten_utf8(segment, min(stem_budget, max_bytes))
 
 
 def is_safe_segment(segment: str, *, allow_empty: bool = False) -> bool:
