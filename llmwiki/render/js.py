@@ -60,17 +60,88 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
       return y + "-" + mo + "-" + da + " " + h + ":" + mi;
     }
   }
-  function formatRelativeAge(d) {
-    if (!d) return "unknown";
-    var sec = Math.floor((Date.now() - d.getTime()) / 1000);
-    if (sec < 0) sec = 0;
-    if (sec < 60) return "just now";
+  function formatDuration(sec) {
+    sec = Math.max(0, Math.floor(sec));
     var mins = Math.floor(sec / 60);
-    if (mins < 60) return mins + (mins === 1 ? " minute ago" : " minutes ago");
+    if (mins < 60) return mins + (mins === 1 ? " minute" : " minutes");
     var hrs = Math.floor(mins / 60);
-    if (hrs < 48) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
+    if (hrs < 48) return hrs + (hrs === 1 ? " hour" : " hours");
     var days = Math.floor(hrs / 24);
-    return days + (days === 1 ? " day ago" : " days ago");
+    return days + (days === 1 ? " day" : " days");
+  }
+  function formatRelativeAge(d, nowMs) {
+    if (!d) return "unknown";
+    var now = nowMs == null ? Date.now() : nowMs;
+    var sec = Math.floor((now - d.getTime()) / 1000);
+    if (sec < 60) return "just now";
+    return formatDuration(sec) + " ago";
+  }
+  // #422: import freshness under an agent's Pipeline state badge, from the
+  // sync.adapters records whose label matches the row (Cursor IDE and CLI
+  // are separate rows). Ages use the viewer's clock.
+  // Short units for the narrow first column ("5 min", "3 hrs").
+  function compactUnits(text) {
+    return text.replace(/ minutes?\b/g, " min").replace(/ hours\b/g, " hrs").replace(/ hour\b/g, " hr");
+  }
+  function agentImportLines(snapshot, label, nowMs) {
+    var records = (snapshot && snapshot.sync && snapshot.sync.adapters) || {};
+    var all = Object.keys(records).map(function (k) { return records[k] || {}; });
+    var matching = all.filter(function (rec) { return String(rec.label || "") === label; });
+    // A family row ("Cursor": pages whose surface is unknown) uses its
+    // members' records ("Cursor IDE", "Cursor CLI").
+    if (!matching.length) {
+      matching = all.filter(function (rec) { return String(rec.label || "").indexOf(label + " ") === 0; });
+    }
+    // A row has imported sessions, so "never imported" cannot be true for it.
+    // No record while others exist: no full sync with this version has seen it.
+    if (!matching.length) {
+      return Object.keys(records).length ? [{ bad: false, text: "no sync record yet" }] : [];
+    }
+    var lines = [];
+    var latest = null;
+    var lagSec = 0;
+    var stale = false;
+    var storeError = false;
+    matching.forEach(function (rec) {
+      var imported = parseIsoTs(rec.last_import);
+      var newest = parseIsoTs(rec.newest_source);
+      if (imported && (!latest || imported > latest)) latest = imported;
+      if (rec.error) storeError = true;
+      if (Number(rec.failed || 0) > 0) {
+        stale = true;
+        if (newest) {
+          var lag = imported ? (newest - imported) / 1000 : (nowMs - newest) / 1000;
+          if (lag > lagSec) lagSec = lag;
+        }
+      }
+    });
+    // Skipped by a full sync: say why, so a frozen age is not mistaken for a fault.
+    var skipNote = "";
+    if (!matching.some(function (rec) { return !rec.skipped; })) {
+      skipNote = matching.some(function (rec) { return rec.skipped === "disabled"; }) ? "disabled" : "no store";
+    }
+    if (latest) {
+      var importedText = "imported " + compactUnits(formatRelativeAge(latest, nowMs));
+      lines.push({ bad: false, text: skipNote ? importedText + "; " + skipNote : importedText });
+    } else if (skipNote) {
+      lines.push({ bad: false, text: skipNote });
+    }
+    if (storeError) lines.push({ bad: true, text: "error: can't read store" });
+    else if (stale) lines.push({ bad: true, text: lagSec >= 60 ? "stale · lag " + compactUnits(formatDuration(lagSec)) : "stale" });
+    return lines;
+  }
+  function agentImportHtml(snapshot, label) {
+    var lines;
+    try {
+      lines = agentImportLines(snapshot, label, Date.now());
+    } catch (e) {
+      window.__llmwikiReportError("Agent import freshness unavailable", e);
+      return "";
+    }
+    return lines.map(function (line) {
+      return '<div class="state-row-import' + (line.bad ? " state-row-import-bad" : "") + '">' +
+        escapeHtml(line.text) + "</div>";
+    }).join("");
   }
   function formatTs(ts) {
     if (!ts) return "never";
@@ -500,6 +571,7 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
       } else {
         sourceLabel = '<span class="agent-badge ' + escapeHtml(css) + '">' + escapeHtml(label) +
            "</span> sessions";
+        if (kind === "session") sourceLabel += agentImportHtml(snapshot, label);
       }
       var dash = '<td class="muted">—</td>';
       var inSiteNaCell =

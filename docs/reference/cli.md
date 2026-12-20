@@ -92,7 +92,7 @@ python3 -m llmwiki sync --force
 | `--auto-lint` / `--no-auto-lint` | Run `lint` after sync (default: on). |
 | `--vault PATH` | Vault-overlay mode — write new pages inside the given Obsidian / Logseq vault instead of `wiki/`. See [`guides/existing-vault.md`](../guides/existing-vault.md). |
 | `--allow-overwrite` | With `--vault`: allow clobbering existing vault pages (default: refuse, append under `## Connections` instead). |
-| `--status` | Show last-sync time + per-adapter counters + quarantine (does not run a sync). |
+| `--status` | Show last sync, per-adapter counters, **Agent imports** freshness table, and quarantine; converts nothing. |
 | `--recent N` | With `--status`: also show last N sync/synthesize log entries. |
 
 > **Note:** There is no `sync --dry-run`. Use `sync --status` for observability

@@ -21,6 +21,7 @@ Every adapter extends `llmwiki.adapters.base.BaseAdapter` and must provide:
 | `discover_sessions()` | Recursive glob for `*.jsonl` under `session_store_path` | Your agent uses a different extension or layout |
 | `derive_project_slug(path)` | Parent directory name under the store | Your agent encodes project info differently |
 | `normalize_records(records)` | No-op pass-through | Your agent's JSONL schema differs from Claude Code's |
+| `holds_no_conversation(records)` | `False` | Your store has a valid file with no conversation yet (e.g. a session header only). Otherwise sync reports records that normalize to nothing as an unreadable-source error. |
 | `is_subagent(path)` | Checks for "subagent" in path | Your agent has a different sub-agent layout |
 | `description()` | First line of the class docstring | You want a custom description for `llmwiki adapters` |
 

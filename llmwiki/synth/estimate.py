@@ -241,6 +241,10 @@ def synthesize_estimate_report(
 
     if raw_sessions is None:
         raw_sessions = _discover_raw_sessions()
+    # Agent attribution for on-disk wiki pages comes from every raw session,
+    # before the eligibility filters below: a page whose raw session is now
+    # excluded (empty, headless, subagent) still belongs to that agent.
+    all_raw_sessions = list(raw_sessions)
     # #30: in "only-raw" (the default), subagent transcripts live in raw/ but
     # are not synthesis backlog — the parent session's synthesis already covers
     # them. Drop them from the whole estimate so `new`, `unsynth_items`, and
@@ -295,10 +299,10 @@ def synthesize_estimate_report(
     sources_root = Path(wiki_sources_dir) if wiki_sources_dir is not None else _WIKI_SOURCES
     raw_root_path = Path(raw_root) if raw_root is not None else _RAW_DEFAULT
     docs_root_path = Path(docs_root) if docs_root is not None else _RAW_DOCS_DEFAULT
-    # Map each eligible raw session's source_file key → agent label/css so
+    # Map each raw session's source_file key → agent label/css so
     # on-disk wiki/sources pages (which omit agent:) join correctly (#81 C1).
     agent_by_source: dict[str, tuple[str, str]] = {}
-    for p, _meta, _body in raw_sessions:
+    for p, _meta, _body in all_raw_sessions:
         meta = _meta if isinstance(_meta, dict) else {}
         name = getattr(p, "name", str(p))
         if hasattr(p, "relative_to"):

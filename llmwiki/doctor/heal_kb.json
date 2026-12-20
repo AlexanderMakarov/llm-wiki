@@ -163,6 +163,34 @@
       "runner": null
     },
     {
+      "id": "sync.unreadable_source",
+      "area": "D",
+      "patterns": [
+        "no readable conversation (store format may have changed)",
+        "sync.unreadable_source"
+      ],
+      "message": "Sync found a non-empty conversation file but the agent's importer read no conversation from it, usually because the agent changed its store format. It is quarantined and reported as a Sync problem.",
+      "fix": "Run `llmwiki sync --status` to see which agent is STALE; the quarantine count is listed there too. Upgrade llmwiki (or report the new format); the next sync retries the file and clears the entry once it reads.",
+      "actionable": true,
+      "severity": "error",
+      "tier": "guided",
+      "runner": null
+    },
+    {
+      "id": "sync.store_unreadable",
+      "area": "D",
+      "patterns": [
+        "could not list sessions",
+        "sync.store_unreadable"
+      ],
+      "message": "Sync could not list an agent's conversations at all (missing permissions, a locked or corrupt store database, or an importer crash). The other agents still synced; this one is a Sync problem on Home until a sync lists it again.",
+      "fix": "Read the error after `could not list sessions:` in the sync output or the Home banner, fix the store (close the agent app if its database is locked, restore permissions), then re-run `llmwiki sync --adapter <name>`. Upgrade llmwiki if the importer itself crashed.",
+      "actionable": true,
+      "severity": "error",
+      "tier": "guided",
+      "runner": null
+    },
+    {
       "id": "env.extra_add_missing",
       "area": "E",
       "patterns": [

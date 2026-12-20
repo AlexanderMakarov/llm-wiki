@@ -131,3 +131,28 @@ def select_sync_adapters(
         if is_ai or enabled is True:
             selected.append(cls)
     return selected
+
+
+#: Why a full sync skipped an agent adapter (#422), recorded for Home.
+SKIP_DISABLED = "disabled"
+SKIP_NO_STORE = "no_store"
+
+
+def skipped_sync_adapters(config: dict[str, Any] | None) -> dict[str, str]:
+    """Agent-session adapters a full sync does not run, with the reason.
+
+    ``disabled`` when config sets ``enabled: false``; ``no_store`` when the
+    adapter's store is not on this machine. Mirrors ``select_sync_adapters``;
+    non-agent intake adapters (e.g. Obsidian) are left out.
+    """
+    discover_all()
+    skipped: dict[str, str] = {}
+    for name, cls in sorted(REGISTRY.items()):
+        if not getattr(cls, "ingest_ready", True) or not getattr(cls, "is_ai_session", True):
+            continue
+        if adapter_enabled_flag(config, name) is False:
+            skipped[name] = SKIP_DISABLED
+        elif not adapter_is_available(cls, config):
+            skipped[name] = SKIP_NO_STORE
+    return skipped
+

@@ -28,7 +28,10 @@ from pathlib import Path
 
 import pytest
 
-from llmwiki.convert import convert_all
+from llmwiki import quarantine, run_outcomes
+from llmwiki.adapters.claude_code import ClaudeCodeAdapter
+from llmwiki.adapters.codex_cli import CodexCliAdapter
+from llmwiki.convert import UNREADABLE_REASON, convert_all
 
 
 def _sync_state(path: Path) -> dict:
@@ -112,10 +115,10 @@ def fake_repo(tmp_path, monkeypatch):
     }
 
 
-def _run(fake_repo, **kw):
+def _run(fake_repo, adapters=("claude_code",), **kw):
     """Invoke convert_all with the fake-repo paths bound."""
     return convert_all(
-        adapters=["claude_code"],
+        adapters=list(adapters),
         out_dir=fake_repo["out_dir"],
         state_file=fake_repo["state_file"],
         config_file=fake_repo["config_file"],
@@ -287,3 +290,232 @@ def test_force_overwrites_prior_meta(fake_repo):
     rc = _run(fake_repo, force=True)
     assert rc == 0
     assert _sync_meta(fake_repo["state_file"])["last_sync"] != "2020-01-01T00:00:00Z"
+
+
+# ─── Unreadable sources are errors, not quiet skips ───────────────────────
+# @spec: context/spec/419-agent-import-freshness/functional-spec.md §2.1
+
+
+def _src_dir(fake_repo) -> Path:
+    return fake_repo["root"] / ".claude" / "projects" / "demo-proj"
+
+
+def _quarantine_rows(fake_repo) -> list:
+    """Quarantine rows of the vault the run bound (``convert_all`` binds it)."""
+    return quarantine.load()
+
+
+def test_unreadable_source_is_errored_and_quarantined(fake_repo):
+    """A non-empty file the importer reads nothing from counts as an error."""
+    bad = _src_dir(fake_repo) / "garbled.jsonl"
+    bad.write_text("this is not a conversation\nnor this\n", encoding="utf-8")
+    started = run_outcomes.utc_now()
+
+    rc = _run(fake_repo)
+
+    assert rc == 0
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["errored"] == 1
+    assert counters["converted"] == 1
+    rows = [r for r in _quarantine_rows(fake_repo) if r.source.endswith("garbled.jsonl")]
+    assert rows and rows[0].error == UNREADABLE_REASON
+    assert not any(k.endswith("garbled.jsonl") for k in _sync_files(fake_repo["state_file"]))
+    failure = run_outcomes.sync_failure(rc, state_file=fake_repo["state_file"], started_at=started)
+    assert failure is not None and "claude_code" in failure.summary
+    assert _run(fake_repo, fail_on_errors=True) == 1
+
+
+def test_normalize_to_nothing_from_loaded_records_is_errored(fake_repo, monkeypatch):
+    """Records load but the adapter normalizes them all away -> error."""
+    monkeypatch.setattr(ClaudeCodeAdapter, "normalize_records", lambda self, records: [])
+    _run(fake_repo)
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["errored"] == 1
+    assert counters["filtered"] == 0
+
+
+def test_unreadable_file_still_being_written_counts_as_live(fake_repo):
+    """A fresh file whose only line is half-written is live, not an import error."""
+    (_src_dir(fake_repo) / "half-written.jsonl").write_text('{"type": "us', encoding="utf-8")
+    convert_all(
+        adapters=["claude_code"],
+        out_dir=fake_repo["out_dir"],
+        state_file=fake_repo["state_file"],
+        config_file=fake_repo["config_file"],
+        ignore_file=fake_repo["ignore_file"],
+    )
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["errored"] == 0
+    assert counters["live"] == 1  # the half-written file
+    assert _quarantine_rows(fake_repo) == []
+
+
+def test_adapter_recognised_empty_session_stays_filtered(fake_repo, monkeypatch):
+    """The adapter vouches the records are its format with no conversation -> quiet skip."""
+    monkeypatch.setattr(ClaudeCodeAdapter, "normalize_records", lambda self, records: [])
+    monkeypatch.setattr(ClaudeCodeAdapter, "holds_no_conversation", lambda self, records: True)
+    _run(fake_repo)
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["errored"] == 0
+    assert counters["filtered"] == 1
+    assert _quarantine_rows(fake_repo) == []
+
+
+def test_drop_filter_and_zero_byte_sources_stay_filtered(fake_repo):
+    """Operator filters and empty files are quiet skips, never errors."""
+    (_src_dir(fake_repo) / "empty.jsonl").write_bytes(b"")
+    fake_repo["config_file"].write_text(
+        json.dumps({"filters": {"drop_record_types": ["summary", "user", "assistant"]}}),
+        encoding="utf-8",
+    )
+    _run(fake_repo)
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["errored"] == 0
+    assert counters["filtered"] == 2
+    assert _quarantine_rows(fake_repo) == []
+
+
+def test_readable_replacement_clears_quarantine_and_failed(fake_repo):
+    bad = _src_dir(fake_repo) / "garbled.jsonl"
+    bad.write_text("not json\n", encoding="utf-8")
+    _run(fake_repo)
+    assert _quarantine_rows(fake_repo)
+    _seed_jsonl(fake_repo["root"], "demo-proj", "garbled")
+    _run(fake_repo)
+    assert _quarantine_rows(fake_repo) == []
+    assert _sync_state(fake_repo["state_file"])["adapters"]["claude_code"]["failed"] == 0
+
+
+# ─── sync.adapters freshness record ───────────────────────────────────────
+
+
+def _adapters(fake_repo) -> dict:
+    return _sync_state(fake_repo["state_file"]).get("adapters", {})
+
+
+def test_sync_writes_adapter_record(fake_repo):
+    _run(fake_repo)
+    rec = _adapters(fake_repo)["claude_code"]
+    assert rec["candidates"] == 1
+    assert rec["failed"] == 0
+    assert rec["last_import"] == rec["last_checked"]
+    assert rec["last_checked"].endswith("Z")
+    assert rec["newest_source"] and rec["newest_source"] <= rec["last_checked"]
+
+
+def test_adapter_record_carries_last_import_when_nothing_converted(fake_repo):
+    fake_repo["state_file"].write_text(
+        json.dumps({"sync": {"adapters": {"claude_code": {
+            "last_checked": "2020-01-02T00:00:00Z",
+            "last_import": "2020-01-01T00:00:00Z",
+            "newest_source": "2020-01-01T00:00:00Z",
+            "candidates": 1, "failed": 0,
+        }}}}),
+        encoding="utf-8",
+    )
+    src = _src_dir(fake_repo) / "session-one.jsonl"
+    src.write_text("garbled\n", encoding="utf-8")
+    _run(fake_repo)
+    rec = _adapters(fake_repo)["claude_code"]
+    assert rec["last_import"] == "2020-01-01T00:00:00Z"
+    assert rec["last_checked"] > "2020-01-02T00:00:00Z"
+    assert rec["failed"] == 1
+
+
+def test_last_import_catches_up_with_imports_made_without_a_record(fake_repo):
+    """A stored age older than sources sync already handled (imported by older code) is raised."""
+    _run(fake_repo)
+    state = json.loads(fake_repo["state_file"].read_text(encoding="utf-8"))
+    stamp = max(v for k, v in state["sync"]["files"].items() if k.startswith("claude_code::"))
+    state["sync"]["adapters"]["claude_code"]["last_import"] = "2020-01-01T00:00:00Z"
+    fake_repo["state_file"].write_text(json.dumps(state), encoding="utf-8")
+    _run(fake_repo)
+    assert _adapters(fake_repo)["claude_code"]["last_import"] == stamp[:19] + "Z"
+
+
+def test_first_record_seeds_last_import_from_sync_history(fake_repo):
+    """Sessions imported before freshness existed: the newest handled source stands in."""
+    _run(fake_repo)
+    state = json.loads(fake_repo["state_file"].read_text(encoding="utf-8"))
+    stamp = max(v for k, v in state["sync"]["files"].items() if k.startswith("claude_code::"))
+    del state["sync"]["adapters"]
+    fake_repo["state_file"].write_text(json.dumps(state), encoding="utf-8")
+    _run(fake_repo)
+    rec = _adapters(fake_repo)["claude_code"]
+    assert rec["last_import"] == stamp[:19] + "Z"
+    assert "history_import" not in rec
+
+
+def test_full_sync_records_why_it_skipped_an_agent(fake_repo):
+    fake_repo["config_file"].write_text(
+        json.dumps({"adapters": {"cursor_ide": {"enabled": False}}}), encoding="utf-8",
+    )
+    _run(fake_repo, adapters=())
+    adapters = _adapters(fake_repo)
+    assert adapters["cursor_ide"]["skipped"] == "disabled"
+    assert adapters["gemini_cli"]["skipped"] == "no_store"
+    assert "skipped" not in adapters["claude_code"]
+
+
+def test_adapter_only_run_records_no_skip_reasons(fake_repo):
+    fake_repo["config_file"].write_text(
+        json.dumps({"adapters": {"cursor_ide": {"enabled": False}}}), encoding="utf-8",
+    )
+    _run(fake_repo)
+    assert set(_adapters(fake_repo)) == {"claude_code"}
+
+
+def test_adapter_only_run_merges_into_other_records(fake_repo):
+    other = {"last_checked": "2020-01-01T00:00:00Z", "last_import": "2020-01-01T00:00:00Z",
+             "newest_source": "", "candidates": 3, "failed": 2}
+    fake_repo["state_file"].write_text(
+        json.dumps({"sync": {"adapters": {"codex_cli": other}}}), encoding="utf-8",
+    )
+    _run(fake_repo)
+    adapters = _adapters(fake_repo)
+    assert adapters["codex_cli"] == other
+    assert "claude_code" in adapters
+
+
+def test_dry_run_writes_no_adapter_record(fake_repo):
+    _run(fake_repo, dry_run=True)
+    assert not fake_repo["state_file"].exists()
+
+
+# ─── A store that cannot be listed is an error, not a crash ───────────────
+
+
+def _broken_store(self, since_dt=None):
+    raise RuntimeError("store locked")
+
+
+def test_store_listing_error_is_recorded_and_other_adapters_still_sync(fake_repo, monkeypatch):
+    monkeypatch.setattr(CodexCliAdapter, "discover_session_refs", _broken_store)
+    started = run_outcomes.utc_now()
+
+    rc = _run(fake_repo, adapters=["codex_cli", "claude_code"])
+
+    assert rc == 0
+    counters = _sync_counters(fake_repo["state_file"])
+    assert counters["claude_code"]["converted"] == 1
+    assert counters["codex_cli"]["errored"] == 1
+    adapters = _adapters(fake_repo)
+    assert adapters["codex_cli"]["error"] == "RuntimeError: store locked"
+    assert adapters["claude_code"]["label"] == "Claude"
+    assert "error" not in adapters["claude_code"]
+    failure = run_outcomes.sync_failure(rc, state_file=fake_repo["state_file"], started_at=started)
+    assert failure is not None and failure.items == ("codex_cli",)
+    assert "codex_cli: could not list sessions: RuntimeError: store locked" in failure.detail
+
+
+def test_clean_run_clears_a_recorded_store_error(fake_repo, monkeypatch):
+    monkeypatch.setattr(CodexCliAdapter, "discover_session_refs", _broken_store)
+    _run(fake_repo, adapters=["codex_cli"])
+    assert _adapters(fake_repo)["codex_cli"]["error"]
+    monkeypatch.setattr(CodexCliAdapter, "discover_session_refs", lambda self, since_dt=None: [])
+    started = run_outcomes.utc_now()
+
+    rc = _run(fake_repo, adapters=["codex_cli"])
+
+    assert "error" not in _adapters(fake_repo)["codex_cli"]
+    assert run_outcomes.sync_failure(rc, state_file=fake_repo["state_file"], started_at=started) is None
