@@ -19,7 +19,7 @@
 - BRANCH: fix/404-cursor-ide-ledger-gates
 - WT: .claude/worktrees/fix-404-cursor-ide-ledger-gates
 - TMP_VAULT: .claude/worktrees/fix-404-cursor-ide-ledger-gates/.worktree-vault
-- MAIN: /home/i4ellendger/code/llm-wiki
+- MAIN: <main checkout>
 - Next: diagnose
 
 ## diagnose

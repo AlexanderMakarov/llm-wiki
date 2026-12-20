@@ -7,9 +7,9 @@
 
 ## workspace
 - BRANCH: feat/365-duplicate-page-review
-- WT: /home/i4ellendger/code/llm-wiki/.claude/worktrees/feat-365-duplicate-page-review
+- WT: .claude/worktrees/feat-365-duplicate-page-review
 - TMP_VAULT: $WT/.worktree-vault
-- MAIN: /home/i4ellendger/code/llm-wiki
+- MAIN: <main checkout>
 - Base: origin/main @ 4d353c9
 
 ## specs — /awos:spec

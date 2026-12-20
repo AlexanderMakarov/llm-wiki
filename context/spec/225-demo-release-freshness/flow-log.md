@@ -13,7 +13,7 @@
 ## workspace + functional spec (2026-11-08)
 - Branch: `feat/225-demo-session-freshness-gate`
 - Worktree: `.claude/worktrees/feat-225-demo-session-freshness-gate`
-- MAIN: `/home/i4ellendger/code/llm-wiki`
+- MAIN: `<main checkout>`
 - Remaining scope (post-#226 docs): Pages-only every-6-days session date slide; no LLM in CI; no git write (Option A); docs/usage/synth stay release-only
 - Artifact: `context/spec/225-demo-release-freshness/functional-spec.md` (Approved)
 - Next: `/awos:tech`

@@ -3,7 +3,7 @@
 ## fetch-ticket / resume-detection / workspace
 - Issue #288 open; labels docs, self-heal; no PR; no prior spec.
 - Chose option 2 (delete the dishonest guide).
-- BRANCH=`feat/288-uptime-doc-honesty` WT=`.claude/worktrees/feat-288-uptime-doc-honesty` MAIN=`/home/i4ellendger/code/llm-wiki`
+- BRANCH=`feat/288-uptime-doc-honesty` WT=`.claude/worktrees/feat-288-uptime-doc-honesty` MAIN=`<main checkout>`
 - Next: specs
 
 ## specs

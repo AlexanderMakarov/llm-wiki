@@ -1,6 +1,6 @@
 """Repo hygiene: committed files must not name people who are not us.
 
-Two forbidden strings, one shape of check:
+Three forbidden strings, one shape of check:
 
 * the upstream maintainer username, which must not reach committed ``.md`` /
   ``.py`` — fixtures and redacted transcripts use ``USER`` as the placeholder.
@@ -10,10 +10,14 @@ Two forbidden strings, one shape of check:
   registry images, OCI provenance and package metadata were all inherited
   pointing at the upstream account. ``link-check.yml`` never caught it:
   lychee tests *liveness*, and an upstream reference resolves fine.
+* the fork owner's home directory. Their public name is fine (spec authors,
+  package metadata), but a ``/home/<user>`` or ``/Users/<user>`` path is a
+  machine detail. Flow logs leaked it by recording absolute worktree paths.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -27,6 +31,10 @@ _FORBIDDEN_USERNAME = "".join(("deep", "shikha", "singh"))
 #: The fork parent's GitHub owner, matched case-insensitively (it appears both
 #: TitleCased in URLs and lowercased in registry paths).
 _UPSTREAM_OWNER = "".join(("prati", "yush"))
+
+#: The fork owner's home directory, on Linux or macOS, with or without the
+#: leading letter of the OS account name.
+_OWNER_HOME_PATH = re.compile(r"/(?:home|Users)/i?" + "".join(("4ell", "endger")))
 
 #: Files that legitimately still name upstream: MIT attribution, the README
 #: acknowledgement, frozen release history, and specs recording the fork's
@@ -95,4 +103,31 @@ def test_tracked_files_do_not_hardcode_the_upstream_owner(
 
     assert not hits, (
         "the fork parent's owner is still hardcoded in: " + ", ".join(sorted(hits))
+    )
+
+
+def test_tracked_files_do_not_contain_the_owner_home_path(
+    request: pytest.FixtureRequest,
+) -> None:
+    """No tracked file records the fork owner's absolute home path."""
+    root = Path(request.config.rootpath)
+    paths = tracked_files(root)
+    if not paths:
+        pytest.skip("git unavailable or not a repository")
+
+    hits: list[str] = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        rel = path.relative_to(root).as_posix()
+        hits.extend(
+            f"{rel}:{text.count(chr(10), 0, m.start()) + 1}"
+            for m in _OWNER_HOME_PATH.finditer(text)
+        )
+
+    assert not hits, (
+        "absolute home path committed (use repo-relative paths or /home/USER): "
+        + ", ".join(hits)
     )
