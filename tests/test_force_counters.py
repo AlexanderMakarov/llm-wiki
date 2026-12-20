@@ -292,7 +292,7 @@ def test_force_overwrites_prior_meta(fake_repo):
     assert _sync_meta(fake_repo["state_file"])["last_sync"] != "2020-01-01T00:00:00Z"
 
 
-# ─── #422: unreadable sources are errors, not quiet skips ────────────────
+# ─── Unreadable sources are errors, not quiet skips ───────────────────────
 # @spec: context/spec/419-agent-import-freshness/functional-spec.md §2.1
 
 
@@ -370,7 +370,7 @@ def test_readable_replacement_clears_quarantine_and_failed(fake_repo):
     assert _sync_state(fake_repo["state_file"])["adapters"]["claude_code"]["failed"] == 0
 
 
-# ─── #422: sync.adapters freshness record ────────────────────────────────
+# ─── sync.adapters freshness record ───────────────────────────────────────
 
 
 def _adapters(fake_repo) -> dict:
@@ -455,7 +455,7 @@ def test_dry_run_writes_no_adapter_record(fake_repo):
     assert not fake_repo["state_file"].exists()
 
 
-# ─── #422: a store that cannot be listed is an error, not a crash ────────
+# ─── A store that cannot be listed is an error, not a crash ───────────────
 
 
 def _broken_store(self, since_dt=None):

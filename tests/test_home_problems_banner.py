@@ -261,7 +261,7 @@ def test_an_outdated_setup_asks_to_rerun_install_automation(tmp_path):
     assert entry["lines"][0] == "problems-head=Schedule — setup outdated: re-run llmwiki install-automation"
 
 
-# ─── #422: import freshness under each agent in Pipeline state ────────────
+# ─── Import freshness under each agent in Pipeline state ──────────────────
 # @spec: context/spec/419-agent-import-freshness/functional-spec.md §2.2
 
 _HOUR_MS = 3_600_000

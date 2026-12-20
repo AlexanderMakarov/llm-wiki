@@ -312,7 +312,7 @@ def _mk_sync_status_args(*, recent=0, vault=None, state_file=None):
     return a
 
 
-# ─── #422: "Agent imports" section ────────────────────────────────────────
+# ─── "Agent imports" section ──────────────────────────────────────────────
 # @spec: context/spec/419-agent-import-freshness/functional-spec.md §2.3
 
 

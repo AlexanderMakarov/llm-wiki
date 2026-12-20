@@ -998,7 +998,7 @@ def test_build_skips_pipeline_refresh_when_on_disk_matches(
     )
 
 
-# ─── #422: Cursor IDE / Cursor CLI are separate agents ───────────────────
+# ─── Cursor IDE / Cursor CLI are separate agents ──────────────────────────
 
 
 def test_adapter_tag_names_the_agent_before_model_heuristics():

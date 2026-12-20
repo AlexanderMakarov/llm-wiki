@@ -428,6 +428,9 @@ def _utc_iso(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+#: Longest store-listing error kept in ``sync.adapters[*].error``. The whole
+#: state is inlined into the site's ``llmwiki-state.js``, so a long traceback
+#: message is clipped; Home only needs enough to name the failure.
 STORE_ERROR_MAX = 300
 
 
@@ -486,6 +489,9 @@ def _freshness_record(
     return record
 
 
+#: Quarantine reason and stderr text for a source that loaded but yielded no
+#: conversation (and its adapter did not vouch it is empty). One string so the
+#: quarantine, the Home Sync problem, and the doctor heal catalog agree.
 UNREADABLE_REASON = "no readable conversation (store format may have changed)"
 
 
