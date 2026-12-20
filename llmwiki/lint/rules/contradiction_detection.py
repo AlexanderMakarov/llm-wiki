@@ -85,6 +85,29 @@ _NEGATOR_RE = re.compile(
     re.IGNORECASE,
 )
 
+# A bullet that declares itself not a conflict ("These are consistent.",
+# "no conflict is recorded", "not in conflict"). Document synthesis lists the
+# checks it ran even when every pair agreed; such a bullet records nothing.
+_SELF_NEGATING_BULLET_RE = re.compile(
+    r"\b(?:"
+    r"no\s+(?:real\s+|direct\s+|internal\s+)?(?:conflict|contradiction)s?\s+"
+    r"(?:is\s+|was\s+)?(?:recorded|found|here)"
+    r"|no\s+real\s+contradiction"
+    r"|no\s+(?:conflict|contradiction)(?=\s*[;.])"
+    r"|no\s+entry\s+is\s+recorded"
+    r"|rather\s+than\s+a\s+(?:direct\s+)?(?:conflict|contradiction)"
+    r"|can\s+(?:both\s+)?hold\s+together"
+    r"|not\s+(?:a\s+|in\s+)?(?:direct\s+)?(?:conflict|contradictory)"
+    r"|does\s+not\s+contradict"
+    r"|(?:are|is)\s+consistent"
+    r"|consistent\s+as\s+(?:written|stated)"
+    r"|(?:these|both)\s+agree"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_BULLET_SPLIT_RE = re.compile(r"^\s*[-*+]\s+", re.MULTILINE)
+
 # Max chars to look back for a negator before an affirmative cue. Bounds
 # run-on clauses so a distant "does not …" cannot suppress a later real cue.
 _NEGATOR_LOOKBACK = 60
@@ -114,11 +137,21 @@ def _has_unnegated_affirmative_cue(text: str) -> bool:
     return False
 
 
+def _every_bullet_self_negates(section: str) -> bool:
+    """True when the section is a bullet list and each bullet disclaims a conflict."""
+    if not _BULLET_SPLIT_RE.match(section):
+        return False
+    bullets = [b for b in _BULLET_SPLIT_RE.split(section) if b.strip()]
+    return all(_SELF_NEGATING_BULLET_RE.search(b) for b in bullets)
+
+
 def _is_filler_contradictions_body(section: str) -> bool:
     """True when the section is placeholder text, not a real conflict."""
     lines = [_normalize_filler_line(ln) for ln in section.splitlines()]
     lines = [ln for ln in lines if ln]
     if not lines:
+        return True
+    if _every_bullet_self_negates(section):
         return True
     whole = " ".join(lines)
     # Affirmative cues only defeat filler when they sit outside negation.

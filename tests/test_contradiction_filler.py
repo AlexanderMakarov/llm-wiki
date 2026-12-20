@@ -104,3 +104,70 @@ def test_present_tense_conflict_still_flagged():
     """A recorded (non-modal) conflict is unaffected by the modal negators."""
     section = "This page conflicts with prior guidance on the default threshold."
     assert len(_run(section)) == 1
+
+
+# Document synthesis (#308) listed every pair it checked, then cleared each one.
+# Verbatim bullets from a demo docs re-synth.
+DOC_CLI_REFERENCE_CHECKS = (
+    "- The `sync` section says \"There is no `sync --dry-run`,\" but the `add` "
+    "section says `add --dry-run` previews intake, which is consistent; no "
+    "conflict recorded.\n"
+    "- The `candidates` section says `--slug` on `discard` accepts `--redirect`, "
+    "while the `candidates` flag table says `--redirect` is for `discard` only. "
+    "Both agree, so no conflict is recorded."
+)
+DOC_CLI_REFERENCE_DIFFERENT_SOURCES = (
+    "- The `add` section says the default outcome is that no `wiki/sources/` "
+    "pages are created, while the `all` section says `sync` → `synth` → `build` "
+    "runs by default. These are separate commands with separate defaults and "
+    "are consistent.\n"
+    "- The `sync` section says notes intake still needs `enabled: true`, while "
+    "the `--adapter` row says the default loads every coding-agent source. These "
+    "two statements describe different sources and are not in conflict."
+)
+
+DOC_CONFIGURATION_CHECKS = (
+    "- The `synthesis.claude` section says lean mode is on by default, and the "
+    "budget table lists \"Claude, `lean` on (default)\". No conflict; omitted.\n"
+    "- The `cursor_cli` lean set is described as \"ask + sandbox plus a tiny "
+    "`--allowed-tools` allowlist\" while the budget table says Cursor CLI is "
+    "\"never lean.\" These are two separate senses and the document does not "
+    "call them incompatible, so no entry is recorded."
+)
+DOC_CLI_REFERENCE_GAP = (
+    "- The `add` section says a converted document is capped at 512 KiB, while "
+    "the same section says every new import lands as one complete file. The "
+    "document does not state the size limit there, so this is a documentation "
+    "gap rather than a conflict and is left as written.\n"
+    "- The `migrate` section lists `migrate state` as a one-time migration, "
+    "while the `remove` section describes the same rebuild as automatic. Both "
+    "statements can hold together, so no contradiction is recorded."
+)
+# A real internal conflict the re-synth kept: the count and the list disagree.
+DOC_SLASH_COMMANDS_REAL = (
+    "- The page says `/wiki-init` seeds \"nine navigation files,\" and lists "
+    "six names (internal). This is a count-versus-list mismatch; the document "
+    "does not name the remaining three."
+)
+
+
+@pytest.mark.parametrize("section", [
+    DOC_CLI_REFERENCE_CHECKS,
+    DOC_CLI_REFERENCE_DIFFERENT_SOURCES,
+    DOC_CONFIGURATION_CHECKS,
+    DOC_CLI_REFERENCE_GAP,
+])
+def test_bullets_that_each_disclaim_a_conflict_are_filler(section):
+    assert _run(section) == []
+
+
+def test_one_real_bullet_among_disclaimed_checks_is_flagged():
+    section = DOC_CLI_REFERENCE_CHECKS + "\n" + (
+        "- The wizard text says the default job is Maintain, while the "
+        "`--job` row says the default is `ingest`."
+    )
+    assert len(_run(section)) == 1
+
+
+def test_count_versus_list_mismatch_is_flagged():
+    assert len(_run(DOC_SLASH_COMMANDS_REAL)) == 1

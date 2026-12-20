@@ -190,6 +190,8 @@ def test_document_prompt_keeps_parser_facing_placeholders_and_format():
         "Never describe it as official, approved, binding, or authoritative unless the document itself says that",
         "Record material internal contradictions under ## Contradictions",
         "do not write \"None identified\" when such a conflict is present",
+        "never record a check that found none, a pair of statements that agree, or a documentation gap",
+        "Omit the whole `## Contradictions` section when there is no conflict to record.",
         "Every `fact:` bullet must be supported by the document text below",
         "never restate it, or anything else from the Existing topics list, as a `fact:`",
         "It is not evidence about this document.",
