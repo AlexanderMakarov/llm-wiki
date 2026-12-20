@@ -79,6 +79,10 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
   // #422: import freshness under an agent's Pipeline state badge, from the
   // sync.adapters records whose label matches the row (Cursor IDE and CLI
   // are separate rows). Ages use the viewer's clock.
+  // Short units for the narrow first column ("5 min", "3 hrs").
+  function compactUnits(text) {
+    return text.replace(/ minutes?\b/g, " min").replace(/ hours\b/g, " hrs").replace(/ hour\b/g, " hr");
+  }
   function agentImportLines(snapshot, label, nowMs) {
     var records = (snapshot && snapshot.sync && snapshot.sync.adapters) || {};
     var all = Object.keys(records).map(function (k) { return records[k] || {}; });
@@ -111,15 +115,19 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
         }
       }
     });
-    if (latest) lines.push({ bad: false, text: "imported " + formatRelativeAge(latest, nowMs) });
     // Skipped by a full sync: say why, so a frozen age is not mistaken for a fault.
-    var running = matching.some(function (rec) { return !rec.skipped; });
-    if (!running) {
-      var disabled = matching.some(function (rec) { return rec.skipped === "disabled"; });
-      lines.push({ bad: false, text: disabled ? "import turned off in config" : "store not found on this machine" });
+    var skipNote = "";
+    if (!matching.some(function (rec) { return !rec.skipped; })) {
+      skipNote = matching.some(function (rec) { return rec.skipped === "disabled"; }) ? "disabled" : "no store";
+    }
+    if (latest) {
+      var importedText = "imported " + compactUnits(formatRelativeAge(latest, nowMs));
+      lines.push({ bad: false, text: skipNote ? importedText + "; " + skipNote : importedText });
+    } else if (skipNote) {
+      lines.push({ bad: false, text: skipNote });
     }
     if (storeError) lines.push({ bad: true, text: "error: can't read store" });
-    else if (stale) lines.push({ bad: true, text: lagSec >= 60 ? "stale · lag " + formatDuration(lagSec) : "stale" });
+    else if (stale) lines.push({ bad: true, text: lagSec >= 60 ? "stale · lag " + compactUnits(formatDuration(lagSec)) : "stale" });
     return lines;
   }
   function agentImportHtml(snapshot, label) {

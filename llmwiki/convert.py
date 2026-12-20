@@ -2383,6 +2383,12 @@ def convert_all(
                 filtered += 1
                 _bump(cls.name, "filtered")
                 continue
+            if not records and mtime > live_cutoff.timestamp() and not include_current:
+                # Still being written (e.g. a half-flushed first line): live,
+                # not unreadable. Unstamped, so the next sync looks again.
+                live += 1
+                _bump(cls.name, "live")
+                continue
             if not records and (loaded_any or _is_nonempty_file(path)):
                 # #422: the store had content but the importer read no
                 # conversation out of it — most often a store-format change.

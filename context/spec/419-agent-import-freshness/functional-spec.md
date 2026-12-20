@@ -37,14 +37,14 @@ Success: a broken agent import shows on the home page — as a Sync problem and 
 
 ### 2.2 Import freshness in the Home "Pipeline state" table
 
-- Each agent row of the Home "Pipeline state" table shows, under its agent badge, the agent's **last import age** (e.g. "imported 2 hours ago").
+- Each agent row of the Home "Pipeline state" table shows, under its agent badge, the agent's **last import age** (e.g. "imported 2 hrs ago").
 - An agent whose last sync had import errors reads **stale** in red, with the word "stale" (not colour alone) and how far its newest conversation is ahead of its last import (e.g. "stale · lag 9 days").
 - An agent whose store could not be read at all reads "error: can't read store" in red.
 - Ages are relative to the moment the page is viewed, so an agent that stops importing ages visibly without a rebuild.
 - Cursor IDE and Cursor CLI are separate agents everywhere on the site (badges, analytics, the table), so each has its own row and freshness.
 - An agent with no imported conversation has no table row; its failures still show in the problems banner (§2.1, §2.4).
 - The line shows only ages and status words — no file paths, usernames, or conversation titles.
-- A row never reads "never imported": its sessions were imported. An agent the sync skips says why: "import turned off in config" (for example Cursor IDE when its import is disabled) or "store not found on this machine". An agent no sync has recorded yet reads "no sync record yet". A wiki that has never synced (a demo, a site built on a machine without agents) shows nothing extra.
+- A row never reads "never imported": its sessions were imported. An agent the sync skips says why with a suffix on its import line: "imported 65 days ago; disabled" (for example Cursor IDE when its import is disabled) or "; no store" when its store is not on this machine. An agent no sync has recorded yet reads "no sync record yet". A wiki that has never synced (a demo, a site built on a machine without agents) shows nothing extra.
 - The first sync with this feature takes an agent's last import time from what sync already processed, so agents with older imports do not start as "never".
   - **Acceptance Criteria:**
     - [ ] Given OpenClaw's last sync left an unreadable conversation, when the operator opens Home, then the OpenClaw row reads "stale" with its lag, and healthy agents show only their last-import age.

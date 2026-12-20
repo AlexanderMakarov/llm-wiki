@@ -334,6 +334,22 @@ def test_normalize_to_nothing_from_loaded_records_is_errored(fake_repo, monkeypa
     assert counters["filtered"] == 0
 
 
+def test_unreadable_file_still_being_written_counts_as_live(fake_repo):
+    """A fresh file whose only line is half-written is live, not an import error."""
+    (_src_dir(fake_repo) / "half-written.jsonl").write_text('{"type": "us', encoding="utf-8")
+    convert_all(
+        adapters=["claude_code"],
+        out_dir=fake_repo["out_dir"],
+        state_file=fake_repo["state_file"],
+        config_file=fake_repo["config_file"],
+        ignore_file=fake_repo["ignore_file"],
+    )
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["errored"] == 0
+    assert counters["live"] == 1  # the half-written file
+    assert _quarantine_rows(fake_repo) == []
+
+
 def test_adapter_recognised_empty_session_stays_filtered(fake_repo, monkeypatch):
     """The adapter vouches the records are its format with no conversation -> quiet skip."""
     monkeypatch.setattr(ClaudeCodeAdapter, "normalize_records", lambda self, records: [])

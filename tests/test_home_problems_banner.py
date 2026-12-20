@@ -282,6 +282,7 @@ def _import_html(adapters: dict, label: str, tmp_path: Path) -> dict:
             _js_block(js.JS, "function formatDuration(sec) {"),
             _js_block(js.JS, "function formatRelativeAge(d, nowMs) {"),
             _js_block(js.JS, "function escapeHtml(s) {"),
+            _js_block(js.JS, "function compactUnits(text) {"),
             _js_block(js.JS, "function agentImportLines(snapshot, label, nowMs) {"),
             _js_block(js.JS, "function agentImportHtml(snapshot, label) {"),
             f"var html = agentImportHtml({json.dumps({'sync': {'adapters': adapters}})}, {json.dumps(label)});",
@@ -323,13 +324,23 @@ def test_agent_row_reports_unreadable_store(tmp_path):
         "cursor_cli": {"label": "Cursor CLI", "failed": 0, "last_import": _iso_at(_NOW_MS - 2 * _HOUR_MS)},
     }
     assert _import_html(adapters, "Cursor IDE", tmp_path)["html"] == (
-        _line("imported 2 hours ago") + _line("error: can't read store", bad=True))
-    assert _import_html(adapters, "Cursor CLI", tmp_path)["html"] == _line("imported 2 hours ago")
+        _line("imported 2 hrs ago") + _line("error: can't read store", bad=True))
+    assert _import_html(adapters, "Cursor CLI", tmp_path)["html"] == _line("imported 2 hrs ago")
 
 
 @needs_node
 def test_agent_row_without_a_sync_record_shows_nothing_extra(tmp_path):
     assert _import_html({}, "Claude", tmp_path) == {"html": "", "reported": []}
+
+
+@needs_node
+def test_agent_row_uses_short_units_for_minutes_and_hours(tmp_path):
+    """The narrow first column says "min" / "hr(s)", including the stale lag."""
+    adapters = {"codex_cli": {"label": "Codex", "failed": 1,
+                              "last_import": _iso_at(_NOW_MS - 5 * 60 * 1000),
+                              "newest_source": _iso_at(_NOW_MS + 60 * 60 * 1000 - 5 * 60 * 1000)}}
+    assert _import_html(adapters, "Codex", tmp_path)["html"] == (
+        _line("imported 5 min ago") + _line("stale · lag 1 hr", bad=True))
 
 
 @needs_node
@@ -340,7 +351,7 @@ def test_family_row_uses_its_members_records(tmp_path):
                        "last_import": _iso_at(_NOW_MS - 72 * _HOUR_MS)},
         "cursor_cli": {"label": "Cursor CLI", "failed": 0, "last_import": _iso_at(_NOW_MS - 2 * _HOUR_MS)},
     }
-    assert _import_html(adapters, "Cursor", tmp_path)["html"] == _line("imported 2 hours ago")
+    assert _import_html(adapters, "Cursor", tmp_path)["html"] == _line("imported 2 hrs ago")
 
 
 @needs_node
@@ -350,17 +361,17 @@ def test_agent_row_without_its_own_record_reads_no_sync_record_yet(tmp_path):
 
 
 @needs_node
-def test_agent_row_says_import_is_turned_off_in_config(tmp_path):
+def test_disabled_agent_row_adds_disabled_suffix(tmp_path):
     adapters = {"cursor_ide": {"label": "Cursor IDE", "failed": 0, "skipped": "disabled",
                                "last_import": _iso_at(_NOW_MS - 72 * _HOUR_MS)}}
     assert _import_html(adapters, "Cursor IDE", tmp_path)["html"] == (
-        _line("imported 3 days ago") + _line("import turned off in config"))
+        _line("imported 3 days ago; disabled"))
 
 
 @needs_node
-def test_agent_row_says_store_not_found_on_this_machine(tmp_path):
+def test_agent_without_store_reads_no_store(tmp_path):
     adapters = {"codex_cli": {"label": "Codex", "failed": 0, "skipped": "no_store", "last_import": ""}}
-    assert _import_html(adapters, "Codex", tmp_path)["html"] == _line("store not found on this machine")
+    assert _import_html(adapters, "Codex", tmp_path)["html"] == _line("no store")
 
 
 @needs_node
