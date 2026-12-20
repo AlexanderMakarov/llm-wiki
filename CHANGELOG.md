@@ -10,6 +10,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
+- **`refresh_demo.py` runs from a plain `python3` invocation** — the script imported `llmwiki` only after the removes and adds, and only worked when the repo root was already importable, so a release refresh crashed with `No module named 'llmwiki'` before its synth. It now puts the repo root on `sys.path` and imports at load time, like `generate_demo_sessions.py`.
+  - *Release note:* Maintainers only: `scripts/refresh_demo.py` no longer needs `PYTHONPATH` to finish a demo refresh.
+
 - **Full-lint test fixtures no longer age past `content_freshness` (#432)** — shared `fresh_last_updated()` (today−7d) replaces hard-coded ISO dates in helpers that assert clean / exact warning counts, so CI does not fail when a fixed fixture date crosses the 90-day window.
 
 - **Claude Code project names keep their native-script letters (#440).** Session import and MCP caller attribution use the original working directory when available. Run `llmwiki migrate claude-project-slugs --vault <vault> --dry-run` to preview fixes for existing sessions and wiki links.

@@ -573,3 +573,20 @@ def test_main_dry_run_from_fixture_cwd(tmp_path: Path, capsys: pytest.CaptureFix
     assert "(no changes)" in out or "0 action" in out or "no changes" in out
 
 
+
+
+def test_script_runs_as_plain_python3_invocation(tmp_path: Path) -> None:
+    """`python3 scripts/refresh_demo.py` imports llmwiki without PYTHONPATH.
+
+    ``-I`` drops PYTHONPATH and the working directory from ``sys.path``, as a
+    maintainer shell outside an editable install would.
+    """
+    result = subprocess.run(
+        ["python3", "-I", str(REPO / "scripts" / "refresh_demo.py"), "--help"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--verify-slugs" in result.stdout
