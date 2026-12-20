@@ -7,6 +7,7 @@ and retain readable Unicode letters in safe path segments.
 from __future__ import annotations
 
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 from llmwiki.path_names import path_segment
@@ -43,25 +44,58 @@ def project_slug_from_encoded_dir(name: str) -> str:
     of a ``.../code/<project>`` path).
     """
     parts = name.lstrip("-").split("-")
+    return _project_tail(parts) if len(parts) >= 2 else name
+
+
+def _project_tail(parts: list[str], *, fallback: str | None = None) -> str:
     for marker in _WORKSPACE_MARKERS:
         if marker in parts:
             idx = len(parts) - 1 - parts[::-1].index(marker)
             tail = parts[idx + 1:]
             if tail:
                 return "-".join(tail)
-    return "-".join(parts[-2:]) if len(parts) >= 2 else name
+    return fallback if fallback is not None else "-".join(parts[-2:])
+
+
+def _has_native_letters(text: str) -> bool:
+    return any(not char.isascii() and char.isalpha() for char in text)
+
+
+def project_slug_from_native_cwd(path: str) -> str:
+    """Recover Unicode project names from a real absolute cwd, when possible."""
+    norm = unicodedata.normalize("NFC", path.replace("\\", "/").rstrip("/"))
+    if not (norm.startswith("/") or re.match(r"^[A-Za-z]:/", norm)):
+        return ""
+    if norm.isascii():
+        return ""
+    parent, _, leaf = norm.rpartition("/")
+    # Keep all words of a native-script folder, including words before the
+    # last two dash-separated tokens. Other components use the usual heuristic.
+    parts = _native_path_tokens(parent)
+    if _has_native_letters(leaf):
+        tail = _project_tail([*parts, leaf], fallback=leaf)
+    else:
+        tail = _project_tail([*parts, *_native_path_tokens(leaf)])
+    if not _has_native_letters(tail):
+        return ""
+    # The same slug also appears inside a raw filename beside the timestamp
+    # and the session slug. Leave room for those and a collision suffix.
+    return path_segment(tail.casefold(), max_bytes=120)
+
+
+def _native_path_tokens(text: str) -> list[str]:
+    encoded = "".join(
+        char if unicodedata.category(char)[0] in {"L", "M", "N"} else "-"
+        for char in text
+    )
+    return [part for part in encoded.split("-") if part]
 
 
 def project_slug_from_abs_path(path: str) -> str:
-    """Project slug for an absolute filesystem path.
-
-    Reproduces the session store's dash-encoded directory form — Claude Code
-    names each project dir by flattening its absolute path, separators to
-    dashes (``/Users/u/code/app`` → ``-Users-u-code-app``) — then reuses the
-    one decoder, so a project resolves to a single slug whether it arrived
-    through ingestion (`derive_project_slug`) or through live MCP attribution
-    (#51, #36). Windows separators and spaces fold to the same dash so a
-    workspace path and its stored form never diverge."""
+    """Project slug for a real filesystem path reported by an MCP caller."""
+    native = project_slug_from_native_cwd(str(path))
+    if native:
+        return native
     norm = str(path).replace("\\", "/").rstrip("/")
     encoded = re.sub(r"[^A-Za-z0-9]+", "-", norm)
     return project_slug_from_encoded_dir(encoded)

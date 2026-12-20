@@ -38,6 +38,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote as quote_href
 
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki._system_pages import is_archived_path
@@ -59,6 +60,7 @@ from llmwiki.wikilinks import WIKILINK_RE, norm_page_key, wikilink_targets
 _FENCE = re.compile(r"^---[ \t]*$")
 _TITLE_LINE = re.compile(r"^title:[ \t]*")
 _SOURCES_INLINE = re.compile(r"^(sources:[ \t]*\[)(.*)(\][ \t]*)$")
+_SOURCES_SCALAR = re.compile(r"^(sources:[ \t]*)(\S.*)$")
 _SOURCES_BLOCK_KEY = re.compile(r"^sources:[ \t]*$")
 _BLOCK_ITEM = re.compile(r"^([ \t]*-[ \t]+)(.*?)([ \t]*)$")
 
@@ -280,7 +282,7 @@ def _plan_moves(
 
 
 def _link_rewriter(
-    moves: list[dict[str, Any]], all_pages: list[Path], wiki: Path,
+    moves: list[dict[str, Any]], all_pages: list[Path], wiki: Path, *, qualify_targets: bool = False,
 ) -> tuple[
     dict[str, dict[str, Any] | None],
     dict[str, dict[str, Any] | None],
@@ -293,7 +295,8 @@ def _link_rewriter(
     path without ``.md`` to the move of that page, if any. ``shared`` maps an
     old stem that several pages carry to its source-page candidates, each with
     the move to follow — ``None`` for a candidate that stays put or whose new
-    stem would itself be ambiguous.
+    stem would itself be ambiguous. Set ``qualify_targets`` when the caller
+    can address a destination by path even if its stem is shared.
     """
     moved_paths = {m["path"] for m in moves}
     replaced = {m["dest"] for m in moves}
@@ -304,18 +307,18 @@ def _link_rewriter(
         p.stem for p in all_pages if p not in moved_paths and p not in replaced
     )
 
-    def _new_is_unique(m: dict[str, Any]) -> bool:
-        return new_stem_count[m["new_stem"]] == 1 and remaining[m["new_stem"]] == 0
+    def _can_address_destination(m: dict[str, Any]) -> bool:
+        return qualify_targets or (new_stem_count[m["new_stem"]] == 1 and remaining[m["new_stem"]] == 0)
 
     by_path = {m["path"]: m for m in moves}
     bare: dict[str, dict[str, Any] | None] = {}
     shared: dict[str, list[tuple[Path, dict[str, Any] | None]]] = {}
     for m in moves:
         unique_old = stem_count[m["old_stem"]] == 1
-        bare[m["old_stem"]] = m if unique_old and _new_is_unique(m) else None
+        bare[m["old_stem"]] = m if unique_old and _can_address_destination(m) else None
         if not unique_old and m["old_stem"] not in shared:
             shared[m["old_stem"]] = [
-                (p, by_path[p] if p in by_path and _new_is_unique(by_path[p]) else None)
+                (p, by_path[p] if p in by_path and _can_address_destination(by_path[p]) else None)
                 for p in all_pages
                 if p.stem == m["old_stem"] and p.relative_to(wiki).parts[0] == "sources"
             ]
@@ -403,12 +406,17 @@ def _rewrite_links(
     qualified: dict[str, dict[str, Any] | None],
     new_titles: dict[str, tuple[str, str]],
     resolve_shared: Callable[[str], tuple[str, dict[str, Any] | None]],
+    *,
+    prefer_bare: frozenset[str] = frozenset(),
+    qualified_href: Callable[[dict[str, Any]], str] | None = None,
 ) -> tuple[str, int, Counter[str], Counter[str]]:
     """Rewrite links to moved pages.
 
     Returns ``(text, count, ambiguous occurrences per stem, backlink
     outcomes)``; ``count``
-    includes links rewritten through a back-linking candidate.
+    includes links rewritten through a back-linking candidate. Stems in
+    ``prefer_bare`` are rendered without a path or extension. A nonempty
+    ``qualified_href`` result renders a Markdown link to the specific page.
     """
     count = 0
     ambiguous: Counter[str] = Counter()
@@ -430,7 +438,7 @@ def _rewrite_links(
                 return match.group(0)
             parts = clean.strip("/").split("/")
             full_new = ("wiki/" + move["to"].removesuffix(".md")).split("/")
-            new_name = "/".join(full_new[-len(parts):])
+            new_name = move["new_stem"] if move["new_stem"] in prefer_bare else "/".join(full_new[-len(parts):])
         else:
             if clean not in bare:
                 return match.group(0)
@@ -445,12 +453,16 @@ def _rewrite_links(
                     return match.group(0)
                 backlinks["rewritten"] += 1
             new_name = move["new_stem"]
-        if md:
+        if md and new_name not in prefer_bare:
             new_name += ".md"
         titles = new_titles.get(move["old_stem"])
         if sep and titles and label.strip() == titles[0]:
             label = titles[1]
         count += 1
+        href = qualified_href(move) if qualified_href else ""
+        if href:
+            display = (label or name).replace("[", r"\[").replace("]", r"\]")
+            return f"[{display}]({href}{hash_}{quote_href(anchor, safe='%._-')})"
         return f"[[{new_name}{hash_}{anchor}{sep}{label}]]"
 
     return WIKILINK_RE.sub(_sub, text), count, ambiguous, backlinks
@@ -493,7 +505,7 @@ def _rewrite_sources_list(
     *,
     dedupe: bool = False,
 ) -> tuple[str, int, Counter[str], Counter[str]]:
-    """Rewrite old stems in the frontmatter ``sources:`` list (inline or block).
+    """Rewrite old stems in inline, block, and scalar ``sources:`` fields.
 
     Returns the same shape as :func:`_rewrite_links`. ``dedupe`` drops an entry
     that repeats an earlier one in the same list — for callers that map several
@@ -536,10 +548,18 @@ def _rewrite_sources_list(
             in_block = True
             seen = set()
             continue
-        m = _SOURCES_INLINE.match(body)
+        inline = _SOURCES_INLINE.match(body)
+        m = inline or _SOURCES_SCALAR.match(body)
         if not m:
             continue
-        items = m.group(2).split(",") if m.group(2).strip() else []
+        prefix, values = m.group(1, 2)
+        suffix = inline.group(3) if inline else ""
+        stripped = values.rstrip()
+        if not inline and stripped[:1] in ('"', "'") and stripped.endswith(stripped[0]) and "," in stripped:
+            prefix += stripped[0]
+            suffix = values[len(stripped) - 1:]
+            values = stripped[1:-1]
+        items = values.split(",") if values.strip() else []
         out: list[str] = []
         inline_seen: set[str] = set()
         for item in items:
@@ -550,7 +570,7 @@ def _rewrite_sources_list(
                 continue
             inline_seen.add(key)
             out.append(new_item)
-        lines[i] = f"{m.group(1)}{','.join(out)}{m.group(3)}{newline}"
+        lines[i] = f"{prefix}{','.join(out)}{suffix}{newline}"
     return "".join(lines), count, ambiguous, backlinks
 
 
