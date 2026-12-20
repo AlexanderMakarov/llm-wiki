@@ -35,6 +35,7 @@ from llmwiki.state_store import (
     update_state,
     write_state,
 )
+from tests.support.freshness import fresh_last_updated
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -76,7 +77,7 @@ def _write_clean_wiki_page(vault: Path) -> None:
     entities.mkdir(parents=True, exist_ok=True)
     (entities / "Clean.md").write_text(
         '---\ntitle: "Clean"\ntype: entity\ntags: []\nsources: []\n'
-        "last_updated: 2026-09-08\n---\n\n# Clean\n",
+        f"last_updated: {fresh_last_updated()}\n---\n\n# Clean\n",
         encoding="utf-8",
     )
 

@@ -10,6 +10,8 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
+- **Full-lint test fixtures no longer age past `content_freshness` (#432)** — shared `fresh_last_updated()` (today−7d) replaces hard-coded ISO dates in helpers that assert clean / exact warning counts, so CI does not fail when a fixed fixture date crosses the 90-day window.
+
 - **Claude Code project names keep their native-script letters (#440).** Session import and MCP caller attribution use the original working directory when available. Run `llmwiki migrate claude-project-slugs --vault <vault> --dry-run` to preview fixes for existing sessions and wiki links.
 
 - **`sync` no longer stalls for minutes after the last adapter when the Cursor usage API cache is large** — applying API token totals re-read and rewrote `usage/session-tokens.json` and re-read the Cursor hook log once per cached conversation. With a few thousand conversations that is gigabytes of JSON parsing with no output. Each file is now read once and `session-tokens.json` is written once per sync.

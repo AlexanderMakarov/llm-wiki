@@ -10,7 +10,6 @@ once a vault can decline the checks that cannot apply to it.
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -32,6 +31,7 @@ from llmwiki.vault_settings import (
     disabled_lint_rules,
     load_vault_settings,
 )
+from tests.support.freshness import fresh_last_updated
 
 # ─── Fixtures ──────────────────────────────────────────────────────────
 
@@ -40,11 +40,9 @@ def _page(wiki: Path, rel: str, body: str) -> None:
     """Write one entity page with complete frontmatter."""
     path = wiki / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Stay well inside content_freshness's 90-day window (fixed calendar dates age out).
-    last_updated = (date.today() - timedelta(days=7)).isoformat()
     path.write_text(
         f'---\ntitle: "{path.stem}"\ntype: entity\ntags: []\nsources: []\n'
-        f"last_updated: {last_updated}\n---\n\n# {path.stem}\n\n{body}\n",
+        f"last_updated: {fresh_last_updated()}\n---\n\n# {path.stem}\n\n{body}\n",
         encoding="utf-8",
     )
 

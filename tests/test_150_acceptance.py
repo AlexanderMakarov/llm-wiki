@@ -70,6 +70,7 @@ from llmwiki.lint import load_pages, run_lint
 from llmwiki.lint import rules as _rules  # noqa: F401 -- force rule registration
 from llmwiki.mcp.server import tool_wiki_health
 from tests.changelog_notes import shipping_section_text
+from tests.support.freshness import fresh_last_updated
 
 
 def _run_lint_json(vault: Path, *flags: str) -> tuple[int, dict]:
@@ -257,7 +258,7 @@ def composed_vault(tmp_path: Path) -> Path:
     (wiki / "entities").mkdir(parents=True, exist_ok=True)
     (wiki / "entities" / "Lonely.md").write_text(
         '---\ntitle: "Lonely"\ntype: entity\ntags: []\nsources: []\n'
-        "last_updated: 2026-08-01\n---\n\n# Lonely\n\nNothing links here.\n",
+        f"last_updated: {fresh_last_updated()}\n---\n\n# Lonely\n\nNothing links here.\n",
         encoding="utf-8",
     )
     (tmp_path / "llmwiki.json").write_text(
