@@ -199,11 +199,11 @@ Also resolved this turn: the operator could not find `demo/site/index.html` beca
 
 ## implement — Slice 9 (demo corpus) — 2026-08-10
 
-User directive during smoke confirm: demo sessions are dummy; use real anonymised sessions (OpenClaw, not Gemini); projects are 4 months old and leak `/home/4ellendger`; graph too small with no entities or concepts; demo build must run `synth` via `claude -p` with haiku.
+User directive during smoke confirm: demo sessions are dummy; use real anonymised sessions (OpenClaw, not Gemini); projects are 4 months old and leak `/home/USER`; graph too small with no entities or concepts; demo build must run `synth` via `claude -p` with haiku.
 
 **Privacy position taken and stated.** The live vault holds 1177 sessions: 1098 contain absolute `/home` paths, 142 contain `/mnt` paths, 163 distinct non-public hostnames appear. The `#56` redactor covers usernames and secret-token shapes only — not hostnames, neighbouring project names, or private infrastructure named in prose. The demo is published publicly and irreversibly, so a bulk export was rejected in favour of a **curated, auditable subset**.
 
-**False alarm resolved:** the `/home/4ellendger` the operator saw appears **only** in `demo/site/` (gitignored, rebuilt by CI). Source files carry zero. The `#56` redactor stores `USER` and *restores* the real username at build time for local viewing; CI builds under its own user. `origin/main` has zero occurrences under `wiki`/`examples`.
+**False alarm resolved:** the `/home/USER` the operator saw appears **only** in `demo/site/` (gitignored, rebuilt by CI). Source files carry zero. The `#56` redactor stores `USER` and *restores* the real username at build time for local viewing; CI builds under its own user. `origin/main` has zero occurrences under `wiki`/`examples`.
 
 **`scripts/curate_demo_sessions.py`** (new) — deterministic, re-runnable, auditable:
 

@@ -3,7 +3,7 @@
 ## fix-bug #371 — fetch & workspace (2026-11-22)
 - Bug: [#371](https://github.com/AlexanderMakarov/llm-wiki/issues/371) — tag `1.10` writes unquoted and parses as float `1.1`; `str()` (#370) cannot recover original text.
 - Branch `fix/371-numeric-tag-roundtrip`, worktree `.claude/worktrees/fix-371-numeric-tag-roundtrip`, throwaway vault `.worktree-vault/`.
-- MAIN=/home/i4ellendger/code/llm-wiki
+- MAIN=<main checkout>
 - Spec: fix-as-spec `371-numeric-tag-roundtrip` (related follow-up to `370-numeric-tag-resynth`; no functional-spec owns tag YAML quoting).
 - Next: diagnose.
 

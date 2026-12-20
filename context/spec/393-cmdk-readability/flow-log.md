@@ -11,7 +11,7 @@
 - BRANCH: fix/393-cmdk-readability
 - WT: .claude/worktrees/fix-393-cmdk-readability
 - TMP_VAULT: .worktree-vault
-- MAIN: /home/i4ellendger/code/llm-wiki
+- MAIN: <main checkout>
 - Next: diagnose
 
 ## diagnose (2026-12-04)

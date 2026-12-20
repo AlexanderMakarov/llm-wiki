@@ -18,8 +18,8 @@
 
 ## workspace
 - BRANCH: fix/223-analytics-avg-session-divisor
-- WT: /home/i4ellendger/code/llm-wiki/.claude/worktrees/fix-223-analytics-avg-session-divisor
-- TMP_VAULT: /home/i4ellendger/code/llm-wiki/.claude/worktrees/fix-223-analytics-avg-session-divisor/.worktree-vault (recreated after nested-path mistake)
+- WT: .claude/worktrees/fix-223-analytics-avg-session-divisor
+- TMP_VAULT: .claude/worktrees/fix-223-analytics-avg-session-divisor/.worktree-vault (recreated after nested-path mistake)
 - base: origin/main @ 309580a
 - Next: diagnose
 

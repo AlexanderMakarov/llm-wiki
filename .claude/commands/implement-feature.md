@@ -95,7 +95,7 @@ export MAIN
 
 (`git rev-parse --show-toplevel` alone is wrong when the shell is already inside `$WT`.)
 
-Store `BRANCH`, `WT`, `TMP_VAULT`, `MAIN`, and `TICKET_ID`. Always invoke `python3 -m llmwiki` from `$WT` — never PATH `llmwiki` (loads primary package/config).
+Store `BRANCH`, `WT`, `TMP_VAULT`, `MAIN`, and `TICKET_ID`. Always invoke `python3 -m llmwiki` from `$WT` — never PATH `llmwiki` (loads primary package/config). In `flow-log.md`, write `WT` and `TMP_VAULT` repo-relative and `MAIN` as `<main checkout>` — never an absolute home path (tracked file; CI rejects it).
 
 **Vault rules for the rest of the run:** agent-driven mutating `llmwiki` commands target `$TMP_VAULT` only. Read-only probes against the live vault path (from primary `config.json` `vault.default_path`) are allowed (`lint`, `synth --estimate`, status/read helpers). Never write `raw/`, `wiki/`, or `site/` under the live vault from the agent.
 

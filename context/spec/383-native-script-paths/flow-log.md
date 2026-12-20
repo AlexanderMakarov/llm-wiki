@@ -3,7 +3,7 @@
 ## fetch-ticket / resume / workspace
 
 - Issue #383 open; labels enhancement, self-heal; routed via `/implement-feature` (no bug label).
-- BRANCH=`feat/383-armenian-slugify`, WT=`.claude/worktrees/feat-383-armenian-slugify`, MAIN=`/home/i4ellendger/code/llm-wiki`, TMP_VAULT=`$WT/.worktree-vault`.
+- BRANCH=`feat/383-armenian-slugify`, WT=`.claude/worktrees/feat-383-armenian-slugify`, MAIN=`<main checkout>`, TMP_VAULT=`$WT/.worktree-vault`.
 - Pre-spec tech investigation: reject per-alphabet map farm; lock light approach C (native-script path/URL segments + shared FS try→hash).
 - Next: `/awos:spec` approval.
 

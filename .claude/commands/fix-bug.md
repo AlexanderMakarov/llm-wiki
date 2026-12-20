@@ -93,7 +93,7 @@ export MAIN
 
 (`git rev-parse --show-toplevel` alone is wrong when already inside `$WT`.)
 
-Store `BRANCH`, `WT`, `TMP_VAULT`, `MAIN`, and `BUG_ID`. Always `python3 -m llmwiki` from `$WT` — never PATH `llmwiki`. Agent mutating commands → `$TMP_VAULT` only; read-only live-vault probes allowed.
+Store `BRANCH`, `WT`, `TMP_VAULT`, `MAIN`, and `BUG_ID`. Always `python3 -m llmwiki` from `$WT` — never PATH `llmwiki`. Agent mutating commands → `$TMP_VAULT` only; read-only live-vault probes allowed. In `flow-log.md`, write `WT` and `TMP_VAULT` repo-relative and `MAIN` as `<main checkout>` — never an absolute home path (tracked file; CI rejects it).
 
 <!-- /awos:flow:stage -->
 
