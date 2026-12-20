@@ -333,6 +333,17 @@ def test_agent_row_without_a_sync_record_shows_nothing_extra(tmp_path):
 
 
 @needs_node
+def test_family_row_uses_its_members_records(tmp_path):
+    """A "Cursor" row (surface unknown) reads the Cursor IDE / Cursor CLI records, newest import wins."""
+    adapters = {
+        "cursor_ide": {"label": "Cursor IDE", "failed": 0, "skipped": "disabled",
+                       "last_import": _iso_at(_NOW_MS - 72 * _HOUR_MS)},
+        "cursor_cli": {"label": "Cursor CLI", "failed": 0, "last_import": _iso_at(_NOW_MS - 2 * _HOUR_MS)},
+    }
+    assert _import_html(adapters, "Cursor", tmp_path)["html"] == _line("imported 2 hours ago")
+
+
+@needs_node
 def test_agent_row_without_its_own_record_reads_no_sync_record_yet(tmp_path):
     adapters = {"cursor_cli": {"label": "Cursor CLI", "failed": 0, "last_import": _iso_at(_NOW_MS - _HOUR_MS)}}
     assert _import_html(adapters, "Cursor IDE", tmp_path)["html"] == _line("no sync record yet")

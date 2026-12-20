@@ -81,8 +81,13 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
   // are separate rows). Ages use the viewer's clock.
   function agentImportLines(snapshot, label, nowMs) {
     var records = (snapshot && snapshot.sync && snapshot.sync.adapters) || {};
-    var matching = Object.keys(records).map(function (k) { return records[k] || {}; })
-      .filter(function (rec) { return String(rec.label || "") === label; });
+    var all = Object.keys(records).map(function (k) { return records[k] || {}; });
+    var matching = all.filter(function (rec) { return String(rec.label || "") === label; });
+    // A family row ("Cursor": pages whose surface is unknown) uses its
+    // members' records ("Cursor IDE", "Cursor CLI").
+    if (!matching.length) {
+      matching = all.filter(function (rec) { return String(rec.label || "").indexOf(label + " ") === 0; });
+    }
     // A row has imported sessions, so "never imported" cannot be true for it.
     // No record while others exist: no full sync with this version has seen it.
     if (!matching.length) {

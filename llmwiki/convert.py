@@ -466,8 +466,8 @@ def _freshness_record(
     ``save_sync_meta`` carries the stored values over. ``label`` is the Home
     display label, so the Pipeline state row can find its records. ``error``
     is set only when the store could not be listed. ``history_import`` is the
-    fallback ``last_import`` used only when neither this run nor the stored
-    record has one; ``save_sync_meta`` consumes it. ``skipped`` is set when a
+    adapter's newest ``sync.files`` stamp, a lower bound for ``last_import``;
+    ``save_sync_meta`` consumes it. ``skipped`` is set when a
     full sync did not run the adapter (``disabled`` / ``no_store``).
     """
     checked_at = _utc_iso(datetime.now(UTC))
@@ -515,7 +515,7 @@ def save_sync_meta(
     ``adapters`` maps an adapter name to this run's freshness record (#422).
     Records merge per adapter, so an ``--adapter X`` run leaves the others
     alone; an empty ``last_import`` / ``newest_source`` keeps the stored value,
-    and a still-empty ``last_import`` falls back to the record's ``history_import``.
+    and ``last_import`` is raised to the record's ``history_import`` when newer.
     """
     def _mut(s: dict[str, Any]) -> dict[str, Any]:
         sync = s.setdefault("sync", {})
@@ -532,8 +532,9 @@ def save_sync_meta(
                 for carried in ("last_import", "newest_source"):
                     if not row.get(carried):
                         row[carried] = str(prev.get(carried) or "")
-                if not row["last_import"]:
-                    row["last_import"] = history_import
+                # The newest source sync already handled bounds the last import
+                # from below, so imports by older llmwiki code still count.
+                row["last_import"] = max(row["last_import"], history_import)
                 merged[name] = row
             sync["adapters"] = merged
         return s

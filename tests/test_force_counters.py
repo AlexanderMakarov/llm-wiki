@@ -406,6 +406,17 @@ def test_adapter_record_carries_last_import_when_nothing_converted(fake_repo):
     assert rec["failed"] == 1
 
 
+def test_last_import_catches_up_with_imports_made_without_a_record(fake_repo):
+    """A stored age older than sources sync already handled (imported by older code) is raised."""
+    _run(fake_repo)
+    state = json.loads(fake_repo["state_file"].read_text(encoding="utf-8"))
+    stamp = max(v for k, v in state["sync"]["files"].items() if k.startswith("claude_code::"))
+    state["sync"]["adapters"]["claude_code"]["last_import"] = "2020-01-01T00:00:00Z"
+    fake_repo["state_file"].write_text(json.dumps(state), encoding="utf-8")
+    _run(fake_repo)
+    assert _adapters(fake_repo)["claude_code"]["last_import"] == stamp[:19] + "Z"
+
+
 def test_first_record_seeds_last_import_from_sync_history(fake_repo):
     """Sessions imported before freshness existed: the newest handled source stands in."""
     _run(fake_repo)
