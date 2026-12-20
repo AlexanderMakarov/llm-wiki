@@ -642,6 +642,42 @@ def test_report_exposes_source_pages_on_disk_and_stubs(tmp_path):
     assert rpt["source_pages_on_disk"] != 2 or rpt["source_pages_sessions"] == 2
 
 
+def test_page_of_an_excluded_raw_session_keeps_its_agent_row(tmp_path):
+    """A wiki page whose raw session is now excluded (empty) still counts under that agent, not a guessed one."""
+    sources = tmp_path / "wiki" / "sources"
+    raw = tmp_path / "raw" / "sessions"
+    sources.mkdir(parents=True)
+    raw.mkdir(parents=True)
+    (tmp_path / "raw" / "docs").mkdir(parents=True)
+    (raw / "2026-08-06-cursor-x.md").write_text(
+        "---\ntitle: x\nproject: p\ntags: [cursor-cli, session-transcript]\nsessionId: s-1\n"
+        "user_messages: 0\ntool_calls: 0\n---\n\nbody\n",
+        encoding="utf-8",
+    )
+    # Synth page: no sessionId, so on its own it only reads as plain "Cursor".
+    (sources / "x.md").write_text(
+        "---\ntitle: X\ntype: source\ntags: [cursor-cli, session-transcript]\n"
+        "source_file: raw/sessions/2026-08-06-cursor-x.md\nproject: p\n"
+        "---\n\n## Summary\n\nX.\n",
+        encoding="utf-8",
+    )
+    rpt = synthesize_estimate_report(
+        raw_sessions=_discover_raw_sessions(raw),
+        raw_root=raw,
+        docs_root=tmp_path / "raw" / "docs",
+        state_keys=set(),
+        wiki_sources_dir=sources,
+        prefix_tokens=2000,
+        include_subagents="all",
+        exclude_headless=False,
+        exclude_empty=True,
+    )
+    by = {r["label"]: r for r in rpt["pipeline_rows"]}
+    assert by["Cursor CLI"]["on_disk"] == 1
+    assert by["Cursor CLI"]["raw"] == 0
+    assert "Cursor" not in by
+
+
 def test_cli_estimate_prints_source_pages_current_state(estimate_vault):
     sources = estimate_vault / "wiki" / "sources"
     # No agent: on the page — CLI mix line counts files, not per-agent join.
