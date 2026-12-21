@@ -16,7 +16,7 @@ Use Grep and Read to check for:
    # then compare against wiki/sources/*.md + wiki/entities/*.md + wiki/concepts/*.md
    ```
 
-3. **Contradictions** — search for `## Contradictions` sections and report them to the user.
+3. **Contradictions** — `llmwiki lint` reports, as info only, source pages missing `## Contradictions` and pages whose section is not exactly `Not checked against existing wiki content.` Read those sections and report recorded conflicts (both claims) to the user. No step compares sources against each other yet (#454).
 
 4. **Stale summaries** — pages whose `last_updated` is older than the newest source that contributes to them.
 

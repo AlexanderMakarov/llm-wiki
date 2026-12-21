@@ -48,6 +48,11 @@ from llmwiki._frontmatter import (
 from llmwiki.agent_label import detect_agent_label
 from llmwiki.candidates import apply_review_summary_to_pipeline
 from llmwiki.config_schedule import _load_sessions_config, resolve_vault_dir
+from llmwiki.contradictions import (
+    NOT_CHECKED_SENTENCE,
+    is_not_checked_sentence,
+    section_span,
+)
 from llmwiki.doc_chunking import chunk_markdown_by_sections, doc_size_error
 from llmwiki.path_names import path_segment
 from llmwiki.reindex import reindex_wiki
@@ -1163,6 +1168,41 @@ def _dedupe_connections(body: str) -> str:
     return body[:start] + "".join(kept) + body[end:]
 
 
+def _ensure_contradictions(body: str) -> str:
+    """Give the page a ``## Contradictions`` section with an honest result (#452).
+
+    A missing section is appended at the end, and an empty one is filled in
+    place, with :data:`NOT_CHECKED_SENTENCE`. A section holding only copies
+    of that sentence keeps exactly one. When the sentence sits next to other
+    content (a stitched multi-chunk document where one chunk recorded a
+    conflict), only the sentence lines are dropped. Any other body stays
+    verbatim.
+    """
+    span = section_span(body)
+    if span is None:
+        lead = body.rstrip("\n") + "\n\n" if body.strip() else ""
+        return f"{lead}## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n"
+    start, end = span
+    lines = body[start:end].splitlines(keepends=True)
+    filled = [line for line in lines if line.strip()]
+    sentences = [line for line in filled if is_not_checked_sentence(line)]
+    if len(sentences) == len(filled):
+        if len(sentences) == 1:
+            return body
+        tail = "\n" if end < len(body) else ""
+        return f"{body[:start]}\n\n{NOT_CHECKED_SENTENCE}\n{tail}{body[end:]}"
+    if not sentences:
+        return body
+    kept: list[str] = []
+    dropped = False
+    for line in lines:
+        if is_not_checked_sentence(line):
+            dropped = True
+        elif not (dropped and kept and not kept[-1].strip() and not line.strip()):
+            kept.append(line)          # skip only the blank run a drop leaves
+    return body[:start] + "".join(kept) + body[end:]
+
+
 def _extract_suggested_tags(body: str) -> tuple[list[str], str]:
     """Pull the ``<!-- suggested-tags: … -->`` block off the top of
     ``body`` and return ``(tags, cleaned_body)``.
@@ -1358,6 +1398,7 @@ def _build_source_page(
     if suggested_tags is not None:
         ai_tags = list(suggested_tags)
     clean_body = _dedupe_connections(clean_body)
+    clean_body = _ensure_contradictions(clean_body)
 
     # Preserve any maintainer-curated tags on re-synthesize.
     # #py-h5 (#584): the broad `except Exception` was eating real

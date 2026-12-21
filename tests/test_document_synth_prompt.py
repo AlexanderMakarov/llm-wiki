@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from llmwiki._frontmatter import parse_frontmatter
+from llmwiki.contradictions import NOT_CHECKED_SENTENCE
 from llmwiki.synth import pipeline
 from llmwiki.synth.base import BaseSynthesizer, split_prompt_template
 from llmwiki.synth.estimate import _rendered_template_tokens, synthesize_estimate_report
@@ -188,8 +189,6 @@ def test_document_prompt_keeps_parser_facing_placeholders_and_format():
         "Keep logical operators as written (`and`, `or`, `not`, `unless`",
         "Keep exceptions and qualifiers attached to the rule they modify",
         "Never describe it as official, approved, binding, or authoritative unless the document itself says that",
-        "Record material internal contradictions under ## Contradictions",
-        "do not write \"None identified\" when such a conflict is present",
         "Every `fact:` bullet must be supported by the document text below",
         "never restate it, or anything else from the Existing topics list, as a `fact:`",
         "It is not evidence about this document.",
@@ -197,6 +196,19 @@ def test_document_prompt_keeps_parser_facing_placeholders_and_format():
 )
 def test_document_prompt_states_the_fidelity_rules(rule: str):
     assert rule in DOCUMENT_PROMPT_TEMPLATE_PATH.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("path", [PROMPT_TEMPLATE_PATH, DOCUMENT_PROMPT_TEMPLATE_PATH], ids=["session", "document"])
+def test_prompt_states_the_fixed_contradictions_sentence(path: Path):
+    """Both synth prompts tell the model the exact sentence lint accepts as "nothing recorded"."""
+    assert f"Otherwise write exactly: `{NOT_CHECKED_SENTENCE}`" in path.read_text(encoding="utf-8")
+
+
+def test_document_prompt_does_not_ask_for_internal_contradictions():
+    """The document prompt keeps Contradictions for conflicts with wiki content, not inside one document."""
+    text = DOCUMENT_PROMPT_TEMPLATE_PATH.read_text(encoding="utf-8")
+    assert "(internal)" not in text
+    assert "internal contradiction" not in text.lower()
 
 
 def test_document_prompt_is_self_contained_not_session_contrast():

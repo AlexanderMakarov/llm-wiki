@@ -76,7 +76,7 @@ Triggered by `/wiki-ingest <path>` or `/wiki-sync`.
 7. **Create/update concept pages** (`wiki/concepts/<Name>.md`) for any ideas, patterns, frameworks, or decisions mentioned.
 8. **Create/update project pages** (`wiki/projects/<slug>.md`, `type: project`) for any codebase or work stream mentioned. Kebab-case filename matching the session `project` slug. A project is never an entity page.
 9. **Cross-link** everything with `[[wikilinks]]` under `## Connections` on every page.
-10. **Flag contradictions** — if a new source contradicts existing wiki content, add a `## Contradictions` section to the affected page and leave BOTH claims visible. Do not silently overwrite.
+10. **Flag contradictions** — every source page has a `## Contradictions` section. If a new source contradicts existing wiki content, record BOTH claims there (and on the affected page) and link the other page; do not silently overwrite. Otherwise write exactly `Not checked against existing wiki content.`
 11. **Append to `wiki/log.md`** with the format: `## [YYYY-MM-DD] ingest | <title>`
 
 ### Session-derived source specifics
@@ -122,6 +122,8 @@ model: <model-id>
 - Contradicts [[OtherPage]] on: ...
 ```
 
+With no conflict recorded, `## Contradictions` holds exactly `Not checked against existing wiki content.`
+
 ## Entity / Concept / Project Page Format
 
 ```markdown
@@ -166,7 +168,7 @@ Use Grep and Read to find:
 
 1. **Orphan pages** — wiki pages with no inbound `[[links]]` from any other page.
 2. **Broken wikilinks** — `[[Name]]` pointing to a page that does not exist.
-3. **Contradictions** — claims that conflict across pages.
+3. **Contradictions** — claims that conflict across pages. `llmwiki lint` (`contradiction_detection`, info only) lists source pages missing the section and sections other than `Not checked against existing wiki content.`
 4. **Stale summaries** — pages whose `last_updated` is older than the newest source that contributes to them.
 5. **Missing entity pages** — entities mentioned in 3+ source pages but lacking their own page.
 6. **Data gaps** — questions the wiki can't answer; suggest new sources or queries.
@@ -225,7 +227,7 @@ The `Processed:` detail may carry a short producer breakdown instead of a bare c
 ## Hard rules
 
 1. **`raw/` is immutable.** Never modify files under `raw/`. If source data is wrong, fix the converter, not the output. **Enforced at runtime as of #326**: `llmwiki sync` refuses to overwrite an existing `raw/` file unless you pass `--force`; failures go into `.llmwiki-quarantine.json` so you can see what didn't sync and why. Non-AI adapters (Obsidian, Jira, Meeting, PDF) are opt-in only — they never fire on a default `sync` without explicit `enabled: true` in `sessions_config.json`.
-2. **No silent overwrites.** When ingest conflicts with existing wiki content, record both claims under `## Contradictions`.
+2. **No silent overwrites.** When ingest conflicts with existing wiki content, record both claims under `## Contradictions`. The section is always present; with no conflict recorded it holds exactly `Not checked against existing wiki content.` Lint reports it as info only.
 3. **Cross-link everything.** Every page should have a `## Connections` section with at least one `[[wikilink]]`.
 4. **Frontmatter is authoritative.** Always fill `title`, `type`, `tags`, `sources` (where applicable), and `last_updated`.
 5. **One commit per page group** when publishing to git — match the PR rules in the open-source framework.

@@ -37,8 +37,9 @@ RULE_HUMAN_FIX: dict[str, str] = {
         "or archive it if it is no longer needed."
     ),
     "contradiction_detection": (
-        "Open ## Contradictions on the named page and resolve the conflict "
-        "(pick one claim, or keep both with an explicit decision note)."
+        "Informational only: the listed pages were not checked against wiki "
+        "content, or their ## Contradictions section records a conflict to "
+        "review. Nothing fails; open a page when you want to resolve one."
     ),
     "duplicate_detection": (
         "Merge or remove the duplicate page: keep one canonical page, retarget "

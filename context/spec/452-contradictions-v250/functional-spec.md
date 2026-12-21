@@ -1,7 +1,7 @@
 # Functional Specification: Contradictions — honest, non-blocking (v2.5.0)
 
 - **Roadmap Item:** GitHub issue #452 — v2.5.0 part. The full design (meaning-based detection across sources and inside documents, relationships between claims, a review page, notes on wrong claims, migration) moves to #454.
-- **Status:** Approved
+- **Status:** Completed
 - **Author:** Alexander Makarov
 
 ---
@@ -20,27 +20,27 @@ Success: the v2.5.0 demo passes the strict release check without hiding any reco
 
 - **R1. Every newly summarized source page has a Contradictions section with an honest result.** This applies to session and document pages alike. When nothing is recorded, the section contains exactly one fixed sentence saying the source was not checked against existing wiki content. Otherwise it lists the recorded conflicts, keeping both claims visible.
   - **Acceptance Criteria:**
-    - [ ] Given a new session is summarized and the summary records no conflict, when the user opens its source page, then the Contradictions section shows only the fixed "not checked" sentence.
-    - [ ] Given a new document is summarized and records no conflict, when the user opens its source page, then the Contradictions section shows the same fixed sentence.
-    - [ ] Given a summary records a conflict with another page, when the user opens the source page, then the Contradictions section lists both claims and links the other page.
+    - [x] Given a new session is summarized and the summary records no conflict, when the user opens its source page, then the Contradictions section shows only the fixed "not checked" sentence.
+    - [x] Given a new document is summarized and records no conflict, when the user opens its source page, then the Contradictions section shows the same fixed sentence.
+    - [x] Given a summary records a conflict with another page, when the user opens the source page, then the Contradictions section lists both claims and links the other page.
 
 - **R2. No self-contradiction behaviour in v2.5.0.** Document summaries do not look for places where a document contradicts itself. No "(internal)" notes appear, and no separate self-contradiction section exists.
   - **Acceptance Criteria:**
-    - [ ] Given a document that says two incompatible things in different places, when it is summarized, then its source page has no "(internal)" notes and no self-contradiction section.
+    - [x] Given a document that says two incompatible things in different places, when it is summarized, then its source page has no "(internal)" notes and no self-contradiction section.
 
 - **R3. The health check reports, never fails, and never guesses.** The health check no longer judges from wording whether a section is filler. A page whose section is missing, or holds anything other than the fixed sentence, is reported as an informational note naming the page. Informational notes never fail a run, including the strict mode used by the release check and automated daily runs.
   - **Acceptance Criteria:**
-    - [ ] Given a vault where some pages record conflicts and some lack the section, when the user runs the health check in strict mode, then the run succeeds and each such page is listed as informational.
-    - [ ] Given a page whose section holds only the fixed sentence, when the user runs the health check, then that page is not listed.
-    - [ ] Given the v2.5.0 demo vault, when the release check runs, then it passes, and no recorded conflict is removed or hidden to make it pass.
+    - [x] Given a vault where some pages record conflicts and some lack the section, when the user runs the health check in strict mode, then the run succeeds and each such page is listed as informational.
+    - [x] Given a page whose section holds only the fixed sentence, when the user runs the health check, then that page is not listed.
+    - [x] Given the v2.5.0 demo vault, when the release check runs, then it passes, and no recorded conflict is removed or hidden to make it pass.
 
 - **R4. Existing vaults keep working without migration.** Old pages (filler wording, or no section) are not rewritten. They only appear as informational notes.
   - **Acceptance Criteria:**
-    - [ ] Given a vault created with v2.4.0, when the user upgrades and runs the health check, then no new warnings or errors about contradictions appear.
+    - [x] Given a vault created with v2.4.0, when the user upgrades and runs the health check, then no new warnings or errors about contradictions appear.
 
 - **R5. Guidance matches behaviour.** The agent commands for ingest, sync, update, reflect and lint, the user docs, and the wiki's hard rule describe the section the same way: always present, a fixed "not checked" sentence when empty, both claims kept when a conflict is recorded, informational in the health check.
   - **Acceptance Criteria:**
-    - [ ] Given a user reads the health-check docs or the agent's lint guidance, when they look up contradictions, then they see it described as informational with the fixed sentence, not as a filler-detecting warning.
+    - [x] Given a user reads the health-check docs or the agent's lint guidance, when they look up contradictions, then they see it described as informational with the fixed sentence, not as a filler-detecting warning.
 
 ---
 

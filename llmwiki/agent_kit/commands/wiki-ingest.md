@@ -27,7 +27,7 @@ After it runs (and synthesis has produced a source page):
 3. Create or update `wiki/concepts/<Name>.md` for any ideas, patterns, or frameworks discussed.
 4. Create or update `wiki/projects/<slug>.md` with `type: project` for any codebase or work stream mentioned — projects are their own page kind, never entity pages.
 5. Cross-link everything with `[[wikilinks]]` under `## Connections`.
-6. Flag any contradictions with existing wiki content under `## Contradictions`.
+6. If a page you write conflicts with existing wiki content, record BOTH claims under `## Contradictions` and link the other page; never silently overwrite.
 7. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <title>`
 
 **Vault resolution:** `llmwiki add` resolves the vault (`--vault`, else `config.json` → `vault.default_path`, else the current working directory). Every page you write by hand in steps 2–6 must go into that *same* vault.
@@ -45,7 +45,7 @@ These were already converted by `llmwiki sync` — there's no `add` step. Follow
 7. Create or update `wiki/concepts/<Name>.md` for any ideas, patterns, or frameworks discussed
 8. Create or update `wiki/projects/<slug>.md` with `type: project` for any codebase or work stream mentioned
 9. Cross-link everything with `[[wikilinks]]` under `## Connections`
-10. Flag any contradictions with existing wiki content under `## Contradictions`
+10. Always write a `## Contradictions` section: when the source conflicts with existing wiki content, record BOTH claims and link the other page; otherwise write exactly `Not checked against existing wiki content.`
 11. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <title>`
 
 Also apply these session-specific rules:

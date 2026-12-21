@@ -45,6 +45,8 @@ Every field is required except `sources` (source pages don't have them).
 - Contradicts [[OtherPage]] on: ...
 ```
 
+When nothing is recorded, the section holds exactly `Not checked against existing wiki content.`
+
 ### Entity pages (`wiki/entities/<TitleCase>.md`)
 
 ```markdown
@@ -95,5 +97,5 @@ Synthesis of sources with [[wikilink]] citations.
 1. **Every page has a `## Connections` section** with at least one `[[wikilink]]`.
 2. **`[[wikilinks]]` must resolve** — `/wiki-lint` fails on broken links.
 3. **Frontmatter `last_updated` must match** the most recent edit (updated automatically on ingest).
-4. **Never silently overwrite** — conflicting claims go under `## Contradictions` with both cited.
+4. **Never silently overwrite** — conflicting claims go under `## Contradictions` with both cited. With no conflict recorded, the section holds exactly `Not checked against existing wiki content.`
 5. **Slugs are immutable once published.** Rename via archive + redirect, not in place.

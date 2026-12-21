@@ -1,7 +1,7 @@
 # Technical Specification: Contradictions — honest, non-blocking (v2.5.0)
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---

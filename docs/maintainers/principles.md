@@ -20,7 +20,7 @@ Session sync is core. `llmwiki add` (CLI) and `wiki_add` (MCP) are the scriptabl
 
 ## Human gate before promotion; contradictions stay visible
 
-Harvest may propose entity and concept stubs under `wiki/candidates/`, but trusted hubs are not auto-promoted. A human (or deliberate agent review) promotes, merges, or discards. When sources disagree, keep both claims side by side under contradictions — never silently overwrite.
+Harvest may propose entity and concept stubs under `wiki/candidates/`, but trusted hubs are not auto-promoted. A human (or deliberate agent review) promotes, merges, or discards. When sources disagree, keep both claims side by side under `## Contradictions` — never silently overwrite. No step compares a new source against existing wiki content yet (#454), so a source page that records no conflict says so: `Not checked against existing wiki content.`
 
 ## Analytics as product signal
 

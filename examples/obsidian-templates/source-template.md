@@ -44,4 +44,6 @@ last_updated: <% date %>
 
 ## Contradictions
 
-(If this source contradicts other wiki content, record both claims here.)
+Not checked against existing wiki content.
+
+<!-- If this source contradicts other wiki content, replace the line above with both claims and a link to the other page. -->

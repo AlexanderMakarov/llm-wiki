@@ -43,7 +43,7 @@ Before marking a wiki ingest as done:
 - [ ] Relevant entity pages created/updated
 - [ ] Relevant concept pages created/updated
 - [ ] At least one `[[wikilink]]` under `## Connections`
-- [ ] Contradictions recorded, not silently overwritten
+- [ ] `## Contradictions` present: both claims for a recorded conflict, otherwise exactly `Not checked against existing wiki content.`
 - [ ] Entry appended to `wiki/log.md`
 
 ## Documentation changes

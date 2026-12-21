@@ -8,7 +8,7 @@ Structural rules (all deterministic — no LLM):
   5. content_freshness          — last_updated > 90 days → warning
   6. duplicate_detection        — same-project + title + body similarity
   7. index_sync                 — pages in index.md ↔ pages on disk
-  8. contradiction_detection    — non-filler ## Contradictions sections
+  8. contradiction_detection    — info summary: ## Contradictions missing or to review
   9. claim_verification         — entity/concept claims without sources
   10. summary_accuracy          — empty summary: frontmatter field
 
