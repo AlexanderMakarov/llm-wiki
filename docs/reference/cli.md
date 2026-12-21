@@ -446,7 +446,7 @@ All rules are deterministic (no LLM). Structural: `frontmatter_completeness`, `f
 
 `duplicate_page_pairs` (info, #365) flags live entity/concept/project pages that vocabulary folding treats as spelling or topic duplicates of each other — **not** the title+body similarity rule `duplicate_detection`. Review on `llmwiki candidates list` / `site/candidates.html` (**Possible duplicate pages**); decide `merge-pages` or `keep-distinct` via `candidates apply --actions`. Doctor emits the sibling finding `candidates.duplicate_pairs` when any pair is pending.
 
-`claim_verification` and `summary_accuracy` flag entity/concept claims without sources and empty `summary:` frontmatter.
+`claim_verification` (info) flags entity/concept claims without sources; `summary_accuracy` (info) flags empty `summary:` frontmatter.
 
 `contradiction_detection` (info, #452) emits one summary finding per run: how many source pages lack a `## Contradictions` section, and how many pages hold anything other than the fixed sentence `Not checked against existing wiki content.` (a recorded conflict, or older wording), naming the first few. It compares that exact sentence and never judges wording. Being info, it never fails a run, including `--fail-on-warnings`. Synth writes the fixed sentence when it records no conflict; comparing a source against existing wiki content is tracked in #454.
 

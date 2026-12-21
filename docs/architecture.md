@@ -49,7 +49,7 @@ wiki/
 └── syntheses/        saved query answers (kebab-case slug)
 ```
 
-Pages interlink via `[[wikilinks]]`. Contradictions are recorded with both claims, not silently overwritten; a source page with none recorded says `Not checked against existing wiki content.` until cross-wiki detection lands (#454). Pages compound over time — every new source makes the wiki richer.
+Pages interlink via `[[wikilinks]]`. Contradictions are recorded as one bullet per conflicting page, quoting each side, not silently overwritten; a source page with none recorded says `Not checked against existing wiki content.` until cross-wiki detection lands (#454). Pages compound over time — every new source makes the wiki richer.
 
 ### site/ — generated static layer
 
