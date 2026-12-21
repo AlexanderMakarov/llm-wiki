@@ -171,3 +171,25 @@ def test_one_real_bullet_among_disclaimed_checks_is_flagged():
 
 def test_count_versus_list_mismatch_is_flagged():
     assert len(_run(DOC_SLASH_COMMANDS_REAL)) == 1
+
+
+@pytest.mark.parametrize("section", [
+    "- Both agree on the default, but section 3 says the limit is 10 while "
+    "section 7 says the limit is 20.",
+    "- The FAQ does not contradict the intro, but it contradicts [[Config]] on "
+    "the default port (8080 vs 9090).",
+    "- There is no conflict here in the tables; however the prose says nine "
+    "files while the list has six.",
+    "- Section 2 says required, while Section 5 says optional. The table is "
+    "consistent with Section 2 only if transfers are excluded.",
+    "- This is not a conflict of wording: the header says Python 3.12 while the "
+    "install step says 3.9.",
+    "- The count is consistent in the intro, yet the list names six files while "
+    "the heading says nine (internal).",
+    "- The claims can hold together only if the cache is disabled, which the "
+    "doc forbids.",
+    "- The two fee tables are consistent.\n\nHowever, this page contradicts "
+    "prior guidance: it says the default is 3 while [[Config]] says 5.",
+])
+def test_disclaimer_followed_by_a_real_conflict_is_flagged(section):
+    assert len(_run(section)) == 1

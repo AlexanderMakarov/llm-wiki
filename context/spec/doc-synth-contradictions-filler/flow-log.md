@@ -15,3 +15,9 @@
 ## verify
 - old prompt, 31 demo docs: 22 pages with the section; lint change alone clears 7
 - new prompt, same 31 docs re-synthesized (copy vault): 4 pages with the section, 2 after the lint change; both remaining are real doc defects (prompt-caching version timeline, slash-commands file count), fixed separately in docs
+
+## local-review
+- separate-agent review: a disclaimer phrase anywhere in a bullet made it filler, hiding "Both agree on X, but section 3 says 10 while section 7 says 20" (flagged on main) — regression
+- fix: a bullet is filler only when its last disclaimer has no contrast (`but`, `however`, `yet`, `while`, `only if`, `unless`, `:` …) after it; any non-bullet paragraph leaves the section to the whole-section checks
+- reviewer's 8 cases are must-flag tests; prompt drops "Most documents have none."
+- demo copy re-lint unchanged: 2 warnings, both real

@@ -108,6 +108,13 @@ _SELF_NEGATING_BULLET_RE = re.compile(
 
 _BULLET_SPLIT_RE = re.compile(r"^\s*[-*+]\s+", re.MULTILINE)
 
+# After a bullet's last disclaimer, any of these means it goes on to state a
+# conflict ("Both agree on X, but section 3 says 10…"), so it is not filler.
+_CONTRAST_AFTER_DISCLAIMER_RE = re.compile(
+    r"\b(?:but|however|yet|though|although|while|whereas|except|unless|only\s+if)\b|:",
+    re.IGNORECASE,
+)
+
 # Max chars to look back for a negator before an affirmative cue. Bounds
 # run-on clauses so a distant "does not …" cannot suppress a later real cue.
 _NEGATOR_LOOKBACK = 60
@@ -137,12 +144,28 @@ def _has_unnegated_affirmative_cue(text: str) -> bool:
     return False
 
 
+def _bullet_self_negates(bullet: str) -> bool:
+    """True when the bullet closes on a disclaimer with nothing contrasting after it."""
+    matches = list(_SELF_NEGATING_BULLET_RE.finditer(bullet))
+    if not matches:
+        return False
+    return not _CONTRAST_AFTER_DISCLAIMER_RE.search(bullet[matches[-1].end():])
+
+
 def _every_bullet_self_negates(section: str) -> bool:
-    """True when the section is a bullet list and each bullet disclaims a conflict."""
-    if not _BULLET_SPLIT_RE.match(section):
+    """True when the section is only bullets and each one disclaims a conflict.
+
+    Any line outside a bullet (a paragraph after the list) is left to the
+    whole-section checks, so it can still record a real conflict.
+    """
+    lines = [ln for ln in section.splitlines() if ln.strip()]
+    if not lines or any(
+        not _BULLET_SPLIT_RE.match(ln) and not ln.startswith((" ", "\t"))
+        for ln in lines
+    ):
         return False
     bullets = [b for b in _BULLET_SPLIT_RE.split(section) if b.strip()]
-    return all(_SELF_NEGATING_BULLET_RE.search(b) for b in bullets)
+    return all(_bullet_self_negates(b) for b in bullets)
 
 
 def _is_filler_contradictions_body(section: str) -> bool:

@@ -51,7 +51,7 @@ Only when the document makes two incompatible statements, or conflicts with exis
 - Contradicts [[OtherPage]] on: ... (only if applicable)
 ```
 
-Omit the whole `## Contradictions` section when there is no conflict to record. Most documents have none. Before writing a bullet, check that both sides cannot be true together; if the bullet would call them consistent, compatible, a gap, or not a conflict, leave it out.
+Omit the whole `## Contradictions` section when there is no conflict to record. Before writing a bullet, check that both sides cannot be true together; if the bullet would call them consistent, compatible, a gap, or not a conflict, leave it out.
 
 ## Existing topics
 
