@@ -7,6 +7,6 @@
 
 ## fix
 - repo root on `sys.path` at load time (same pattern as `scripts/generate_demo_sessions.py`); import moved to module top
-- regression: `test_script_runs_as_plain_python3_invocation` runs the script with `python3 -I` from a temp cwd; dropping the `sys.path` line fails it
+- regression: `test_script_runs_as_plain_python3_invocation` runs the script with `sys.executable -I` from a temp cwd; dropping the `sys.path` line fails it without an editable install (the minimal CI leg)
 - CHANGELOG Unreleased *Fixed*, maintainer-only release note
 - issue link: none (found during the release cut; no issue filed)
