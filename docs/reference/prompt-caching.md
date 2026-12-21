@@ -1,6 +1,6 @@
 # Prompt caching + batch API
 
-> Status: `llmwiki/cache.py` holds the cache-block helpers, the token estimator, and the rate card that `llmwiki synth --estimate` uses. llmwiki has no Anthropic HTTP backend: synthesis runs through the `claude` CLI or Ollama (`synthesis.backend`).
+> Status: `llmwiki/cache.py` holds the cache-block helpers, the token estimator, and the rate card that `llmwiki synth --estimate` uses. llmwiki has no Anthropic HTTP backend: synthesis runs through the `claude` or Cursor CLI, or Ollama (`synthesis.backend`).
 
 ## Why cache prompts?
 
@@ -81,8 +81,6 @@ There is none. The Anthropic `message_batches` helpers and the `.llmwiki-batch-s
 
 ## What's still historical (pre-1.4)
 
-- Anthropic HTTP batch / `sync --batch` was never shipped as a CLI
-  command; use `synthesis.backend: claude` or `ollama` instead.
 - Write-through updating of rates now lives in `model_pricing.csv`.
 
 See #50 for the original tracking issue.
