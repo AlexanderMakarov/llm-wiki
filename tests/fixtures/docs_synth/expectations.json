@@ -14,11 +14,6 @@
     "must_keep": ["violates the code of discipline and fails", "relocates or the student's health"],
     "must_not_claim": ["violates the code of discipline or fails"]
   },
-  "internal-contradiction.md": {
-    "case": "Material internal contradictions are listed under Contradictions, not resolved or reported as none.",
-    "must_keep": ["may lead to expulsion", "is expelled", "must be paid again", "is carried over"],
-    "must_not_claim": ["None identified"]
-  },
   "topic-desc-leak.md": {
     "case": "An existing topic's desc helps choose a link but is never restated as a fact about this document.",
     "topic": {"name": "ExampleLearningCenter", "kind": "entity", "desc": "Private school following a community-led educational model"},

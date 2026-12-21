@@ -58,7 +58,7 @@ Do NOT invoke when:
    ## [YYYY-MM-DD] sync | <N> sessions across <M> projects
    ```
 
-6. **Report** what was converted, which wiki pages were created or updated, and any contradictions flagged.
+6. **Report** what was converted, which wiki pages were created or updated, and any conflicts recorded under `## Contradictions`.
 
 ## Options
 

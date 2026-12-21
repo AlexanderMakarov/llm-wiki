@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
+from llmwiki.cli import build_parser
+from llmwiki.contradictions import NOT_CHECKED_SENTENCE
 from llmwiki.lint import (
     REGISTRY,
     LintOptions,
@@ -33,6 +36,7 @@ from llmwiki.lint.rules import (
     _normalise_tools_used,
     _resolve_index_href,
 )
+from tests.support.freshness import fresh_last_updated
 
 # ─── Fixtures ──────────────────────────────────────────────────────────
 
@@ -694,93 +698,126 @@ def test_resolve_index_href_unit():
 # ─── 8-10. Structural contradiction / claim / summary rules (#72) ────
 
 
+def _source(body: str) -> dict:
+    return _mk_page({"title": "S", "type": "source"}, body)
+
+
+def _contradictions(text: str) -> str:
+    return f"## Summary\nS.\n\n## Contradictions\n{text}\n\n## Connections\n- [[A]]\n"
+
+
 def test_contradiction_empty_page_is_clean():
     pages = {"a.md": _mk_page({"title": "A"}, "")}
     assert ContradictionDetection().run(pages) == []
 
 
-def test_contradiction_detects_section():
-    pages = {
-        "a.md": _mk_page({"title": "A"},
-                         "## Contradictions\n- X says yes, Y says no\n"),
-    }
-    issues = ContradictionDetection().run(pages)
-    assert len(issues) == 1
-
-
-@pytest.mark.parametrize("body", [
-    "None identified.",
-    "*(None — no claims were made.)*",
-    "- None identified.",
-    "None.",
-    "None identified against existing wiki content.",
-    "None noted.",
-    "*(None — no claims were made in this session.)*",
-    "_(none identified)_",
-    "n/a",
-    "(none)",
-    "None detected.",
-    "None found.",
-    "None apparent.",
-    "None applicable.",
-    "None identified in this session.",
-    "None identified. This document does not conflict with existing wiki entries.",
-    "N/A — This is a reference document, not a claim-making session.",
-    "None — this session's claims are consistent with prior sessions.",
-    "None identified — this session extends rather than conflicts with prior history.",
-    "None directly noted. Methodological divergence only.",
-    "None against existing wiki content. (Internal note only.)",
-    "None introduced by this session itself; it inherits an open question.",
-    "None identified. The design balances unrestricted vs. restricted modes.",
-    # Verbatim synthesis filler from a real vault (#86) — cues sit inside negation,
-    # or open with none <synonym> variants the earlier synonym list missed.
-    "None identified — session is self-contained and does not conflict with prior wiki content.",
-    "- None identified; this session is additive and does not conflict with prior wiki content.",
-    "None identified — the session surfaces no claims that conflict with prior wiki content.",
-    "None identified — no existing wiki page covers this project or contradicts the claims above.",
-    "- None flagged as conflicting with existing wiki content; this session refines/extends [[Foo]]",
-    "None identifiable — this fragment has no substantive content to compare against existing wiki claims.",
+@pytest.mark.parametrize("text", [
+    NOT_CHECKED_SENTENCE,
+    f"- {NOT_CHECKED_SENTENCE}",
+    f"* {NOT_CHECKED_SENTENCE}",
+    f"+ {NOT_CHECKED_SENTENCE}",
+    f"  {NOT_CHECKED_SENTENCE}  ",
 ])
-def test_contradiction_skips_filler(body: str):
+def test_contradiction_fixed_sentence_is_clean(text: str):
     pages = {
-        "a.md": _mk_page({"title": "A"}, f"## Contradictions\n{body}\n"),
+        "sources/s.md": _source(_contradictions(text)),
+        "entities/A.md": _mk_page({"title": "A", "type": "entity"}, _contradictions(text)),
     }
     assert ContradictionDetection().run(pages) == []
 
 
-def test_contradiction_keeps_real_conflict_opening_with_none():
-    """'None of …' is a real claim, not a filler stub."""
-    pages = {
-        "a.md": _mk_page(
-            {"title": "A"},
-            "## Contradictions\nNone of the earlier claims hold; A says X, B says Y.\n",
-        ),
-    }
-    assert len(ContradictionDetection().run(pages)) == 1
+@pytest.mark.parametrize("heading", ["##\tContradictions", "## contradictions", "##  CONTRADICTIONS"])
+def test_contradiction_heading_spacing_and_case_match_synth(heading: str):
+    pages = {"sources/s.md": _source(f"## Summary\nS.\n\n{heading}\n{NOT_CHECKED_SENTENCE}\n")}
+    assert ContradictionDetection().run(pages) == []
 
 
-def test_contradiction_keeps_contradicts_earlier():
+def test_contradiction_heading_inside_code_fence_is_not_a_section():
+    body = f"## Summary\n\n```md\n## Contradictions\n{NOT_CHECKED_SENTENCE}\n```\n"
+    [issue] = ContradictionDetection().run({"sources/s.md": _source(body)})
+    assert issue["message"].startswith("1 source page(s) missing ## Contradictions, 0 page(s) to review")
+
+
+def test_contradiction_missing_on_source_page_is_counted():
+    pages = {"sources/s.md": _source("## Summary\nS.\n")}
+    [issue] = ContradictionDetection().run(pages)
+    assert issue["message"].startswith("1 source page(s) missing ## Contradictions, 0 page(s) to review")
+    assert "sources/s.md" in issue["message"]
+
+
+def test_contradiction_empty_section_on_source_page_counts_as_missing():
+    pages = {"sources/s.md": _source("## Contradictions\n\n## Connections\n- [[A]]\n")}
+    [issue] = ContradictionDetection().run(pages)
+    assert issue["message"].startswith("1 source page(s) missing")
+
+
+@pytest.mark.parametrize("text", [
+    "None identified.",
+    "- Contradicts [[Other]] on the default port: this source says 8080, Other says 80.",
+    f"{NOT_CHECKED_SENTENCE} Extra words.",
+    f"- {NOT_CHECKED_SENTENCE}\n- Contradicts [[Other]] on X.",
+    "- - " + NOT_CHECKED_SENTENCE,
+])
+def test_contradiction_other_body_is_counted_for_review(text: str):
     pages = {
-        "a.md": _mk_page(
-            {"title": "A"},
-            "## Contradictions\n- Contradicts earlier framing of build --synthesize\n",
-        ),
+        "sources/s.md": _source(_contradictions(text)),
+        "entities/A.md": _mk_page({"title": "A", "type": "entity"}, _contradictions(text)),
     }
-    assert len(ContradictionDetection().run(pages)) == 1
+    [issue] = ContradictionDetection().run(pages)
+    assert issue["message"].startswith("0 source page(s) missing ## Contradictions, 2 page(s) to review")
+    assert "entities/A.md, sources/s.md" in issue["message"]
+
+
+def test_contradiction_non_source_page_without_section_is_not_counted():
+    pages = {
+        "entities/A.md": _mk_page({"title": "A", "type": "entity"}, "## Key Facts\n- F\n"),
+        "untyped.md": _mk_page({"title": "U"}, "Body.\n"),
+    }
+    assert ContradictionDetection().run(pages) == []
 
 
 @pytest.mark.parametrize("body", [
-    # Real vault conflicts (#86 acceptance) — must still flag.
-    "- [[AWOS]] is described in the wiki as an internal system, but this CV lists it as a technology used during work.",
-    '- Contradicts project CLAUDE.md: schema states "No docstrings on public helpers."',
-    # Unnegated cue after a distant negated clause must still flag.
-    "Earlier notes do not apply here. Contradicts earlier framing of the build flag.",
+    "<!-- llmwiki-pending: synth -->\n",
+    "Auto-synthesized from session x.\n\n## Contradictions\nNone identified.\n",
 ])
-def test_contradiction_keeps_real_conflicts(body: str):
-    pages = {
-        "a.md": _mk_page({"title": "A"}, f"## Contradictions\n{body}\n"),
-    }
-    assert len(ContradictionDetection().run(pages)) == 1
+def test_contradiction_skips_stub_source_pages(body: str):
+    pages = {"sources/stub.md": _source(body)}
+    assert ContradictionDetection().run(pages) == []
+
+
+def test_contradiction_emits_one_info_summary_for_many_pages():
+    pages = {f"sources/s{i}.md": _source("## Summary\nS.\n") for i in range(7)}
+    pages["entities/A.md"] = _mk_page(
+        {"title": "A", "type": "entity"}, _contradictions("- A says X, B says Y.")
+    )
+    issues = ContradictionDetection().run(pages)
+    assert len(issues) == 1
+    [issue] = issues
+    assert issue["severity"] == "info"
+    assert issue["rule"] == "contradiction_detection"
+    assert issue["message"].startswith("7 source page(s) missing ## Contradictions, 1 page(s) to review")
+    assert issue["message"].endswith("and 3 more")
+
+
+def test_cli_fail_on_warnings_passes_with_only_the_contradiction_note(tmp_path: Path, capsys):
+    wiki = tmp_path / "wiki"
+    (wiki / "entities").mkdir(parents=True)
+    (wiki / "entities" / "Foo.md").write_text(
+        f'---\ntitle: "Foo"\ntype: entity\ntags: []\nsources: []\n'
+        f"last_updated: {fresh_last_updated()}\n---\n\n# Foo\n\n"
+        "## Contradictions\n- Contradicts an earlier note on X.\n",
+        encoding="utf-8",
+    )
+    args = build_parser().parse_args(
+        ["lint", "--wiki-dir", str(wiki), "--json", "--fail-on-warnings"]
+    )
+    assert args.func(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    blocking = [i for i in payload["issues"] if i["severity"] != "info"]
+    assert blocking == []
+    notes = [i for i in payload["issues"] if i["rule"] == "contradiction_detection"]
+    assert [n["severity"] for n in notes] == ["info"]
+    assert "entities/Foo.md" in notes[0]["message"]
 
 
 def test_claim_verification_no_claims_is_clean():
@@ -848,7 +885,8 @@ def test_run_all_includes_structural_former_llm_rules():
     issues = run_all(pages)
     rule_names = {i["rule"] for i in issues}
     assert "frontmatter_completeness" in rule_names
-    assert "contradiction_detection" in rule_names
+    [note] = [i for i in issues if i["rule"] == "contradiction_detection"]
+    assert note["severity"] == "info"
 
 
 def test_run_all_ignores_legacy_include_llm_kwarg():
