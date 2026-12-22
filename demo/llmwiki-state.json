@@ -4,19 +4,19 @@
       "last_compacted_at": "",
       "max_completed": 500
     },
-    "revision": 1131,
+    "revision": 1149,
     "schema_version": 1,
-    "updated_at": "2026-12-22T05:36:40Z"
+    "updated_at": "2026-12-22T06:17:31Z"
   },
   "ops": {
-    "last_build_at": "2026-12-22T05:35:23Z",
+    "last_build_at": "2026-12-22T06:17:07Z",
     "last_lint_error": "",
-    "last_lint_report": "  scanned 145 pages\n  1 issues: 0 errors, 0 warnings, 1 info\n\n## contradiction_detection (1)\n  [info] : 52 source page(s) missing ## Contradictions, 26 page(s) to review (section is not 'Not checked against existing wiki content.'): sources/02-first-sync/2026-08-10-02-first-sync.md, sources/04-use-with-codex-cli/2026-08-10-04-use-with-codex-cli.md, sources/05-query-your-wiki/2026-08-10-05-query-your-wiki.md, sources/06-bring-your-obsidian-logseq-vault/2026-08-10-06-bring-your-obsidian-logseq-vault.md, sources/07-example-workflows/2026-08-10-07-example-workflows.md and 73 more",
-    "last_lint_run_at": "2026-12-22T05:36:40Z",
+    "last_lint_report": "  scanned 145 pages\n  16 issues: 0 errors, 0 warnings, 16 info\n  skipped 2 of 22 rules (disabled in llmwiki.json):\n    - content_freshness \u2014 The demo is a committed snapshot, so this check measures elapsed calendar time since the snapshot was taken rather than a defect in it. Refreshing the demo more often is the honest cure and is tracked separately.\n    - title_ambiguity \u2014 The demo deliberately keeps near-duplicate titles (substring collisions, republished sources) so findability behaviour is visible; treating those as gate failures would redden the published example on every run. Exact findability for the demo is asserted by the #197 acceptance test instead.\n\n## claim_verification (3)\n  [info] entities/Frontmatter.md: page makes claims but cites no sources\n  [info] entities/GitHub Actions.md: page makes claims but cites no sources\n  [info] entities/Ollama.md: page makes claims but cites no sources\n\n## contradiction_detection (1)\n  [info] : 52 source page(s) missing ## Contradictions, 26 page(s) to review (section is not 'Not checked against existing wiki content.'): sources/02-first-sync/2026-08-10-02-first-sync.md, sources/04-use-with-codex-cli/2026-08-10-04-use-with-codex-cli.md, sources/05-query-your-wiki/2026-08-10-05-query-your-wiki.md, sources/06-bring-your-obsidian-logseq-vault/2026-08-10-06-bring-your-obsidian-logseq-vault.md, sources/07-example-workflows/2026-08-10-07-example-workflows.md and 73 more\n\n## page_findability (1)\n  [info] : checked 143 of 143 titled wiki pages\n\n## search_consistency (3)\n  [info] : absent terms: zzabsentterm0000, zzabsentterm0001, zzabsentterm0002, zzabsentterm0003, zzabsentterm0004\n  [info] : present terms: Assistant, Conversation, Project, Session, Unreleased, almost, bigger, checks, column, completions, describes, duplicate, e34d65, entrypoint, failed, fe532e, halfway, headless, installed, interrupts, loaded, marking, mid-way, mismatch, output, precondition, python3, re-runs, reference, results, schema, search, session-transcript, shell-startup-profiling, skipped, startup, tool_calls, trailhead-api, usable, warranted\n  [info] : survival share: 82% of sampled session terms also appear in wiki pages (informational; never a failure)\n\n## stale_candidates (8)\n  [info] candidates/concepts/REST API.md: candidate 'REST API' is 85 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/concepts/Time Series.md: candidate 'Time Series' is 105 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/entities/CLAUDE.md.md: candidate 'CLAUDE.md' is 85 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/entities/Dotfiles.md: candidate 'Dotfiles' is 105 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/entities/Logseq.md: candidate 'Logseq' is 84 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/entities/WCAG 2.1.md: candidate 'WCAG 2.1' is 62 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/entities/pocket-ledger.md: candidate 'pocket-ledger' is 105 days old (threshold 30) \u2014 review with `/wiki-candidates`\n  [info] candidates/entities/recipe-box.md: candidate 'recipe-box' is 105 days old (threshold 30) \u2014 review with `/wiki-candidates`",
+    "last_lint_run_at": "2026-12-22T06:17:31Z",
     "last_lint_status": "ok",
-    "last_queue_run_at": "2026-12-22T05:31:52Z",
+    "last_queue_run_at": "2026-12-22T06:16:36Z",
     "last_reflect_run_at": "",
-    "last_synth_at": "2026-12-22T05:34:18Z"
+    "last_synth_at": "2026-12-22T06:16:52Z"
   },
   "outcomes": {
     "parts": {}
@@ -1589,6 +1589,29 @@
         "status": "done",
         "task_type": "add_doc_sync",
         "updated_at": "2026-12-22T05:31:52Z"
+      },
+      {
+        "attempts": 1,
+        "created_at": "2026-12-22T06:16:35Z",
+        "detail": {
+          "build_failed": false,
+          "errors": [],
+          "files_remain": true,
+          "rolled_back": [],
+          "written": [
+            "raw/docs/upgrading/upgrade-guide.md"
+          ]
+        },
+        "id": "add-sync-1797920195525",
+        "payload": {
+          "sources": [
+            "docs/UPGRADING.md"
+          ]
+        },
+        "result": "added 1 file(s)",
+        "status": "done",
+        "task_type": "add_doc_sync",
+        "updated_at": "2026-12-22T06:16:36Z"
       }
     ],
     "legacy_pending_paths": []
@@ -1680,7 +1703,7 @@
       "docs::tutorials-08-synthesize-with-ollama/08-synthesize-wiki-pages-with-ollama.md": "2026-11-03T18:03:24.698946Z",
       "docs::tutorials-setup-guide/setup-guide-your-first-llm-wiki-in-15-minutes-01.md": "2026-11-03T18:03:24.698946Z",
       "docs::tutorials-setup-guide/setup-guide-your-first-llm-wiki-in-15-minutes-02.md": "2026-11-03T18:03:24.699824Z",
-      "docs::upgrading/upgrade-guide.md": "2026-12-22T05:31:07.231979Z",
+      "docs::upgrading/upgrade-guide.md": "2026-12-22T06:16:35.574905Z",
       "docs::windows-setup/windows-setup.md": "2026-11-03T18:03:24.699964Z",
       "dotfiles/2026-06-29T15-52-dotfiles-shell-startup-profiling.md": "2026-12-22T05:30:59.763267Z",
       "dotfiles/2026-08-31T15-28-dotfiles-git-hooks-sync.md": "2026-12-22T05:30:59.840031Z",
@@ -1981,7 +2004,7 @@
       }
     ],
     "pending_total": 30,
-    "pending_updated_at": "2026-12-22T05:34:18Z",
+    "pending_updated_at": "2026-12-22T06:16:52Z",
     "pipeline": {
       "rows": [
         {
@@ -2055,7 +2078,7 @@
       "topic_concepts": 4,
       "topic_entities": 7,
       "topic_other": 10,
-      "updated_at": "2026-12-22T05:34:18Z"
+      "updated_at": "2026-12-22T06:16:52Z"
     }
   }
 }

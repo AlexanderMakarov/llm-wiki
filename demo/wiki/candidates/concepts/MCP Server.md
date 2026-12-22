@@ -3,7 +3,7 @@ title: "MCP Server"
 type: concept
 status: candidate
 tags: []
-sources: [2026-12-22-competitor-landscape, 2026-12-22-configuration, 2026-09-28-feature-matrix-every-feature-across-the-15-prior-implementations-02, 2026-12-22-llmwiki-documentation, 2026-11-29-mcp-server-tools, 2026-12-22-cli-reference, 2026-12-22-mcp-server-tool-reference, 2026-12-22-page-kinds, 2026-12-22-state-persistence, 2026-12-22-ui-reference, 2026-09-28-phase-1-25-research-report-02]
+sources: [2026-12-22-competitor-landscape, 2026-12-22-configuration, 2026-09-28-feature-matrix-every-feature-across-the-15-prior-implementations-02, 2026-12-22-llmwiki-documentation, 2026-11-29-mcp-server-tools, 2026-12-22-cli-reference, 2026-12-22-mcp-server-tool-reference, 2026-12-22-page-kinds, 2026-12-22-state-persistence, 2026-12-22-ui-reference, 2026-09-28-phase-1-25-research-report-02, 2026-12-22-upgrade-guide]
 last_updated: 2026-12-22
 ---
 
@@ -25,7 +25,7 @@ MCP exposure is part of the product surface area usually covered alongside CLI i
 
 ## Connections
 
-Named by 11 source page(s), which is the evidence that
+Named by 12 source page(s), which is the evidence that
 justified this candidate:
 
 - [[2026-12-22-competitor-landscape]]
@@ -39,3 +39,4 @@ justified this candidate:
 - [[2026-12-22-state-persistence]]
 - [[2026-12-22-ui-reference]]
 - [[2026-09-28-phase-1-25-research-report-02]]
+- [[2026-12-22-upgrade-guide]]

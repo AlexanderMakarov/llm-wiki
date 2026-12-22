@@ -1015,3 +1015,12 @@
 ## [2026-12-22] synthesize | 1 sessions across 1 projects
 - Processed: 1 doc
 - Created: coding-standards
+
+## [2026-12-22] remove | 1 docs (upgrading)
+- Processed: 6 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Upgrade guide
+
+## [2026-12-22] synthesize | 1 sessions across 1 projects
+- Processed: 1 doc
+- Created: upgrading

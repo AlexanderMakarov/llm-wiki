@@ -6,7 +6,7 @@ type: source
 tags: [wiki-add, raw-doc]
 date: 2026-12-22
 source: "docs/UPGRADING.md"
-content_sha256: db60a0f345d31ea645703df2f8299132b310935a4f7597e79ca7dc1219eed85d
+content_sha256: d581dbf24ec884116744f6c1dbeb1f43b2d5ae6f139c3e49623a0e49fff4ebec
 ---
 
 ---
@@ -21,11 +21,11 @@ How to upgrade between `llmwiki` releases. Most releases are drop-in (`pip insta
 
 The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderMakarov/llm-wiki/blob/main/CHANGELOG.md) — this guide focuses on "what might break".
 
-## Unreleased — native-script path and URL segments (#383)
+## 2.5.0 — native-script path and URL segments (#383)
 
 Newly minted document, project, topic, category, and synthesized-page segments keep native-script letters. Long segments keep their head and tail, and filesystem refusal falls back to a stable `doc-<hash>` name. Hrefs percent-encode the same logical segment. Existing digit-only folders are not renamed; no bulk migration is required. Windows-specific filename rules remain unsupported.
 
-## Unreleased — Possible duplicate pages + `candidates list --json` shape (#365)
+## 2.5.0 — Possible duplicate pages + `candidates list --json` shape (#365)
 
 `llmwiki candidates list --json` no longer returns a **top-level JSON array** of stub rows. It returns an object:
 
@@ -35,7 +35,7 @@ Newly minted document, project, topic, category, and synthesized-page segments k
 
 Update any automation that did `for row in json.load(...)` to iterate `payload["candidates"]`. Human `list` output and `candidates apply --actions` are unchanged aside from the new `merge-pages` / `keep-distinct` verbs. Keep-distinct decisions live in `wiki/archive/candidates/dismissals.json` (`keep_distinct`); `migrate dismissal-ledger` rebuilds dismissals/merges from the archive and **preserves** existing keep-distinct rows (it never invents them).
 
-## Unreleased — session Tokens usage store + Cursor CLI capture (#325)
+## 2.5.0 — session Tokens usage store + Cursor CLI capture (#325)
 
 Analytics Tokens now prefer a single vault file `usage/session-tokens.json` (lifetime + per-agent coverage + per-day × agent buckets attributed to each session’s **last activity** UTC day). Synced session pages still show Tokens from raw frontmatter `token_totals`. Steady-state `sync` only updates new or fingerprint-changed sessions — it will **not** backfill older unchanged sessions.
 
@@ -89,7 +89,7 @@ llmwiki build --vault /path/to/vault
 
 Sync polls the API at most once per hour; migrate forces one fetch. Every measurable API `conversationId` upserts as **Cursor CLI** in Analytics Tokens (ACP/`--force acp` is the same agent). Chats that never land in `raw/` (often headless AO workers) still count as metrics-only stubs. If you already use the IDE `stop` hook JSONL for a conversation, that source still wins — API rows are not double-counted.
 
-## Unreleased — dismissal ledger + near-match prior reasons (#146)
+## 2.5.0 — dismissal ledger + near-match prior reasons (#146)
 
 Behaviour flip for new discards/merges, plus an optional offline migration for vaults that still only have per-stub reason files.
 
@@ -110,7 +110,7 @@ Ordinary ledger reads also auto-rebuild when `dismissals.json` is missing and `w
 
 See [`docs/reference/cli.md`](reference/cli.md#dismissal-ledger--rebuild-dismissalsjson-from-the-archive-146).
 
-## Unreleased — one schedule per vault, checked by doctor (#359)
+## 2.5.0 — one schedule per vault, checked by doctor (#359)
 
 No data migration, but installed schedules change shape.
 
@@ -119,7 +119,7 @@ No data migration, but installed schedules change shape.
 - **Renamed or moved vault.** The schedule names the old path, so `llmwiki doctor --vault <new path>` reports the old schedule as a leftover (`automation.orphan_unit`) and the vault as having no schedule (`automation.unit_missing`). Accept the doctor repair to install the vault's schedule at its new path, then run the removal commands doctor printed for the leftover.
 - **Run `llmwiki doctor` once after upgrading.** It now checks that the vault's schedule exists, serves this vault, runs from a checkout that still exists, is switched on, and has completed a recent successful run, and lists leftover schedules. Schedule repairs are dangerous-tier: they run only after you confirm on a terminal, never with `--yes` alone.
 
-## Unreleased — automation never fails silently (#374)
+## 2.5.0 — automation never fails silently (#374)
 
 No data migration. Home gains one red **problems banner** at the top that lists every current problem — a failed or partly failed Sync / Synth / Build, a run that failed as a whole, a missed scheduled run, and the lint-error note, which moves there from under the Knowledge table.
 
@@ -128,11 +128,11 @@ No data migration. Home gains one red **problems banner** at the top that lists 
 - **The banner arrives with the next build.** The page script is written by `build`, so an existing site shows the banner after its next build — the next scheduled Maintain run does one, or run `llmwiki build --vault <vault>`.
 - **Error text.** An unavailable synth backend now prints `error: backend <name> is not available: <reason and fix>` (for example a pinned `synthesis.claude.path` that no longer exists). Scripts matching the old `… is not available. Start the server …` sentence should match the `backend <name> is not available` prefix instead.
 
-## Unreleased — pin Claude path at `install-automation` (#275)
+## 2.5.0 — pin Claude path at `install-automation` (#275)
 
 No data migration. If you already schedule Maintain with `synthesis.backend: claude` and rely on `claude` being on `$PATH` (for example under `<home>/.local/bin`), re-run `llmwiki install-automation` (or `llmwiki install-automation --yes --job maintain --synth-backend claude`) once after upgrading. The installer writes absolute `synthesis.claude.path` when that key (and flat `claude_path`) are unset, so systemd user-timer catch-up with a minimal `PATH` still finds the CLI. An explicit path you already set is left alone. The pin keeps the launcher symlink (for example `<home>/.local/bin/claude`). If an earlier build of this release already pinned a versioned binary such as `<home>/.local/share/claude/versions/<X.Y.Z>`, synth stops once Claude Code's self-update deletes that version (`error: backend claude-cli is not available`, `llmwiki doctor` reports `synth.backend_unavailable`): set `synthesis.claude.path` to the launcher or remove the key and re-run `install-automation` (#374).
 
-## Unreleased — whole-document storage (#311)
+## 2.5.0 — whole-document storage (#311)
 
 Behaviour flip for imports after this release, plus an optional offline migration for vaults that still hold length-driven pieces.
 
@@ -157,11 +157,11 @@ llmwiki migrate whole-document-storage --vault /path/to/vault
 
 See [`docs/reference/cli.md`](reference/cli.md#whole-document-storage--merge-legacy-split-documents-311).
 
-## Unreleased — document synthesis uses its own prompt (#308)
+## 2.5.0 — document synthesis uses its own prompt (#308)
 
 Documents under `raw/docs/` synthesize with `document_page.md` (vault override `wiki/prompts/document_page.md`); a custom `source_page.md` applies to sessions only. Existing document source pages change only after `llmwiki synth --force`.
 
-## Unreleased — document source pages claim their raw file (#307)
+## 2.5.0 — document source pages claim their raw file (#307)
 
 Optional offline migration. Synth now writes `source_file: raw/docs/<path>` on every page it synthesises from `raw/docs/` and tags it `raw-doc` instead of `session-transcript`. Document pages an older release wrote still have a blank `source_file` (so `llmwiki trace`, `provenance_integrity` and `remove`'s frontmatter scan cannot follow them) and still carry `session-transcript` (re-synth keeps existing tags as curation). Heal them without a backend call:
 
