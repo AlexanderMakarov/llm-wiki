@@ -8,6 +8,18 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ## [Unreleased]
 
+### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+## [2.5.0] — 2026-12-22
+
+Theme: Self-healing installs: llmwiki doctor, per-agent import health, and no silent failures.
+
 ### Fixed
 
 - **`refresh_demo.py` runs from a plain `python3` invocation** — the script imported `llmwiki` only after the removes and adds, and only worked when the repo root was already importable, so a release refresh crashed with `No module named 'llmwiki'` before its synth. It now puts the repo root on `sys.path` and imports at load time, like `generate_demo_sessions.py`.
