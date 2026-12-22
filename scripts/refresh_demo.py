@@ -28,6 +28,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+# Running as `python3 scripts/…` puts scripts/ on sys.path, not the repo root.
+sys.path.insert(0, str(REPO_ROOT))
+
+from llmwiki.synth.state_backfill import reconcile_synth_state_from_wiki_pages  # noqa: E402
+
 type PlanItem = tuple[str, str, str]
 
 DOCS_PREFIX = "docs/"
@@ -420,8 +426,6 @@ def _finish(
         ["build", "--vault", str(vault), "--out", str(repo / DEMO_SITE_REL),
          "--local-root", LOCAL_ROOT],
     )
-    from llmwiki.synth.state_backfill import reconcile_synth_state_from_wiki_pages
-
     _upserts, reconcile_errors = reconcile_synth_state_from_wiki_pages(vault=vault)
     if reconcile_errors:
         for err in reconcile_errors:
