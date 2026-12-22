@@ -16,8 +16,10 @@ Minor bumps (`X.Y.0`) ship when a coherent feature batch lands. Patch bumps (`X.
 - [ ] No open `priority:critical` bugs (`gh issue list --label priority:critical --state open`)
 - [ ] If a leftover gitignored `wiki/` exists at the repo root, warn / move it aside before relying on demo self-containment checks — do not delete user data without asking
 - [ ] Optional when the site changed: `python3 -m llmwiki build` and a quick local click-through for new warnings or broken nav
+- [ ] Confirm version + Theme with the human before the demo refresh or any file edit — send `python3 scripts/release_contents.py`'s output (Breaking first, then Added / Changed / Fixed / Removed, and what semver implies) with the semver and the repo-precedent version as two choices
+- [ ] Rename this cut's `docs/UPGRADING.md` Unreleased headings to the confirmed version and commit them on their own (`docs(release): UPGRADING headings for vX.Y.Z`), even when the demo refresh is opted out. It is the cut's only `docs/` change and must land before the refresh pins the docs.
 - [ ] **Demo corpus before the cut (#225) — default ON:** refresh locally and commit **before** tagging unless the human **explicitly** opts out this session. Silence means refresh; do not treat “optional” as the default. Incomplete / rate-limited synth is a **hard stop** — lint/build green and “proceed with delivery” do not waive it; only an explicit opt-out (`skip demo refresh`, `version-only`, `ship with unfinished synth`) does. Opting out of this **committed** full regen is separate from the every-six-days Pages-only session freshness job (`.github/workflows/demo-session-freshness.yml`), which never writes git and never runs synth.
-  - Order: the demo refresh is the last content change before the cut — merge every feature and docs PR first. The session regen records its `--today` in `demo/.demo-sessions-date`; the demo gate defaults to that date and refuses a different one, so a cut that crosses midnight keeps one release day. Confirm the version first (see *Bump version*), then rename this cut's `docs/UPGRADING.md` headings in their own commit before the refresh, so the demo copy is current and the `release(vX.Y.Z):` commit stays the last one before the tag.
+  - Order: the demo refresh is the last content change before the cut — merge every feature and docs PR first. The session regen records its `--today` in `demo/.demo-sessions-date`; the demo gate defaults to that date and refuses a different one, so a cut that crosses midnight keeps one release day.
   - Sessions (no LLM): `python3 scripts/generate_demo_sessions.py --dry-run`, then regenerate with a **release-day** `--today` (not the frozen `2026-08-10` anchor). Writes are **in-place by slug**: raw filenames stick; `--today` moves `date` / `started` / `ended` inside frontmatter. A source page's name carries the session date, so a real write ends with the offline `migrate source-page-paths` pass over `demo/` — re-dated pages move to their new names and links follow; without it the session re-synth skips every re-dated source as already claimed under another name. The same run re-applies `#197` planted search seeds and rewrites `tests/fixtures/demo_search_terms.json` — do not hand-edit those seeds into `demo/raw/sessions/`.
   - Re-synth: update wiki for changed session filenames and for any docs refresh plan — prefer session sources that moved plus path-scoped `synth --docs-only` / `refresh_demo.py`, not a blind full-vault re-synth of unchanged pages. When the human will run synth (token budget), stop after session regen + `refresh_demo.py --dry-run` and wait for them; do not spend synthesis tokens without that go-ahead.
   - Product docs drift: `python3 scripts/refresh_demo.py --dry-run`, then a real refresh when the plan is non-empty (needs a synthesis backend; see [REFRESH_DEMO.md](REFRESH_DEMO.md); use `--force` when `demo/.demo-source-rev` is missing). The script fails (and does not advance the pin) when plan-added raw docs still lack wiki pages.
@@ -39,7 +41,7 @@ The package version in `llmwiki/__init__.py` and `pyproject.toml` must match (`t
 - [ ] Update the version badge in `README.md` (keep current badge color/URL style)
 - [ ] Update the tests badge in `README.md` only if the passing count changed
 - [ ] Run `python3 -m llmwiki --version` and confirm it prints the new version
-- [ ] Confirm version + Theme with the human before committing — send `python3 scripts/release_contents.py`'s output (Breaking first, then Added / Changed / Fixed / Removed, and what semver implies) with the semver and the repo-precedent version as two choices
+- [ ] Version + Theme confirmed in Pre-flight
 
 ## Update CHANGELOG and UPGRADING
 
@@ -47,7 +49,7 @@ The package version in `llmwiki/__init__.py` and `pyproject.toml` must match (`t
 - [ ] Re-create an empty `## [Unreleased]` scaffold above the new section
 - [ ] Group entries by `### Added` / `### Changed` / `### Fixed` / `### Removed`
 - [ ] Add a one-line Theme at the top of the release section
-- [ ] `docs/UPGRADING.md` headings were renamed before the demo refresh (see Pre-flight); do not edit docs here, since that re-stales the demo
+- [ ] Leave `docs/UPGRADING.md` alone: Pre-flight already renamed its headings, and a docs change now re-stales the demo
 - [ ] Spot-check every `#N` against merged PRs/issues
 - [ ] Remember `tests/changelog_notes.shipping_section_text` — acceptance tests search Unreleased (when non-empty) **and** all versioned sections; emptying Unreleased is fine as long as shipping bullets remain under the new version section. Do not narrow that helper.
 
@@ -128,7 +130,7 @@ If a release is broken, do not delete the tag. Do:
 |---|---|
 | Leftover root `wiki/` | Warn / move aside with approval; breaks demo self-containment style checks |
 | Shipping without regenerating demo sessions | Default is refresh + commit; skip only on an explicit human opt-out (#225). Tag Pages assert does not rewrite session dates; between-release calendar freshness is the Pages-only schedule from `main` |
-| Committing after the `release(vX.Y.Z):` bump | Rename UPGRADING headings and refresh the demo before the bump. A later commit leaves an empty Unreleased on a non-release HEAD and fails `test_real_changelog_parses` on `main` (v2.5.0) |
+| Committing after the `release(vX.Y.Z):` bump | Rename UPGRADING in Pre-flight; any later commit fails `test_real_changelog_parses` on `main` (v2.5.0) |
 | Emptying Unreleased | Keep shipping bullets under the new version section; rely on `shipping_section_text` scanning versioned sections |
 | Double-creating the GitHub Release | Trust `release.yml` after the tag push |
 | Inventing a tag shape | `vMAJOR.MINOR.PATCH` only — a suffixed tag is rejected by `release.yml` and `docker-publish.yml` |

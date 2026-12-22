@@ -37,13 +37,15 @@ Stop and fix before bumping if any fail:
 
 ### 2. Propose version and Theme
 
-Run `python3 scripts/release_contents.py` and send its output — Breaking first, then Added / Changed / Fixed / Removed, maintainer-only entries on one line, and what semver implies. Add the two concrete version choices (semver, and this repo's precedent: 2.1.0 shipped Breaking entries as a minor) and a one-line Theme. Wait for the human to pick and confirm before editing any file. The version is needed before the demo refresh, which renames this cut's UPGRADING headings.
+Run `python3 scripts/release_contents.py` and send its output — Breaking first, then Added / Changed / Fixed / Removed, maintainer-only entries on one line, and what semver implies. Add the two concrete version choices (semver, and this repo's precedent: 2.1.0 shipped Breaking entries as a minor) and a one-line Theme. Wait for the human to pick and confirm before editing any file.
+
+Then rename this cut's `docs/UPGRADING.md` Unreleased headings to the confirmed version and commit them on their own (`docs(release): UPGRADING headings for vX.Y.Z`). Do this even when the demo refresh is opted out: it is the cut's only `docs/` change, and it must land before the refresh pins the docs.
 
 ### 3. Demo refresh (#225) — default on
 
 Refresh the public demo before the bump. Do not offer it as an open choice; skip only on an explicit opt-out in this session. The refresh is the **last content change before the cut**: merge every feature and docs PR first, since a later docs change re-stales the demo.
 
-First rename this cut's `docs/UPGRADING.md` Unreleased headings to the confirmed version and commit them on their own (`docs(release): UPGRADING headings for vX.Y.Z`). The refresh then picks up the renamed guide, and nothing after the release commit has to touch `docs/` or `demo/`.
+The UPGRADING rename from step 2 is already committed, so the refresh picks up the renamed guide.
 
 1. **Sessions** (no LLM): `python3 scripts/generate_demo_sessions.py --dry-run`, then a real run with `--today <release-day>`. It re-dates sessions in place, re-homes their source pages, and records the date in `demo/.demo-sessions-date`; the gate holds the rest of the cut to that date, even past midnight.
 2. **Docs:** `python3 scripts/refresh_demo.py --dry-run`, then a real run when the plan is non-empty (`--force` when `demo/.demo-source-rev` is missing). See `docs/maintainers/REFRESH_DEMO.md`.
@@ -63,7 +65,7 @@ Keep in sync (tests enforce package ↔ pyproject): `llmwiki/__init__.py` `__ver
 
 1. Promote `## [Unreleased]` into `## [X.Y.Z] — YYYY-MM-DD` (the actual release date) with a one-line `Theme:`.
 2. Leave an empty Unreleased scaffold (`### Added` / `### Changed` / `### Fixed` / `### Removed`).
-3. Leave `docs/UPGRADING.md` alone: its headings were renamed before the demo refresh (step 3), and any docs change now re-stales the demo.
+3. Leave `docs/UPGRADING.md` alone: step 2 already renamed its headings, and a docs change now re-stales the demo.
 4. Spot-check `#N` references against merged work.
 
 Emptying Unreleased must not break acceptance tests that search shipping notes: `tests/changelog_notes.shipping_section_text` scans Unreleased and every versioned section — do not narrow it.

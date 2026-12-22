@@ -14,7 +14,7 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
-- **Release cut keeps the `release(vX.Y.Z):` commit last** — the cut renamed `docs/UPGRADING.md` headings in the release commit, so the demo copy of the guide went stale and was re-synthesized in a later commit; `main` then had an empty Unreleased on a non-release commit and `test_real_changelog_parses` failed. The `/release` skill and `RELEASE_PROCESS.md` now confirm the version before the demo refresh, rename the UPGRADING headings in their own commit before it, and keep the release commit to version files and CHANGELOG.
+- **Release cut keeps the `release(vX.Y.Z):` commit last** — renaming `docs/UPGRADING.md` headings in the release commit staled the demo, so a later demo commit failed `test_real_changelog_parses` on `main`. The `/release` skill and `RELEASE_PROCESS.md` now confirm the version and commit the UPGRADING rename before the demo refresh.
   - *Release note:* Maintainers only: the release commit is the last commit before the tag, so `main` stays green after a cut.
 
 ### Removed
