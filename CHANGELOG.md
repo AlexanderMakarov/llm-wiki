@@ -14,6 +14,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
+- **`test_real_changelog_parses` also allows empty Unreleased on `chore(demo):` commits** — the cut renames UPGRADING headings, so the demo copy is re-synthesized after the `release(v…)` commit; that demo-only commit failed CI on `main` with nothing to note. Every other commit still needs Unreleased entries.
+  - *Release note:* Maintainers only: a demo refresh after the release commit no longer turns `main` red.
+
 ### Removed
 
 ## [2.5.0] — 2026-12-22
