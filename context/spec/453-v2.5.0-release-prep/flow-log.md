@@ -21,3 +21,10 @@
 - slash-commands: "six navigation files"
 - review follow-up: name the `cursor_cli` backend; drop the duplicate "never shipped" batch bullet
 - issue link: Relevant to #453
+
+## post-tag CI — release order
+- symptom: CI on `main` failed after the v2.5.0 push: `test_real_changelog_parses` found an empty Unreleased on `chore(demo): re-synthesize UPGRADING…`, which followed the `release(v2.5.0):` commit
+- root cause: the release commit renamed `docs/UPGRADING.md` headings; that product doc has a demo copy, so the demo went stale and needed a re-synth commit after the bump
+- fix: confirm the version before the demo refresh, rename UPGRADING headings in their own commit before it, keep the release commit to version files + CHANGELOG (skill + `RELEASE_PROCESS.md`). The test stays strict: empty Unreleased only on `release(vX.Y.Z):`
+- rejected: allowing `chore(demo):` subjects too (first draft of this PR) — it would also excuse a forgotten CHANGELOG entry on any demo commit
+- separate-agent review: (1) the UPGRADING rename sat inside the demo-refresh step, so a demo opt-out skipped it; (2) RELEASE_PROCESS.md still confirmed the version under *Bump version*, after the demo. Fixed: version confirm + UPGRADING rename are their own early steps (skill step 2, Pre-flight checkboxes), run with or without the refresh; wordy lines shortened
