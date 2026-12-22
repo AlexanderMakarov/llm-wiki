@@ -9,7 +9,7 @@ page without descending into a tree. -->
 ## Overview (1)
 - [Overview](overview.md)
 
-## Sources (162)
+## Sources (109)
 - [02 · First sync](sources/02-first-sync/2026-08-10-02-first-sync.md) — 02-first-sync · 2026-08-10
 - [04 · Use with Codex CLI](sources/04-use-with-codex-cli/2026-08-10-04-use-with-codex-cli.md) — 04-use-with-codex-cli · 2026-08-10
 - [05 · Query your wiki](sources/05-query-your-wiki/2026-08-10-05-query-your-wiki.md) — 05-query-your-wiki · 2026-08-10
@@ -17,41 +17,34 @@ page without descending into a tree. -->
 - [07 · Example workflows](sources/07-example-workflows/2026-08-10-07-example-workflows.md) — 07-example-workflows · 2026-08-10
 - [Accessibility Audit Summary](sources/accessibility-audit-summary/2026-08-10-accessibility-audit-summary.md) — accessibility-audit-summary · 2026-08-10
 - [Accessibility (WCAG 2.1 AA)](sources/accessibility-wcag-2-1-aa/2026-08-10-accessibility-wcag-2-1-aa.md) — accessibility-wcag-2-1-aa · 2026-08-10
+- [Writing a New Adapter](sources/adapter-authoring/2026-12-22-writing-a-new-adapter.md) — adapter-authoring · 2026-12-22
+- [ChatGPT adapter](sources/adapters-chatgpt/2026-12-22-chatgpt-adapter.md) — adapters-chatgpt · 2026-12-22
 - [Claude Code adapter](sources/adapters-claude-code/2026-09-28-claude-code-adapter.md) — adapters-claude-code · 2026-09-28
-- [Codex CLI adapter](sources/adapters-codex-cli/2026-09-28-codex-cli-adapter.md) — adapters-codex-cli · 2026-09-28
+- [Codex CLI adapter](sources/adapters-codex-cli/2026-12-22-codex-cli-adapter.md) — adapters-codex-cli · 2026-12-22
+- [GitHub Copilot adapters](sources/adapters-copilot/2026-12-22-github-copilot-adapters.md) — adapters-copilot · 2026-12-22
+- [Cursor IDE adapter](sources/adapters-cursor-ide/2026-12-22-cursor-ide-adapter.md) — adapters-cursor-ide · 2026-12-22
+- [Gemini CLI adapter](sources/adapters-gemini-cli/2026-12-22-gemini-cli-adapter.md) — adapters-gemini-cli · 2026-12-22
 - [Obsidian adapter](sources/adapters-obsidian/2026-09-28-obsidian-adapter.md) — adapters-obsidian · 2026-09-28
-- [API Guide (part 1/2)](sources/api-guide/2026-08-10-api-guide-01.md) — api-guide · 2026-08-10
-- [API Guide (part 2/2: Example: custom pipeline script)](sources/api-guide/2026-08-10-api-guide-02.md) — api-guide · 2026-08-10
-- [Architecture (part 1/3)](sources/architecture/2026-09-28-architecture-01.md) — architecture · 2026-09-28
-- [Architecture (part 2/3: Layer 2: The eight-layer build)](sources/architecture/2026-09-28-architecture-02.md) — architecture · 2026-09-28
-- [Architecture (part 3/3: Design principles)](sources/architecture/2026-09-28-architecture-03.md) — architecture · 2026-09-28
+- [OpenClaw adapter](sources/adapters-openclaw/2026-12-22-openclaw-adapter.md) — adapters-openclaw · 2026-12-22
+- [opencode](sources/adapters-opencode/2026-12-22-opencode.md) — adapters-opencode · 2026-12-22
+- [API Guide](sources/api-guide/2026-12-22-api-guide.md) — api-guide · 2026-12-22
+- [Architecture](sources/architecture/2026-12-22-architecture.md) — architecture · 2026-12-22
 - [Performance Benchmarks](sources/benchmarks/2026-09-28-performance-benchmarks.md) — benchmarks · 2026-09-28
-- [Cache tiers — load-priority frontmatter](sources/cache-tiers-load-priority-frontmatter/2026-08-10-cache-tiers-load-priority-frontmatter.md) — cache-tiers-load-priority-frontmatter · 2026-08-10
-- [ChatGPT adapter](sources/chatgpt-adapter/2026-08-10-chatgpt-adapter.md) — chatgpt-adapter · 2026-08-10
 - [Command cheatsheet (part 1/2)](sources/cheatsheet/2026-09-28-command-cheatsheet-01.md) — cheatsheet · 2026-09-28
 - [Command cheatsheet (part 2/2: Adapters)](sources/cheatsheet/2026-09-28-command-cheatsheet-02.md) — cheatsheet · 2026-09-28
 - [Claude CLI synthesis backend](sources/claude-cli-synthesis-backend/2026-08-10-claude-cli-synthesis-backend.md) — claude-cli-synthesis-backend · 2026-08-10
-- [Competitor Landscape](sources/competitor-landscape/2026-10-21-competitor-landscape.md) — competitor-landscape · 2026-10-21
-- [Configuration (part 1/3)](sources/configuration/2026-09-28-configuration-01.md) — configuration · 2026-09-28
-- [Configuration (part 2/3: Synthesis backend)](sources/configuration/2026-09-28-configuration-02.md) — configuration · 2026-09-28
-- [Configuration (part 3/3: CLI flags)](sources/configuration/2026-09-28-configuration-03.md) — configuration · 2026-09-28
-- [Configuration Reference (part 1/8)](sources/configuration-reference/2026-09-28-configuration-reference-01.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 2/8: CLI subcommands)](sources/configuration-reference/2026-09-28-configuration-reference-02.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 3/8)](sources/configuration-reference/2026-09-28-configuration-reference-03.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 4/8: Config file (config.json))](sources/configuration-reference/2026-09-28-configuration-reference-04.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 5/8)](sources/configuration-reference/2026-09-28-configuration-reference-05.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 6/8)](sources/configuration-reference/2026-09-28-configuration-reference-06.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 7/8: Vault file (llmwiki.json))](sources/configuration-reference/2026-09-28-configuration-reference-07.md) — configuration-reference · 2026-09-28
-- [Configuration Reference (part 8/8: .llmwikiignore)](sources/configuration-reference/2026-09-28-configuration-reference-08.md) — configuration-reference · 2026-09-28
+- [Coding standards — tests and quality (agent-facing)](sources/coding-standards/2026-12-20-coding-standards-tests-and-quality-agent-facing.md) — coding-standards · 2026-12-20
+- [Competitor Landscape](sources/competitor-landscape/2026-12-22-competitor-landscape.md) — competitor-landscape · 2026-12-22
+- [Configuration](sources/configuration/2026-12-22-configuration.md) — configuration · 2026-12-22
+- [Configuration Reference](sources/configuration-reference/2026-12-22-configuration-reference.md) — configuration-reference · 2026-12-22
 - [Cursor adapter](sources/cursor-adapter/2026-08-10-cursor-adapter.md) — cursor-adapter · 2026-08-10
 - [Docker deployment](sources/deploy-docker/2026-09-28-docker-deployment.md) — deploy-docker · 2026-09-28
-- [Deploying to GitHub Pages (part 1/2)](sources/deploy-github-pages/2026-09-28-deploying-to-github-pages-01.md) — deploy-github-pages · 2026-09-28
-- [Deploying to GitHub Pages (part 2/2: Differences from GitLab Pages)](sources/deploy-github-pages/2026-09-28-deploying-to-github-pages-02.md) — deploy-github-pages · 2026-09-28
+- [Deploying to GitHub Pages](sources/deploy-github-pages/2026-12-22-deploying-to-github-pages.md) — deploy-github-pages · 2026-12-22
 - [PyPI publishing — one-time setup](sources/deploy-pypi-publishing/2026-10-01-pypi-publishing-one-time-setup.md) — deploy-pypi-publishing · 2026-10-01
 - [Deploying to GitLab Pages](sources/deploying-to-gitlab-pages/2026-08-10-deploying-to-gitlab-pages.md) — deploying-to-gitlab-pages · 2026-08-10
 - [Deploying to Vercel or Netlify](sources/deploying-to-vercel-or-netlify/2026-08-10-deploying-to-vercel-or-netlify.md) — deploying-to-vercel-or-netlify · 2026-08-10
-- [Cut shell startup time by deferring completions (marnitask)](sources/dotfiles/2026-07-22-shell-startup-profiling.md) — dotfiles · 2026-07-19
-- [Version the git hooks instead of copying them](sources/dotfiles/2026-09-23-git-hooks-sync.md) — dotfiles · 2026-09-20
+- [Cut shell startup time by deferring completions (marnitask)](sources/dotfiles/2026-10-12-shell-startup-profiling.md) — dotfiles · 2026-07-22
+- [Version the git hooks instead of copying them](sources/dotfiles/2026-12-14-git-hooks-sync.md) — dotfiles · 2026-09-23
 - [Editorial brand system (part 1/2)](sources/editorial-brand-system/2026-08-10-editorial-brand-system-01.md) — editorial-brand-system · 2026-08-10
 - [Editorial brand system (part 2/2: 5. Spacing)](sources/editorial-brand-system/2026-08-10-editorial-brand-system-02.md) — editorial-brand-system · 2026-08-10
 - [Entity schema reference (v0.7 · #55)](sources/entity-schema-reference-v0-7-55/2026-08-10-entity-schema-reference-v0-7-55.md) — entity-schema-reference-v0-7-55 · 2026-08-10
@@ -62,25 +55,23 @@ page without descending into a tree. -->
 - [llmwiki Framework — Building an Agent-Native Dev Tool (part 1/3)](sources/framework/2026-09-28-llmwiki-framework-building-an-agent-native-dev-tool-01.md) — framework · 2026-09-28
 - [llmwiki Framework — Building an Agent-Native Dev Tool (part 2/3: Phase 3 — Structure)](sources/framework/2026-09-28-llmwiki-framework-building-an-agent-native-dev-tool-02.md) — framework · 2026-09-28
 - [llmwiki Framework — Building an Agent-Native Dev Tool (part 3/3: Phase 6.5 — Self-Demo (NEW))](sources/framework/2026-09-28-llmwiki-framework-building-an-agent-native-dev-tool-03.md) — framework · 2026-09-28
-- [Gemini CLI adapter](sources/gemini-cli-adapter/2026-08-10-gemini-cli-adapter.md) — gemini-cli-adapter · 2026-08-10
-- [Getting started](sources/getting-started/2026-10-21-getting-started.md) — getting-started · 2026-10-21
-- [GitHub Copilot adapters](sources/github-copilot-adapters/2026-08-10-github-copilot-adapters.md) — github-copilot-adapters · 2026-08-10
+- [Getting started](sources/getting-started/2026-12-22-getting-started.md) — getting-started · 2026-12-22
 - [Comenzar (Getting started)](sources/i18n-es-getting-started/2026-09-08-comenzar-getting-started.md) — i18n-es-getting-started · 2026-09-08
 - [はじめに (Getting started)](sources/i18n-ja-getting-started/2026-09-08-getting-started.md) — i18n-ja-getting-started · 2026-09-08
 - [快速开始 (Getting started)](sources/i18n-zh-cn-getting-started/2026-09-08-getting-started.md) — i18n-zh-cn-getting-started · 2026-09-08
-- [llmwiki documentation](sources/index/2026-10-01-llmwiki-documentation.md) — index · 2026-10-01
-- [Refactor the adapter registry so contrib adapters stay opt-in (korvindex)](sources/llm-wiki/2026-06-03-adapter-registry-refactor.md) — llm-wiki · 2026-05-31
-- [Stop re-synthesising sources that have not changed](sources/llm-wiki/2026-07-12-incremental-synth-state.md) — llm-wiki · 2026-07-09
-- [Fall back to the page graph when the topic vocabulary is thin](sources/llm-wiki/2026-08-17-topic-graph-sparsity.md) — llm-wiki · 2026-08-14
-- [Add the candidate review gate between harvest and promotion](sources/llm-wiki/2026-08-29-candidate-review-gate.md) — llm-wiki · 2026-08-26
-- [Expose the wiki over MCP so any agent can read it](sources/llm-wiki/2026-09-08-mcp-server-tools.md) — llm-wiki · 2026-09-05
-- [Sort the lint rules into errors, warnings and information](sources/llm-wiki/2026-09-15-lint-rule-severities.md) — llm-wiki · 2026-09-12
-- [Make the built site work without a server or a network](sources/llm-wiki/2026-09-21-static-site-offline.md) — llm-wiki · 2026-09-18
-- [Seed project pages from session metadata](sources/llm-wiki/2026-09-25-project-page-aggregation.md) — llm-wiki · 2026-09-22
-- [Constrain the Key Facts prompt to attributed bullets](sources/llm-wiki/2026-09-27-key-facts-prompt.md) — llm-wiki · 2026-09-24
-- [Split the search index into per-project chunks](sources/llm-wiki/2026-09-28-search-index-chunks.md) — llm-wiki · 2026-09-25
-- [Ingest arbitrary documents alongside sessions](sources/llm-wiki/2026-09-29-docs-ingest-pipeline.md) — llm-wiki · 2026-09-26
-- [Confirm how cross-references resolve before moving pages](sources/llm-wiki/2026-09-30-wikilink-resolution.md) — llm-wiki · 2026-09-27
+- [llmwiki documentation](sources/index/2026-12-22-llmwiki-documentation.md) — index · 2026-12-22
+- [Refactor the adapter registry so contrib adapters stay opt-in (korvindex)](sources/llm-wiki/2026-08-24-adapter-registry-refactor.md) — llm-wiki · 2026-06-03
+- [Stop re-synthesising sources that have not changed](sources/llm-wiki/2026-10-02-incremental-synth-state.md) — llm-wiki · 2026-07-12
+- [Fall back to the page graph when the topic vocabulary is thin](sources/llm-wiki/2026-11-07-topic-graph-sparsity.md) — llm-wiki · 2026-08-17
+- [Add the candidate review gate between harvest and promotion](sources/llm-wiki/2026-11-19-candidate-review-gate.md) — llm-wiki · 2026-08-29
+- [Expose the wiki over MCP so any agent can read it](sources/llm-wiki/2026-11-29-mcp-server-tools.md) — llm-wiki · 2026-09-08
+- [Sort the lint rules into errors, warnings and information](sources/llm-wiki/2026-12-06-lint-rule-severities.md) — llm-wiki · 2026-09-15
+- [Make the built site work without a server or a network](sources/llm-wiki/2026-12-12-static-site-offline.md) — llm-wiki · 2026-09-21
+- [Seed project pages from session metadata](sources/llm-wiki/2026-12-16-project-page-aggregation.md) — llm-wiki · 2026-09-25
+- [Constrain the Key Facts prompt to attributed bullets](sources/llm-wiki/2026-12-18-key-facts-prompt.md) — llm-wiki · 2026-09-27
+- [Split the search index into per-project chunks](sources/llm-wiki/2026-12-19-search-index-chunks.md) — llm-wiki · 2026-09-28
+- [Ingest arbitrary documents alongside sessions](sources/llm-wiki/2026-12-20-docs-ingest-pipeline.md) — llm-wiki · 2026-09-29
+- [Confirm how cross-references resolve before moving pages](sources/llm-wiki/2026-12-21-wikilink-resolution.md) — llm-wiki · 2026-09-30
 - [llmwiki Public Roadmap](sources/llmwiki-public-roadmap/2026-08-10-llmwiki-public-roadmap.md) — llmwiki-public-roadmap · 2026-08-10
 - [llmwiki Roadmap — Phase × Layer × Item, prioritised (part 1/5)](sources/llmwiki-roadmap-phase-layer-item-prioritised/2026-08-10-llmwiki-roadmap-phase-layer-item-prioritised-01.md) — llmwiki-roadmap-phase-layer-item-prioritised · 2026-08-10
 - [llmwiki Roadmap — Phase × Layer × Item, prioritised (part 2/5: The master table)](sources/llmwiki-roadmap-phase-layer-item-prioritised/2026-08-10-llmwiki-roadmap-phase-layer-item-prioritised-02.md) — llmwiki-roadmap-phase-layer-item-prioritised · 2026-08-10
@@ -91,86 +82,42 @@ page without descending into a tree. -->
 - [Monthly Project Health Report Template](sources/monthly-report-template/2026-10-01-monthly-project-health-report-template.md) — monthly-report-template · 2026-10-01
 - [Multi-Agent Setup](sources/multi-agent-setup/2026-08-10-multi-agent-setup.md) — multi-agent-setup · 2026-08-10
 - [Obsidian Integration Guide](sources/obsidian-integration-guide/2026-08-10-obsidian-integration-guide.md) — obsidian-integration-guide · 2026-08-10
-- [OpenClaw adapter](sources/openclaw-adapter/2026-08-10-openclaw-adapter.md) — openclaw-adapter · 2026-08-10
-- [OpenCode / OpenClaw adapter](sources/opencode-openclaw-adapter/2026-08-10-opencode-openclaw-adapter.md) — opencode-openclaw-adapter · 2026-08-10
-- [Resolve citation key collisions on import](sources/paper-notes/2026-08-09-bibtex-key-collisions.md) — paper-notes · 2026-08-06
-- [Extract readable text from two-column PDFs](sources/paper-notes/2026-09-12-pdf-text-extraction.md) — paper-notes · 2026-09-09
+- [Resolve citation key collisions on import](sources/paper-notes/2026-10-30-bibtex-key-collisions.md) — paper-notes · 2026-08-09
+- [Extract readable text from two-column PDFs](sources/paper-notes/2026-12-03-pdf-text-extraction.md) — paper-notes · 2026-09-12
 - [Pick your mode](sources/pick-your-mode/2026-08-10-pick-your-mode.md) — pick-your-mode · 2026-08-10
-- [Fix cent-rounding drift on imported statements (lundric scale map)](sources/pocket-ledger/2026-06-17-csv-import-rounding.md) — pocket-ledger · 2026-06-14
-- [Add a rules engine for transaction categories (orbicast)](sources/pocket-ledger/2026-09-18-category-rules-engine.md) — pocket-ledger · 2026-09-15
-- [Privacy (part 1/2)](sources/privacy/2026-09-28-privacy-01.md) — privacy · 2026-09-28
-- [Privacy (part 2/2: The claude -p synthesis exception)](sources/privacy/2026-09-28-privacy-02.md) — privacy · 2026-09-28
-- [Validate image uploads before they reach storage](sources/recipe-box/2026-08-23-image-upload-limits.md) — recipe-box · 2026-08-20
-- [Scale ingredient quantities without mangling fractions](sources/recipe-box/2026-09-28-ingredient-scaling.md) — recipe-box · 2026-09-25
-- [CLI reference (part 1/19)](sources/reference-cli/2026-10-01-cli-reference-01.md) — reference-cli · 2026-10-01
-- [CLI reference (part 2/19: add — add a document to the wiki (#16 / #273))](sources/reference-cli/2026-10-01-cli-reference-02.md) — reference-cli · 2026-10-01
-- [CLI reference (part 3/19: usage — MCP tool-usage telemetry vs synthesis cost (#26))](sources/reference-cli/2026-10-01-cli-reference-03.md) — reference-cli · 2026-10-01
-- [CLI reference (part 4/19: graph — build the knowledge graph)](sources/reference-cli/2026-10-01-cli-reference-04.md) — reference-cli · 2026-10-01
-- [CLI reference (part 5/19: lint — run registered wiki-quality rules)](sources/reference-cli/2026-10-01-cli-reference-05.md) — reference-cli · 2026-10-01
-- [CLI reference (part 6/19: candidates — approval workflow)](sources/reference-cli/2026-10-01-cli-reference-06.md) — reference-cli · 2026-10-01
-- [CLI reference (part 7/19: synth — synthesize sources + harvest candidates)](sources/reference-cli/2026-10-01-cli-reference-07.md) — reference-cli · 2026-10-01
-- [CLI reference (part 8/19: Auto-tagging (#351))](sources/reference-cli/2026-10-01-cli-reference-08.md) — reference-cli · 2026-10-01
-- [CLI reference (part 9/19: queue — inspect and run unified queue)](sources/reference-cli/2026-10-01-cli-reference-09.md) — reference-cli · 2026-10-01
-- [CLI reference (part 10/19: migrate — list or apply a named one-time vault repair)](sources/reference-cli/2026-10-01-cli-reference-10.md) — reference-cli · 2026-10-01
-- [CLI reference (part 11/19: page-kinds — retype pages off the removed question/comparison kinds)](sources/reference-cli/2026-10-01-cli-reference-11.md) — reference-cli · 2026-10-01
-- [CLI reference (part 12/19: source-page-paths — move source pages filed under a stale name)](sources/reference-cli/2026-10-01-cli-reference-12.md) — reference-cli · 2026-10-01
-- [CLI reference (part 13/19: broken-provenance — remap or clear hops to missing raw sessions)](sources/reference-cli/2026-10-01-cli-reference-13.md) — reference-cli · 2026-10-01
-- [CLI reference (part 14/19: install-agent-kit — copy packaged slash commands and skills (#109))](sources/reference-cli/2026-10-01-cli-reference-14.md) — reference-cli · 2026-10-01
-- [CLI reference (part 15/19: search — literal term or phrase search (#197))](sources/reference-cli/2026-10-01-cli-reference-15.md) — reference-cli · 2026-10-01
-- [CLI reference (part 16/19: all — run the full pipeline)](sources/reference-cli/2026-10-01-cli-reference-16.md) — reference-cli · 2026-10-01
-- [CLI reference (part 17/19: install-automation — set up the daily job)](sources/reference-cli/2026-10-01-cli-reference-17.md) — reference-cli · 2026-10-01
-- [CLI reference (part 18/19)](sources/reference-cli/2026-10-01-cli-reference-18.md) — reference-cli · 2026-10-01
-- [CLI reference (part 19/19: Exit codes (conventions))](sources/reference-cli/2026-10-01-cli-reference-19.md) — reference-cli · 2026-10-01
-- [MCP server — tool reference (part 1/2)](sources/reference-mcp/2026-09-28-mcp-server-tool-reference-01.md) — reference-mcp · 2026-09-28
-- [MCP server — tool reference (part 2/2: Tool timeouts)](sources/reference-mcp/2026-09-28-mcp-server-tool-reference-02.md) — reference-mcp · 2026-09-28
-- [Page kinds (part 1/3)](sources/reference-page-kinds/2026-09-28-page-kinds-01.md) — reference-page-kinds · 2026-09-28
-- [Page kinds (part 2/3: entity)](sources/reference-page-kinds/2026-09-28-page-kinds-02.md) — reference-page-kinds · 2026-09-28
-- [Page kinds (part 3/3: synthesis)](sources/reference-page-kinds/2026-09-28-page-kinds-03.md) — reference-page-kinds · 2026-09-28
-- [Reader API contract (v1.2+ preview) (part 1/3)](sources/reference-reader-api/2026-09-28-reader-api-contract-v1-2-preview-01.md) — reference-reader-api · 2026-09-28
-- [Reader API contract (v1.2+ preview) (part 2/3: Future endpoint contract)](sources/reference-reader-api/2026-09-28-reader-api-contract-v1-2-preview-02.md) — reference-reader-api · 2026-09-28
-- [Reader API contract (v1.2+ preview) (part 3/3: Migration path — static → hosted)](sources/reference-reader-api/2026-09-28-reader-api-contract-v1-2-preview-03.md) — reference-reader-api · 2026-09-28
-- [Reader-first article shell (part 1/2)](sources/reference-reader-shell/2026-09-28-reader-first-article-shell-01.md) — reference-reader-shell · 2026-09-28
-- [Reader-first article shell (part 2/2: Live adopters (#285))](sources/reference-reader-shell/2026-09-28-reader-first-article-shell-02.md) — reference-reader-shell · 2026-09-28
-- [Slash commands reference (part 1/4)](sources/reference-slash-commands/2026-09-28-slash-commands-reference-01.md) — reference-slash-commands · 2026-09-28
-- [Slash commands reference (part 2/4: Wiki pipeline)](sources/reference-slash-commands/2026-09-28-slash-commands-reference-02.md) — reference-slash-commands · 2026-09-28
-- [Slash commands reference (part 3/4: /wiki-reflect)](sources/reference-slash-commands/2026-09-28-slash-commands-reference-03.md) — reference-slash-commands · 2026-09-28
-- [Slash commands reference (part 4/4: Agent-kit skills)](sources/reference-slash-commands/2026-09-28-slash-commands-reference-04.md) — reference-slash-commands · 2026-09-28
-- [State persistence](sources/reference-state-persistence/2026-09-08-state-persistence.md) — reference-state-persistence · 2026-09-08
-- [Synthesis cost — what you pay per page, and why (part 1/3)](sources/reference-synthesis-cost/2026-09-08-synthesis-cost-what-you-pay-per-page-and-why-01.md) — reference-synthesis-cost · 2026-09-08
-- [Synthesis cost — what you pay per page, and why (part 2/3: The lean flags)](sources/reference-synthesis-cost/2026-09-08-synthesis-cost-what-you-pay-per-page-and-why-02.md) — reference-synthesis-cost · 2026-09-08
-- [Synthesis cost — what you pay per page, and why (part 3/3: Why the default model is Sonnet, not Haiku)](sources/reference-synthesis-cost/2026-09-08-synthesis-cost-what-you-pay-per-page-and-why-03.md) — reference-synthesis-cost · 2026-09-08
-- [UI reference (part 1/8)](sources/reference-ui/2026-09-28-ui-reference-01.md) — reference-ui · 2026-09-28
-- [UI reference (part 2/8: Candidates)](sources/reference-ui/2026-09-28-ui-reference-02.md) — reference-ui · 2026-09-28
-- [UI reference (part 3/8: Graph)](sources/reference-ui/2026-09-28-ui-reference-03.md) — reference-ui · 2026-09-28
-- [UI reference (part 4/8: Topic pages)](sources/reference-ui/2026-09-28-ui-reference-04.md) — reference-ui · 2026-09-28
-- [UI reference (part 5/8: Project topics route to the project page)](sources/reference-ui/2026-09-28-ui-reference-05.md) — reference-ui · 2026-09-28
-- [UI reference (part 6/8: Docs hub)](sources/reference-ui/2026-09-28-ui-reference-06.md) — reference-ui · 2026-09-28
-- [UI reference (part 7/8: Command palette (⌘K))](sources/reference-ui/2026-09-28-ui-reference-07.md) — reference-ui · 2026-09-28
-- [UI reference (part 8/8: Search index + chunks)](sources/reference-ui/2026-09-28-ui-reference-08.md) — reference-ui · 2026-09-28
+- [Fix cent-rounding drift on imported statements (lundric scale map)](sources/pocket-ledger/2026-09-07-csv-import-rounding.md) — pocket-ledger · 2026-06-17
+- [Add a rules engine for transaction categories (orbicast)](sources/pocket-ledger/2026-12-09-category-rules-engine.md) — pocket-ledger · 2026-09-18
+- [Privacy](sources/privacy/2026-12-22-privacy.md) — privacy · 2026-12-22
+- [Validate image uploads before they reach storage](sources/recipe-box/2026-11-13-image-upload-limits.md) — recipe-box · 2026-08-23
+- [Scale ingredient quantities without mangling fractions](sources/recipe-box/2026-12-19-ingredient-scaling.md) — recipe-box · 2026-09-28
+- [Cache tiers — load-priority frontmatter](sources/reference-cache-tiers/2026-12-22-cache-tiers-load-priority-frontmatter.md) — reference-cache-tiers · 2026-12-22
+- [CLI reference](sources/reference-cli/2026-12-22-cli-reference.md) — reference-cli · 2026-12-22
+- [MCP server — tool reference](sources/reference-mcp/2026-12-22-mcp-server-tool-reference.md) — reference-mcp · 2026-12-22
+- [Page kinds](sources/reference-page-kinds/2026-12-22-page-kinds.md) — reference-page-kinds · 2026-12-22
+- [Prompt caching + batch API](sources/reference-prompt-caching/2026-12-22-prompt-caching-batch-api.md) — reference-prompt-caching · 2026-12-22
+- [Site file contract (static reader data)](sources/reference-reader-api/2026-12-22-site-file-contract-static-reader-data.md) — reference-reader-api · 2026-12-22
+- [Reader-first article shell](sources/reference-reader-shell/2026-12-22-reader-first-article-shell.md) — reference-reader-shell · 2026-12-22
+- [Slash commands reference](sources/reference-slash-commands/2026-12-22-slash-commands-reference.md) — reference-slash-commands · 2026-12-22
+- [State persistence](sources/reference-state-persistence/2026-12-22-state-persistence.md) — reference-state-persistence · 2026-12-22
+- [Synthesis cost — what you pay per page, and why](sources/reference-synthesis-cost/2026-12-22-synthesis-cost-what-you-pay-per-page-and-why.md) — reference-synthesis-cost · 2026-12-22
+- [UI reference](sources/reference-ui/2026-12-22-ui-reference.md) — reference-ui · 2026-12-22
 - [Phase 1.25 — Research Report (part 1/3)](sources/research/2026-09-28-phase-1-25-research-report-01.md) — research · 2026-09-28
 - [Phase 1.25 — Research Report (part 2/3: Per-repo analysis)](sources/research/2026-09-28-phase-1-25-research-report-02.md) — research · 2026-09-28
 - [Phase 1.25 — Research Report (part 3/3: The 10x gap (feature matrix))](sources/research/2026-09-28-phase-1-25-research-report-03.md) — research · 2026-09-28
-- [Detect and backfill gaps in the sensor stream (brexinode)](sources/sensor-mesh/2026-08-01-backfill-gap-detection.md) — sensor-mesh · 2026-07-29
-- [Add backoff to broker reconnection](sources/sensor-mesh/2026-09-26-mqtt-reconnect-backoff.md) — sensor-mesh · 2026-09-23
+- [Detect and backfill gaps in the sensor stream (brexinode)](sources/sensor-mesh/2026-10-22-backfill-gap-detection.md) — sensor-mesh · 2026-08-01
+- [Add backoff to broker reconnection](sources/sensor-mesh/2026-12-17-mqtt-reconnect-backoff.md) — sensor-mesh · 2026-09-26
 - [Star History Tracking](sources/star-history/2026-09-28-star-history-tracking.md) — star-history · 2026-09-28
-- [Docs style guide](sources/style-guide/2026-09-28-docs-style-guide.md) — style-guide · 2026-09-28
-- [Move list endpoints from offset to cursor pagination](sources/trailhead-api/2026-06-30-pagination-cursors.md) — trailhead-api · 2026-06-27
-- [Thread a request id through the log output](sources/trailhead-api/2026-09-03-request-id-logging.md) — trailhead-api · 2026-08-31
-- [Make migrations safe to run twice](sources/trailhead-api/2026-09-29-schema-migration-safety.md) — trailhead-api · 2026-09-26
+- [Docs style guide](sources/style-guide/2026-12-22-docs-style-guide.md) — style-guide · 2026-12-22
+- [Move list endpoints from offset to cursor pagination](sources/trailhead-api/2026-09-20-pagination-cursors.md) — trailhead-api · 2026-06-30
+- [Thread a request id through the log output](sources/trailhead-api/2026-11-24-request-id-logging.md) — trailhead-api · 2026-09-03
+- [Make migrations safe to run twice](sources/trailhead-api/2026-12-20-schema-migration-safety.md) — trailhead-api · 2026-09-29
 - [00 · Quickstart Walkthrough](sources/tutorials-00-quickstart-walkthrough/2026-09-28-00-quickstart-walkthrough.md) — tutorials-00-quickstart-walkthrough · 2026-09-28
 - [01 · Installation](sources/tutorials-01-installation/2026-10-01-01-installation.md) — tutorials-01-installation · 2026-10-01
 - [03 · Use with Claude Code](sources/tutorials-03-use-with-claude-code/2026-09-28-03-use-with-claude-code.md) — tutorials-03-use-with-claude-code · 2026-09-28
 - [08 · Synthesize wiki pages with Ollama](sources/tutorials-08-synthesize-with-ollama/2026-09-28-08-synthesize-wiki-pages-with-ollama.md) — tutorials-08-synthesize-with-ollama · 2026-09-28
 - [Setup Guide — Your First LLM Wiki in 15 Minutes (part 1/2)](sources/tutorials-setup-guide/2026-09-08-setup-guide-your-first-llm-wiki-in-15-minutes-01.md) — tutorials-setup-guide · 2026-09-08
 - [Setup Guide — Your First LLM Wiki in 15 Minutes (part 2/2: Part 4: Customization)](sources/tutorials-setup-guide/2026-09-08-setup-guide-your-first-llm-wiki-in-15-minutes-02.md) — tutorials-setup-guide · 2026-09-08
-- [Upgrade guide (part 1/8)](sources/upgrading/2026-09-28-upgrade-guide-01.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 2/8: Unreleased — source pages filed under a stale name (#265))](sources/upgrading/2026-09-28-upgrade-guide-02.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 3/8: Unreleased — Claude control tags + session TOC (#229))](sources/upgrading/2026-09-28-upgrade-guide-03.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 4/8: 2.1.0 — MCP tool consolidation (#196))](sources/upgrading/2026-09-28-upgrade-guide-04.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 5/8: v1.5.0 — Analytics layout + CallMcpTool migration)](sources/upgrading/2026-09-28-upgrade-guide-05.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 6/8: Downgrading is guarded (#29))](sources/upgrading/2026-09-28-upgrade-guide-06.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 7/8: v1.3.0 — consolidated 1.2.x patch roll-up)](sources/upgrading/2026-09-28-upgrade-guide-07.md) — upgrading · 2026-09-28
-- [Upgrade guide (part 8/8: v1.1.0-rc4)](sources/upgrading/2026-09-28-upgrade-guide-08.md) — upgrading · 2026-09-28
+- [Upgrade guide](sources/upgrading/2026-12-22-upgrade-guide.md) — upgrading · 2026-12-22
 - [Windows setup](sources/windows-setup/2026-09-28-windows-setup.md) — windows-setup · 2026-09-28
 
 ## Entities (7)
@@ -192,22 +139,19 @@ page without descending into a tree. -->
 
 ## Syntheses (0)
 
-## Candidates (22)
+## Candidates (19)
 - [Lint Rules](candidates/concepts/Lint Rules.md)
 - [MCP Server](candidates/concepts/MCP Server.md)
 - [REST API](candidates/concepts/REST API.md)
 - [Time Series](candidates/concepts/Time Series.md)
 - [Wiki Synthesis](candidates/concepts/Wiki Synthesis.md)
 - [CLAUDE.md](candidates/entities/CLAUDE.md.md)
-- [Configuration Reference](candidates/entities/Configuration Reference.md)
-- [Configuration](candidates/entities/Configuration.md)
 - [Cursor](candidates/entities/Cursor.md)
 - [Dotfiles](candidates/entities/Dotfiles.md)
 - [Gemini CLI](candidates/entities/Gemini CLI.md)
 - [GitHub Copilot](candidates/entities/GitHub Copilot.md)
 - [LLM Wiki](candidates/entities/LLM Wiki.md)
 - [Logseq](candidates/entities/Logseq.md)
-- [Reader API](candidates/entities/Reader API.md)
 - [WCAG 2.1](candidates/entities/WCAG 2.1.md)
 - [pocket-ledger](candidates/entities/pocket-ledger.md)
 - [prompt-caching](candidates/entities/prompt-caching.md)

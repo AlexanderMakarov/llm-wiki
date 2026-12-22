@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "dismissals": [
+    {
+      "key": "readerapi",
+      "name": "Reader API",
+      "reason": "archived by remove: last citing source removed",
+      "discarded_at": "2026-12-20T19:05:56.563034+00:00",
+      "stub": "entities/Reader API.md"
+    },
+    {
+      "key": "configuration",
+      "name": "Configuration",
+      "reason": "Doc title, not an entity: duplicates the configuration doc source page title",
+      "discarded_at": "2026-12-20T19:09:53.343023+00:00",
+      "stub": "2026-12-20T19-09-53/Configuration.md"
+    },
+    {
+      "key": "configurationreference",
+      "name": "Configuration Reference",
+      "reason": "Doc title, not an entity: duplicates the configuration doc source page title",
+      "discarded_at": "2026-12-20T19:09:53.695178+00:00",
+      "stub": "2026-12-20T19-09-53/Configuration Reference.md"
+    },
+    {
+      "key": "cursorcli",
+      "name": "Cursor CLI",
+      "reason": "archived by remove: last citing source removed",
+      "discarded_at": "2026-12-22T05:31:28.279138+00:00",
+      "stub": "entities/Cursor CLI.md"
+    },
+    {
+      "key": "page",
+      "name": "page",
+      "reason": "archived by remove: last citing source removed",
+      "discarded_at": "2026-12-22T05:31:37.185524+00:00",
+      "stub": "entities/page.md"
+    }
+  ],
+  "merges": [],
+  "keep_distinct": []
+}

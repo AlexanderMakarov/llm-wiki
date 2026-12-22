@@ -4,9 +4,9 @@ slug: llmwiki-documentation
 project: index
 type: source
 tags: [wiki-add, raw-doc]
-date: 2026-10-01
+date: 2026-12-22
 source: "docs/index.md"
-content_sha256: 3b8b9c0f41becb4c7f5fb5e18ead1e1f049490c325227a4a036f8c6b25426800
+content_sha256: c9287d950c5ea226893e6379eba17e8f219384aad9d27636e86d56fdba7542a3
 ---
 
 ---
@@ -111,6 +111,8 @@ llmwiki runs two interchangeable ways. Pick one, start — you can switch later.
 
 ## Contributing
 
+- **[CONTRIBUTING.md](../CONTRIBUTING.md)** — PR workflow, lint/test commands, and CI expectations.
+- **[Coding standards](CODING_STANDARDS.md)** — agent-facing test quality rules (usefulness, layout, coverage floor, skips).
 - **[Style guide](style-guide.md)** — how to write docs that match this site's voice.
 - **[Adapter authoring](adapter-authoring.md)** — ship a new agent adapter.
 - **[Architecture](architecture.md)** — understand the three-layer model before changing code.

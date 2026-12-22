@@ -4,7 +4,7 @@ slug: competitor-landscape
 project: competitor-landscape
 type: source
 tags: [wiki-add, raw-doc]
-date: 2026-10-21
+date: 2026-12-22
 source: "docs/competitor-landscape.md"
 content_sha256: cadb83747d4a95bc362791b6d1d5e7ef9c0e9f51abffeea5880a5b599bd24878
 ---

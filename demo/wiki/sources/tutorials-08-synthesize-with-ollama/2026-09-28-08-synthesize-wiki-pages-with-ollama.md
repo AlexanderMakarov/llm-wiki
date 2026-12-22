@@ -36,7 +36,7 @@ This tutorial configures [[llmwiki]] to synthesize wiki pages using [[Ollama]], 
   - fact: Models are pulled from the Ollama library and run as a background daemon.
 - [[Wiki Synthesis]] (concept) — process of converting raw sessions into structured wiki pages.
   - fact: Ollama backend supports synthesis workflow with configurable model and timeout.
-- [[Configuration]] (entity) — settings for the synthesis pipeline.
+- Configuration (entity) — settings for the synthesis pipeline.
   - fact: `synthesis.backend`, `ollama.model`, `base_url`, `timeout`, and `max_retries` are configurable.
 - [[Lint Rules]] (concept) — validation checks catching synthesis errors.
   - fact: Lint rules can identify hallucinated facts introduced by local LLMs.

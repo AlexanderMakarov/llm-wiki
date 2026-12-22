@@ -703,3 +703,315 @@
 ## [2026-10-21] synthesize | 1 sessions across 1 projects
 - Processed: 1 doc
 - Created: competitor-landscape
+
+## [2026-12-20] migrate | source page paths
+
+## [2026-12-20] add | Coding standards — tests and quality (agent-facing)
+
+## [2026-12-20] remove | 8 docs (upgrading)
+- Processed: 7 citing page(s): 28 source(s) trimmed, 1 link(s) unlinked, 28 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Upgrade guide
+
+## [2026-12-20] remove | 2 docs (writing-a-new-adapter)
+
+## [2026-12-20] add | Writing a New Adapter
+
+## [2026-12-20] remove | 1 docs (chatgpt-adapter)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 1 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | ChatGPT adapter
+
+## [2026-12-20] remove | 1 docs (adapters-codex-cli)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 0 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Codex CLI adapter
+
+## [2026-12-20] remove | 1 docs (github-copilot-adapters)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | GitHub Copilot adapters
+
+## [2026-12-20] add | Cursor IDE adapter
+
+## [2026-12-20] remove | 1 docs (gemini-cli-adapter)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Gemini CLI adapter
+
+## [2026-12-20] remove | 1 docs (openclaw-adapter)
+
+## [2026-12-20] add | OpenClaw adapter
+
+## [2026-12-20] remove | 1 docs (opencode-openclaw-adapter)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 0 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | opencode
+
+## [2026-12-20] remove | 2 docs (api-guide)
+- Processed: 1 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | API Guide
+
+## [2026-12-20] remove | 3 docs (architecture)
+- Processed: 4 citing page(s): 8 source(s) trimmed, 0 link(s) unlinked, 8 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Architecture
+
+## [2026-12-20] remove | 1 docs (competitor-landscape)
+- Processed: 8 citing page(s): 8 source(s) trimmed, 0 link(s) unlinked, 8 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Competitor Landscape
+
+## [2026-12-20] remove | 8 docs (configuration-reference)
+- Processed: 8 citing page(s): 21 source(s) trimmed, 3 link(s) unlinked, 21 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Configuration Reference
+
+## [2026-12-20] remove | 3 docs (configuration)
+- Processed: 5 citing page(s): 9 source(s) trimmed, 0 link(s) unlinked, 9 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Configuration
+
+## [2026-12-20] remove | 2 docs (deploy-github-pages)
+- Processed: 3 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Deploying to GitHub Pages
+
+## [2026-12-20] remove | 1 docs (getting-started)
+- Processed: 4 citing page(s): 4 source(s) trimmed, 1 link(s) unlinked, 4 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Getting started
+
+## [2026-12-20] remove | 1 docs (index)
+- Processed: 5 citing page(s): 5 source(s) trimmed, 0 link(s) unlinked, 5 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | llmwiki documentation
+
+## [2026-12-20] remove | 2 docs (privacy)
+- Processed: 2 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Privacy
+
+## [2026-12-20] remove | 1 docs (cache-tiers-load-priority-frontmatter)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Cache tiers — load-priority frontmatter
+
+## [2026-12-20] remove | 19 docs (reference-cli)
+- Processed: 12 citing page(s): 54 source(s) trimmed, 5 link(s) unlinked, 55 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | CLI reference
+
+## [2026-12-20] remove | 2 docs (reference-mcp)
+- Processed: 4 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | MCP server — tool reference
+
+## [2026-12-20] remove | 3 docs (reference-page-kinds)
+- Processed: 5 citing page(s): 11 source(s) trimmed, 0 link(s) unlinked, 11 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Page kinds
+
+## [2026-12-20] remove | 1 docs (prompt-caching-batch-api)
+
+## [2026-12-20] add | Prompt caching + batch API
+
+## [2026-12-20] remove | 3 docs (reference-reader-api)
+- Processed: 3 citing page(s): 7 source(s) trimmed, 2 link(s) unlinked, 7 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Site file contract (static reader data)
+
+## [2026-12-20] remove | 2 docs (reference-reader-shell)
+- Processed: 2 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Reader-first article shell
+
+## [2026-12-20] remove | 4 docs (reference-slash-commands)
+- Processed: 6 citing page(s): 15 source(s) trimmed, 0 link(s) unlinked, 15 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Slash commands reference
+
+## [2026-12-20] remove | 1 docs (reference-state-persistence)
+- Processed: 3 citing page(s): 3 source(s) trimmed, 1 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | State persistence
+
+## [2026-12-20] remove | 3 docs (reference-synthesis-cost)
+- Processed: 5 citing page(s): 11 source(s) trimmed, 0 link(s) unlinked, 11 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Synthesis cost — what you pay per page, and why
+
+## [2026-12-20] remove | 8 docs (reference-ui)
+- Processed: 7 citing page(s): 20 source(s) trimmed, 2 link(s) unlinked, 20 list item(s) dropped, 1 page(s) archived
+
+## [2026-12-20] add | UI reference
+
+## [2026-12-20] remove | 1 docs (style-guide)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-20] add | Docs style guide
+
+## [2026-12-20] synthesize | 31 sessions across 31 projects
+- Processed: 31 docs
+- Created: adapter-authoring, adapters-chatgpt, adapters-codex-cli, adapters-copilot, adapters-cursor-ide, adapters-gemini-cli, adapters-openclaw, adapters-opencode, api-guide, architecture, coding-standards, competitor-landscape, configuration, configuration-reference, deploy-github-pages, getting-started, index, privacy, reference-cache-tiers, reference-cli, reference-mcp, reference-page-kinds, reference-prompt-caching, reference-reader-api, reference-reader-shell, reference-slash-commands, reference-state-persistence, reference-synthesis-cost, reference-ui, style-guide, upgrading
+
+## [2026-12-22] migrate | source page paths
+
+## [2026-12-22] remove | 1 docs (upgrading)
+- Processed: 7 citing page(s): 7 source(s) trimmed, 0 link(s) unlinked, 7 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Upgrade guide
+
+## [2026-12-22] remove | 1 docs (adapter-authoring)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 0 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Writing a New Adapter
+
+## [2026-12-22] remove | 1 docs (adapters-chatgpt)
+- Processed: 3 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | ChatGPT adapter
+
+## [2026-12-22] remove | 1 docs (adapters-codex-cli)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Codex CLI adapter
+
+## [2026-12-22] remove | 1 docs (adapters-copilot)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 0 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | GitHub Copilot adapters
+
+## [2026-12-22] remove | 1 docs (adapters-cursor-ide)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 1 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Cursor IDE adapter
+
+## [2026-12-22] remove | 1 docs (adapters-gemini-cli)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Gemini CLI adapter
+
+## [2026-12-22] remove | 1 docs (adapters-openclaw)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 0 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | OpenClaw adapter
+
+## [2026-12-22] remove | 1 docs (adapters-opencode)
+- Processed: 1 citing page(s): 1 source(s) trimmed, 0 link(s) unlinked, 1 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | opencode
+
+## [2026-12-22] remove | 1 docs (api-guide)
+- Processed: 5 citing page(s): 5 source(s) trimmed, 0 link(s) unlinked, 5 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | API Guide
+
+## [2026-12-22] remove | 1 docs (architecture)
+- Processed: 6 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Architecture
+
+## [2026-12-22] remove | 1 docs (competitor-landscape)
+- Processed: 8 citing page(s): 8 source(s) trimmed, 0 link(s) unlinked, 8 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Competitor Landscape
+
+## [2026-12-22] remove | 1 docs (configuration-reference)
+- Processed: 6 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Configuration Reference
+
+## [2026-12-22] remove | 1 docs (configuration)
+- Processed: 5 citing page(s): 5 source(s) trimmed, 1 link(s) unlinked, 5 list item(s) dropped, 1 page(s) archived
+
+## [2026-12-22] add | Configuration
+
+## [2026-12-22] remove | 1 docs (deploy-github-pages)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Deploying to GitHub Pages
+
+## [2026-12-22] remove | 1 docs (getting-started)
+- Processed: 4 citing page(s): 4 source(s) trimmed, 0 link(s) unlinked, 4 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Getting started
+
+## [2026-12-22] remove | 1 docs (index)
+- Processed: 7 citing page(s): 7 source(s) trimmed, 0 link(s) unlinked, 7 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | llmwiki documentation
+
+## [2026-12-22] remove | 1 docs (privacy)
+- Processed: 3 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Privacy
+
+## [2026-12-22] remove | 1 docs (reference-cache-tiers)
+- Processed: 6 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Cache tiers — load-priority frontmatter
+
+## [2026-12-22] remove | 1 docs (reference-cli)
+- Processed: 8 citing page(s): 8 source(s) trimmed, 0 link(s) unlinked, 8 list item(s) dropped, 1 page(s) archived
+
+## [2026-12-22] add | CLI reference
+
+## [2026-12-22] remove | 1 docs (reference-mcp)
+- Processed: 5 citing page(s): 5 source(s) trimmed, 0 link(s) unlinked, 5 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | MCP server — tool reference
+
+## [2026-12-22] remove | 1 docs (reference-page-kinds)
+- Processed: 5 citing page(s): 5 source(s) trimmed, 0 link(s) unlinked, 5 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Page kinds
+
+## [2026-12-22] remove | 1 docs (reference-prompt-caching)
+- Processed: 3 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Prompt caching + batch API
+
+## [2026-12-22] remove | 1 docs (reference-reader-api)
+- Processed: 4 citing page(s): 4 source(s) trimmed, 0 link(s) unlinked, 4 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Site file contract (static reader data)
+
+## [2026-12-22] remove | 1 docs (reference-reader-shell)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Reader-first article shell
+
+## [2026-12-22] remove | 1 docs (reference-slash-commands)
+- Processed: 6 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Slash commands reference
+
+## [2026-12-22] remove | 1 docs (reference-state-persistence)
+- Processed: 4 citing page(s): 4 source(s) trimmed, 0 link(s) unlinked, 4 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | State persistence
+
+## [2026-12-22] remove | 1 docs (reference-synthesis-cost)
+- Processed: 3 citing page(s): 3 source(s) trimmed, 0 link(s) unlinked, 3 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Synthesis cost — what you pay per page, and why
+
+## [2026-12-22] remove | 1 docs (reference-ui)
+- Processed: 6 citing page(s): 6 source(s) trimmed, 0 link(s) unlinked, 6 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | UI reference
+
+## [2026-12-22] remove | 1 docs (style-guide)
+- Processed: 2 citing page(s): 2 source(s) trimmed, 0 link(s) unlinked, 2 list item(s) dropped, 0 page(s) archived
+
+## [2026-12-22] add | Docs style guide
+
+## [2026-12-22] synthesize | 30 sessions across 30 projects
+- Processed: 30 docs
+- Created: adapter-authoring, adapters-chatgpt, adapters-codex-cli, adapters-copilot, adapters-cursor-ide, adapters-gemini-cli, adapters-openclaw, adapters-opencode, api-guide, architecture, competitor-landscape, configuration, configuration-reference, deploy-github-pages, getting-started, index, privacy, reference-cache-tiers, reference-cli, reference-mcp, reference-page-kinds, reference-prompt-caching, reference-reader-api, reference-reader-shell, reference-slash-commands, reference-state-persistence, reference-synthesis-cost, reference-ui, style-guide, upgrading
+
+## [2026-12-22] synthesize | 1 sessions across 1 projects
+- Processed: 1 doc
+- Created: coding-standards

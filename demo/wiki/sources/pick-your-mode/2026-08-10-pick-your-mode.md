@@ -34,7 +34,7 @@ llmwiki offers three interchangeable synthesis backends—**Ollama** (local HTTP
 - [[Claude Code]] (tool) — one of two production backends; integrates with Claude Code daily agent workflow
 - [[Ollama]] (tool) — one of two production backends; enables fully local, air-gapped synthesis
 - [[Adapters]] (concept) — work identically across all backends; backend choice does not affect adapter behavior
-- [[Configuration]] (concept) — backend selection controlled via the `synthesis.backend` key in config.json
+- Configuration (concept) — backend selection controlled via the `synthesis.backend` key in config.json
   - fact: Valid values are `claude`, `ollama`, or `dummy`
 - [[Static Site]] (output) — all backends produce identical static site output
 - [[Knowledge Graph]] (feature) — graph viewer visualization is backend-agnostic across all synthesis modes

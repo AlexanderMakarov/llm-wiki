@@ -4,9 +4,9 @@ slug: docs-style-guide
 project: style-guide
 type: source
 tags: [wiki-add, raw-doc]
-date: 2026-09-28
+date: 2026-12-22
 source: "docs/style-guide.md"
-content_sha256: 3cf22586999f138b34b2caab87e0d5c4cd3094882e373d6f36fdbe3946ea1806
+content_sha256: dcf5ce81c85ad43b8ac58bfd1d409a1620fe4afdc89e9df965911299850da79d
 ---
 
 ---
@@ -38,14 +38,12 @@ written by one careful person.
 
 Rules of thumb:
 
-- **Evidence-first.** Show the command. Show the expected output. Show
-  a number. Everything else is vapor.
+- **Concise.** Short sentences and tight bullets in every `.md` file. Rewrite a verbose paragraph shorter; do not stack clarifying clauses onto an already-long line. See CONTRIBUTING *Markdown conventions*.
+- **Evidence-first.** Show the command. Show the expected output. Show a number. Everything else is vapor.
 - **No exclamation marks.** Ever.
-- **No emoji in body copy.** Tables and headers get ✓ / ✗ where they
-  genuinely save a word. No confetti, no ✨.
+- **No emoji in body copy.** Tables and headers get ✓ / ✗ where they genuinely save a word. No confetti, no ✨.
 - **Second person, active voice.** "You'll see…" not "users will observe…".
-- **Don't narrate your narration.** "In this tutorial we'll…" is a tax
-  on the reader. Start with the work.
+- **Don't narrate your narration.** "In this tutorial we'll…" is a tax on the reader. Start with the work.
 
 ---
 

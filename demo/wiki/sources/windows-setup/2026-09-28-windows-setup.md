@@ -35,7 +35,7 @@ This document provides comprehensive Windows-specific installation and configura
   - fact: Windows installation uses the same vault-based architecture as Unix/macOS
   - fact: Command execution via `.bat` files is functionally equivalent to Unix shell scripts
 
-- [[Configuration]] (entity) — central to Windows customization and security
+- Configuration (entity) — central to Windows customization and security
   - fact: Redaction config on Windows requires regex patterns with quadruple-escaped backslashes in `config.json`
   - fact: `config.json` vault path settings work identically across platforms
 

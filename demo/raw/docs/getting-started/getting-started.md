@@ -4,7 +4,7 @@ slug: getting-started
 project: getting-started
 type: source
 tags: [wiki-add, raw-doc]
-date: 2026-10-21
+date: 2026-12-22
 source: "docs/getting-started.md"
 content_sha256: f34e7ae82cc1b3a172c1cc2efbcf089d3e0b62b4741280813627c55b64bfa953
 ---
