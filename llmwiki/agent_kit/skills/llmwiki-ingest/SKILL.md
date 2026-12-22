@@ -58,7 +58,7 @@ Session transcripts are already produced by `llmwiki sync`; there is no `add` st
 3. Write `wiki/sources/<slug>.md` using the Source Page Format
 4. Update `wiki/overview.md` if substantial new info
 5. Cross-link with `[[wikilinks]]` under `## Connections`
-6. Flag contradictions under `## Contradictions`
+6. Write `## Contradictions`: when the source conflicts with existing wiki content, one bullet per conflicting page, quoting each side (`- Contradicts [[OtherPage]]: this source says "…"; [[OtherPage]] says "…".`); otherwise exactly `Not checked against existing wiki content.`
 7. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <title>`
 
 Entity and concept pages still come from the candidate review in step 4 of the document workflow — hand-writing the source page does not make hand-writing the knowledge layer the right move. Project pages are the exception: `sync` seeds them from session metadata, and you may write one by hand when a session needs a page the seeding did not produce.
@@ -78,7 +78,7 @@ When the source is under `raw/sessions/` (a session transcript converted by the 
 1. `raw/` is immutable. Never modify files there.
 2. Documents route through `add` (CLI or MCP) plus `synth`; never hand-write a `wiki/sources/*` page for a document.
 3. Entity and concept pages come from candidate review, not from you writing files into `wiki/entities/` or `wiki/concepts/`. Project pages (`wiki/projects/`) are not harvested at all — `sync` seeds them from session metadata; hand-write one into the resolved vault only when a source needs a page that seeding did not produce.
-4. No silent overwrites. Conflicting claims go under `## Contradictions`.
+4. No silent overwrites. Conflicts go under `## Contradictions`, one bullet per conflicting page, quoting each side.
 5. Every page has a `## Connections` section with at least one `[[wikilink]]`.
 6. Frontmatter is authoritative. Always populate `title`, `type`, `tags`, `sources`, `last_updated`.
 7. Resolve the vault before writing anything by hand — see the warning above.

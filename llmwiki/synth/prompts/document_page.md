@@ -43,8 +43,7 @@ Emit the comment, then a blank line, then the body:
 
 ## Contradictions
 
-- The document says X in one place and Y in another: ... (internal)
-- Contradicts [[OtherPage]] on: ... (only if applicable)
+Not checked against existing wiki content.
 ```
 
 ## Existing topics
@@ -69,7 +68,7 @@ Emit the comment, then a blank line, then the body:
 3. Preserve the document's exact force and logic. Keep modal words as written (`may`, `must`, `shall`, `should`, `is`) — never turn "may lead to" into "leads to" or "is". Keep logical operators as written (`and`, `or`, `not`, `unless`, `only if`) — never turn an `and` condition into `or`, or the reverse. When the document has separately scoped conditions that differ (one clause uses `and`, another uses `or`), keep them separate and say which clause each belongs to.
 4. Keep exceptions and qualifiers attached to the rule they modify. A general rule with a stated exception (e.g. "annual fee regardless of attendance" plus "mid-year transfers pay from their transfer month") must be reported with its exception, never as an unconditional rule.
 5. Preserve the document's status and provenance. If it says it is a draft, a template, unofficial, unapproved, or a translation that is not the official version, the Summary must say so. Never describe it as official, approved, binding, or authoritative unless the document itself says that.
-6. Record material internal contradictions under ## Contradictions: places where the document says two incompatible things (for example "may be expelled" in one section and "is expelled" in another, or a fee that is both required and carried over). Quote or paraphrase both sides and keep both visible — do not pick one, and do not write "None identified" when such a conflict is present. If the document itself notes an ambiguity, keep that note. Conflicts with existing wiki content also go here, with BOTH claims recorded. Never silently overwrite.
+6. If the document conflicts with existing wiki content, write one bullet per conflicting page under ## Contradictions, quoting each side: `- Contradicts [[OtherPage]]: this source says "…"; [[OtherPage]] says "…".` Never silently overwrite. Otherwise write exactly: `Not checked against existing wiki content.`
 7. Use `[[wikilinks]]` for **significant scopes only** — the organisations, products, people, systems, and subjects the document is actually about. Do NOT tag every incidental term. Prefer a spelling from the "Existing topics" list above; TitleCase a genuinely new one.
 8. On ## Connections, the `(…)` after each `[[wikilink]]` must be exactly `entity` or `concept` — no free-form type nouns (never invent labels like `(school)` or `(document)`).
 9. When linking a topic from the Existing topics list that carries `kind="…"`, copy that kind into the parentheses. Brand-new names not in the list still use only `entity` or `concept`.

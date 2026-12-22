@@ -89,7 +89,7 @@ Triggered when the user says "ingest this", "sync the wiki", or runs `/wiki-sync
 7. Create/update `wiki/concepts/<Name>.md` for any ideas or patterns discussed.
 8. Create/update `wiki/projects/<slug>.md` with `type: project` for any codebase or work stream mentioned — never file a project as an entity.
 9. Cross-link everything with `[[wikilinks]]` under `## Connections`.
-10. Flag contradictions under `## Contradictions` — keep both claims visible.
+10. Always write `## Contradictions` — for a conflict with existing wiki content, write one bullet per conflicting page, quoting each side: `- Contradicts [[OtherPage]]: this source says "…"; [[OtherPage]] says "…".`; otherwise write exactly `Not checked against existing wiki content.`
 11. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <title>`
 
 ## Query Workflow
@@ -110,7 +110,7 @@ Check for:
 
 - **Orphans** — pages with no inbound `[[links]]`.
 - **Broken wikilinks** — pointing to non-existent pages.
-- **Contradictions** — conflicting claims across pages.
+- **Contradictions** — conflicting claims across pages. `llmwiki lint` reports, as info only, source pages missing the section and sections other than `Not checked against existing wiki content.`
 - **Stale pages** — `last_updated` older than the most recent contributing source.
 - **Missing entity pages** — entities mentioned in 3+ sources but no dedicated page.
 - **Data gaps** — questions the wiki can't answer.
@@ -235,7 +235,7 @@ Every page declares its kind in the `type` frontmatter field:
 ## Hard rules
 
 1. `raw/` is immutable. Never edit files there.
-2. No silent overwrites. Record contradictions, don't hide them.
+2. No silent overwrites. Record contradictions as one bullet per conflicting page, quoting each side; don't hide them. `## Contradictions` is always present; with no conflict recorded it holds exactly `Not checked against existing wiki content.` Lint reports it as info only.
 3. Cross-link everything — every page has a `## Connections` section.
 4. Frontmatter is authoritative. Always populate `title`, `type`, `tags`, `sources`, `last_updated`, `confidence`, `lifecycle`.
 5. Do not ingest raw `.jsonl` files directly — only ingest the markdown under `raw/`.

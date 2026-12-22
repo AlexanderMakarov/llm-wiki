@@ -23,7 +23,7 @@ Steps (run in this order, report progress to the user):
    - How many sessions were converted
    - Which projects got updated
    - Which wiki pages were created or updated
-   - Any contradictions flagged under `## Contradictions` on wiki pages
+   - Any conflicts recorded under `## Contradictions` (sections holding only `Not checked against existing wiki content.` record none)
 
 6. **Done.** Run `/wiki-build` if the caller asked for fresh HTML.
 

@@ -232,7 +232,7 @@ want to re-run sync.
 5. `content_freshness`
 6. `duplicate_detection`
 7. `index_sync`
-8. `contradiction_detection` — non-filler `## Contradictions` sections
+8. `contradiction_detection` — info only: source pages missing `## Contradictions`, and sections that are not the fixed `Not checked…` sentence
 9. `claim_verification` — entity/concept claims without sources
 10. `summary_accuracy` — empty `summary:` frontmatter
 11. `stale_candidates`

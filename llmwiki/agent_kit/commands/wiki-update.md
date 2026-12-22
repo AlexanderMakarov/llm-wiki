@@ -34,7 +34,7 @@ Steps:
 
 Hard rules (per `.kiro/steering/page-format.md`):
 
-- **Never overwrite contradictions.** If new information conflicts with old, add a `## Contradictions` section, don't delete the old claim.
+- **Never overwrite contradictions.** If new information conflicts with old, write one bullet per conflicting page under `## Contradictions`, quoting each side (`- Contradicts [[OtherPage]]: this source says "…"; [[OtherPage]] says "…".`) (replacing `Not checked against existing wiki content.` if the section holds only that), don't delete the old claim.
 - **Keep the frontmatter schema intact.** `title`, `type`, `tags`, `sources`, `last_updated` stay.
 - **Don't mass-rewrite.** If you find yourself wanting to rewrite more than 30% of the page, stop and run `/wiki-ingest` against the underlying source instead.
 

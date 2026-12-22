@@ -16,7 +16,6 @@ Per-slice tests already cover the mechanics in detail:
     tests/mcp/test_lint_parity.py     -- wiki_lint == lint --json, one axis at a time
     tests/test_demo_gate.py           -- the committed demo's enforced gate, its one
                                           opt-out, a real warning still failing it
-    tests/test_contradiction_filler.py-- boilerplate vs. real conflicting-claims wording
 
 This file checks things that only show up when several of those pieces are
 wired together, or that no per-slice test touches at all: the two scoping
@@ -50,7 +49,7 @@ own composition test):
       add anything the in-process MCP-parity checks in this file could not
       already give a false pass on.
     - R1/R2/R3/R6/R7 are exercised exhaustively, including negative cases,
-      by test_lint_vault_settings.py and test_contradiction_filler.py.
+      by test_lint_vault_settings.py.
 """
 
 from __future__ import annotations
