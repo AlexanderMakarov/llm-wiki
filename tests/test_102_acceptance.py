@@ -59,6 +59,7 @@ from llmwiki import REPO_ROOT
 from llmwiki.build import ensure_project_stubs
 from llmwiki.candidates import promote
 from llmwiki.candidates_harvest import harvest_targets, write_stubs
+from llmwiki.contradictions import NOT_CHECKED_SENTENCE
 from llmwiki.graphify_bridge import _extract_wiki_nodes, node_type_bonus
 from llmwiki.lint import load_pages, run_all
 from llmwiki.mcp.server import TOOL_IMPLS, handle_tools_call
@@ -74,7 +75,8 @@ def _mk_source(wiki: Path, slug: str, links: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     body = "\n".join(f"- [[{name}]] — why it connects" for name in links)
     path.write_text(
-        f"---\ntitle: {slug}\ntype: source\n---\n\n## Connections\n{body}\n",
+        f"---\ntitle: {slug}\ntype: source\n---\n\n## Connections\n{body}\n"
+        f"\n## Contradictions\n{NOT_CHECKED_SENTENCE}\n",
         encoding="utf-8",
     )
 

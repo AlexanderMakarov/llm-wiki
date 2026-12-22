@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from llmwiki._frontmatter import parse_frontmatter
+from llmwiki.contradictions import NOT_CHECKED_SENTENCE, classify_contradictions
 from llmwiki.source_topics import parse_source_topics, source_page_needs_topics_rewrite
 from llmwiki.synth.base import BaseSynthesizer, DummySynthesizer
 from llmwiki.synth.pipeline import (
@@ -25,6 +26,7 @@ from llmwiki.synth.pipeline import (
     synth_page_filename,
     synthesize_new_sessions,
 )
+from llmwiki.synth.stitch import stitch_chunk_bodies
 
 
 def test_format_producer_breakdown_agents_then_docs():
@@ -201,6 +203,91 @@ def test_build_source_page_has_frontmatter():
     assert "## Summary" in page
 
 
+_META = {"slug": "t", "project": "demo", "date": "2026-04-09", "source_file": "raw/sessions/t.md"}
+_REAL = "- Contradicts [[Other]] on: the default port."
+
+
+def _body(page: str) -> str:
+    return parse_frontmatter(page)[1]
+
+
+@pytest.mark.parametrize(
+    ("synthesized", "expected_body"),
+    [
+        pytest.param(
+            "## Summary\n\nS.\n",
+            f"## Summary\n\nS.\n\n## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n",
+            id="missing-appended-at-end",
+        ),
+        pytest.param(
+            "## Summary\n\nS.\n\n## Contradictions\n\n## Connections\n\n- [[X]] (entity) — x\n",
+            f"## Summary\n\nS.\n\n## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n\n"
+            "## Connections\n\n- [[X]] (entity) — x\n",
+            id="empty-filled-in-place",
+        ),
+        pytest.param(
+            f"## Summary\n\nS.\n\n## Contradictions\n\n- {NOT_CHECKED_SENTENCE}\n{_REAL}\n",
+            f"## Summary\n\nS.\n\n## Contradictions\n\n{_REAL}\n",
+            id="sentence-dropped-beside-real-bullet",
+        ),
+        pytest.param(
+            "## Summary\n\nS.\n\n## Contradictions\n\nNone identified.\n",
+            "## Summary\n\nS.\n\n## Contradictions\n\nNone identified.\n",
+            id="other-filler-kept-verbatim",
+        ),
+        pytest.param(
+            f"## Summary\n\nS.\n\n## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n\n"
+            f"* {NOT_CHECKED_SENTENCE}\n{NOT_CHECKED_SENTENCE}\n\n## Connections\n\n- [[X]] (entity) — x\n",
+            f"## Summary\n\nS.\n\n## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n\n"
+            "## Connections\n\n- [[X]] (entity) — x\n",
+            id="repeated-sentence-kept-once",
+        ),
+        pytest.param(
+            "## Summary\n\nS.\n\n##\tContradictions\n",
+            f"## Summary\n\nS.\n\n##\tContradictions\n\n{NOT_CHECKED_SENTENCE}\n",
+            id="tab-heading-filled-in-place",
+        ),
+        pytest.param(
+            "## Summary\n\nS.\n\n## contradictions\n\n## Connections\n\n- [[X]] (entity) — x\n",
+            f"## Summary\n\nS.\n\n## contradictions\n\n{NOT_CHECKED_SENTENCE}\n\n"
+            "## Connections\n\n- [[X]] (entity) — x\n",
+            id="lowercase-heading-filled-in-place",
+        ),
+        pytest.param(
+            "## Summary\n\n```md\n## Contradictions\n```\n",
+            "## Summary\n\n```md\n## Contradictions\n```\n\n"
+            f"## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n",
+            id="fenced-heading-is-content",
+        ),
+    ],
+)
+def test_build_source_page_guarantees_an_honest_contradictions_section(synthesized, expected_body):
+    """Every built source page carries a Contradictions section; synth adds or removes only the fixed sentence."""
+    body = _body(_build_source_page(_META, synthesized))
+    assert body == expected_body
+    if NOT_CHECKED_SENTENCE in body:
+        assert classify_contradictions(body) == "ok"
+
+
+def test_stitched_chunks_keep_only_the_recorded_conflict():
+    """A multi-chunk page where one chunk recorded a conflict shows that conflict, not the fixed sentence too."""
+    quiet = f"## Summary\n\nA.\n\n## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n"
+    loud = f"## Summary\n\nB.\n\n## Contradictions\n\n{_REAL}\n"
+    body = _body(_build_source_page(_META, stitch_chunk_bodies([quiet, loud])))
+    assert NOT_CHECKED_SENTENCE not in body
+    assert body.endswith(f"## Contradictions\n\n{_REAL}\n")
+    assert classify_contradictions(body) == "review"
+
+
+def test_stitched_chunks_with_only_the_sentence_keep_it_once():
+    """Two quiet chunks, one with a list marker, stitch into a page that reads as not checked."""
+    bare = f"## Summary\n\nA.\n\n## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n"
+    bullet = f"## Summary\n\nB.\n\n## Contradictions\n\n- {NOT_CHECKED_SENTENCE}\n"
+    body = _body(_build_source_page(_META, stitch_chunk_bodies([bare, bullet])))
+    assert body.count(NOT_CHECKED_SENTENCE) == 1
+    assert classify_contradictions(body) == "ok"
+
+
 # ─── synthesize_new_sessions (full pipeline) ────────────────────────────
 
 
@@ -233,6 +320,24 @@ def test_synthesize_fresh_run_produces_source_pages(tmp_path: Path):
     # `model: claude-sonnet-4-6` classifies as Claude), not a bare count.
     log_text = log_file.read_text(encoding="utf-8")
     assert "- Processed: 1 Claude" in log_text
+
+
+def test_synthesized_page_without_contradictions_gets_the_fixed_sentence(tmp_path: Path):
+    """A written source page whose model output omitted Contradictions reads as not checked."""
+    raw = _seed_raw(tmp_path)
+    wiki_sources = tmp_path / "wiki" / "sources"
+    wiki_sources.mkdir(parents=True)
+    log_file = tmp_path / "wiki" / "log.md"
+    log_file.write_text("# Log\n", encoding="utf-8")
+
+    summary = synthesize_new_sessions(
+        backend=RealSynthesizer(), raw_dir=raw, wiki_sources_dir=wiki_sources, log_path=log_file,
+    )
+
+    assert summary["errors"] == []
+    page = (wiki_sources / "test-proj" / "2026-04-09-test-synth.md").read_text(encoding="utf-8")
+    assert page.endswith(f"## Contradictions\n\n{NOT_CHECKED_SENTENCE}\n")
+    assert classify_contradictions(page) == "ok"
 
 
 def test_synthesize_idempotent_rerun_is_noop(tmp_path: Path):

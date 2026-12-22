@@ -55,7 +55,7 @@ decisions made, problems solved, and tools/libraries chosen.
 
 ## Contradictions
 
-- Contradicts [[OtherPage]] on: ... (only if applicable)
+Not checked against existing wiki content.
 ```
 
 ## Existing topics
@@ -80,7 +80,7 @@ decisions made, problems solved, and tools/libraries chosen.
 3. Use `[[wikilinks]]` for **significant scopes only** — the projects, products, major systems/services, people, and organisations the session is actually about. Do NOT tag every incidental command, flag, or file. Prefer a spelling from the "Existing topics" list above; TitleCase a genuinely new one. Aim for the handful of scopes a reader would browse by, not an exhaustive index.
 4. On ## Connections, the `(…)` after each `[[wikilink]]` must be exactly `entity` or `concept` — no free-form type nouns (never invent labels like `(desktop environment)` or `(library)`).
 5. When linking a topic from the Existing topics list that carries `kind="…"`, copy that kind into the parentheses. Brand-new names not in the list still use only `entity` or `concept`.
-6. If the session contradicts known wiki content, record BOTH claims under ## Contradictions. Never silently overwrite.
+6. If the session conflicts with existing wiki content, write one bullet per conflicting page under ## Contradictions, quoting each side: `- Contradicts [[OtherPage]]: this source says "…"; [[OtherPage]] says "…".` Never silently overwrite. Otherwise write exactly: `Not checked against existing wiki content.`
 7. Keep it concise — the source page is a summary, not a transcript.
 
 ## Session to synthesize
