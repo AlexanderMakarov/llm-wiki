@@ -41,6 +41,3 @@ Session issues, split by where they belong:
 
 ## post-tag CI (v2.4.0)
 - `test_real_changelog_parses` failed on the `release(v2.4.0):` commit because Unreleased was correctly emptied. Fix (next release, not amending the tag): empty Unreleased is allowed **only** when HEAD's subject matches `release(vX.Y.Z):`; those commits still require the newest versioned section to parse. Every other commit must keep Unreleased entries.
-
-## post-tag CI (v2.5.0)
-- `test_real_changelog_parses` failed on `main` at the `chore(demo):` commit that re-synthesized UPGRADING after the `release(v2.5.0):` bump renamed its headings. Fix: `chore(demo):` subjects may also leave Unreleased empty; every other commit still needs entries.

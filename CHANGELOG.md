@@ -14,8 +14,8 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
-- **`test_real_changelog_parses` also allows empty Unreleased on `chore(demo):` commits** — the cut renames UPGRADING headings, so the demo copy is re-synthesized after the `release(v…)` commit; that demo-only commit failed CI on `main` with nothing to note. Every other commit still needs Unreleased entries.
-  - *Release note:* Maintainers only: a demo refresh after the release commit no longer turns `main` red.
+- **Release cut keeps the `release(vX.Y.Z):` commit last** — the cut renamed `docs/UPGRADING.md` headings in the release commit, so the demo copy of the guide went stale and was re-synthesized in a later commit; `main` then had an empty Unreleased on a non-release commit and `test_real_changelog_parses` failed. The `/release` skill and `RELEASE_PROCESS.md` now confirm the version before the demo refresh, rename the UPGRADING headings in their own commit before it, and keep the release commit to version files and CHANGELOG.
+  - *Release note:* Maintainers only: the release commit is the last commit before the tag, so `main` stays green after a cut.
 
 ### Removed
 

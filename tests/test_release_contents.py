@@ -12,15 +12,15 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "release_contents.py"
-_EMPTY_UNRELEASED_SUBJECT = re.compile(r"^(release\(v\d+\.\d+\.\d+\)|chore\(demo\)):")
+_RELEASE_SUBJECT = re.compile(r"^release\(v\d+\.\d+\.\d+\):")
 
 
-def _head_may_empty_unreleased(repo: Path = REPO) -> bool:
-    """True when HEAD is a ``release(vX.Y.Z):`` cut or a ``chore(demo):`` commit.
+def _head_is_release_commit(repo: Path = REPO) -> bool:
+    """True when HEAD is a ``release(vX.Y.Z): …`` cut commit.
 
-    The cut empties ``## [Unreleased]`` by design, and a demo-vault commit
-    ships no product change to note. Every other commit must still keep
-    parseable Unreleased entries so format drift is caught before the next cut.
+    Only those commits empty ``## [Unreleased]`` by design; every other commit
+    must still keep parseable Unreleased entries so format drift is caught
+    before the next cut.
     """
     try:
         subject = subprocess.check_output(
@@ -31,7 +31,7 @@ def _head_may_empty_unreleased(repo: Path = REPO) -> bool:
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return False
-    return bool(_EMPTY_UNRELEASED_SUBJECT.match(subject))
+    return bool(_RELEASE_SUBJECT.match(subject))
 
 CHANGELOG = """# Changelog
 
@@ -99,31 +99,28 @@ def test_render_leads_with_breaking_and_folds_maintainer_entries(contents):
     assert "semver major 3.0.0; a minor would be 2.4.0" in text
 
 
-def test_empty_unreleased_allowed_only_on_release_and_demo_subjects():
-    assert _EMPTY_UNRELEASED_SUBJECT.match("release(v2.4.0): bump version + CHANGELOG")
-    assert _EMPTY_UNRELEASED_SUBJECT.match("chore(demo): re-synthesize UPGRADING for v2.5.0 headings")
-    assert not _EMPTY_UNRELEASED_SUBJECT.match("fix: allow empty Unreleased after a tagged cut")
-    assert not _EMPTY_UNRELEASED_SUBJECT.match("chore: retrigger Actions after post-tag CI fix")
-    assert not _EMPTY_UNRELEASED_SUBJECT.match("chore(ci): demo of a release")
+def test_head_is_release_commit_matches_release_subject_only():
+    assert _RELEASE_SUBJECT.match("release(v2.4.0): bump version + CHANGELOG")
+    assert not _RELEASE_SUBJECT.match("fix: allow empty Unreleased after a tagged cut")
+    assert not _RELEASE_SUBJECT.match("chore: retrigger Actions after post-tag CI fix")
 
 
 def test_real_changelog_parses(contents):
     """The script must keep up with the live CHANGELOG's entry format.
 
     Empty Unreleased is allowed **only** on a ``release(vX.Y.Z):`` commit (the
-    cut that promotes Unreleased into a versioned section) or a ``chore(demo):``
-    commit (a demo-vault refresh, often re-run after the cut renames UPGRADING
-    headings). On every other commit Unreleased must still yield entries. With
-    an empty Unreleased the newest versioned section must still parse.
+    cut that promotes Unreleased into a versioned section). On every other
+    commit Unreleased must still yield entries. Release commits with an empty
+    Unreleased still require the newest versioned section to parse.
     """
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
     entries = contents.parse_unreleased(text)
     assert all(e["section"] in contents.SECTIONS for e in entries)
     if entries:
         return
-    assert _head_may_empty_unreleased(), (
+    assert _head_is_release_commit(), (
         "Unreleased section yielded no entries — allowed only on a "
-        "release(vX.Y.Z): or chore(demo): commit; add CHANGELOG Unreleased bullets for "
+        "release(vX.Y.Z): commit; add CHANGELOG Unreleased bullets for "
         "this change or cut a release"
     )
     last = contents.last_version(text)

@@ -35,9 +35,15 @@ Stop and fix before bumping if any fail:
 3. `ruff check llmwiki tests scripts` and `python3 -m pytest tests/ -q`.
 4. Root `wiki/` pitfall: a gitignored leftover `wiki/` at the repo root breaks demo self-containment checks. Warn; move it aside only with approval — never delete it.
 
-### 2. Demo refresh (#225) — default on
+### 2. Propose version and Theme
+
+Run `python3 scripts/release_contents.py` and send its output — Breaking first, then Added / Changed / Fixed / Removed, maintainer-only entries on one line, and what semver implies. Add the two concrete version choices (semver, and this repo's precedent: 2.1.0 shipped Breaking entries as a minor) and a one-line Theme. Wait for the human to pick and confirm before editing any file. The version is needed before the demo refresh, which renames this cut's UPGRADING headings.
+
+### 3. Demo refresh (#225) — default on
 
 Refresh the public demo before the bump. Do not offer it as an open choice; skip only on an explicit opt-out in this session. The refresh is the **last content change before the cut**: merge every feature and docs PR first, since a later docs change re-stales the demo.
+
+First rename this cut's `docs/UPGRADING.md` Unreleased headings to the confirmed version and commit them on their own (`docs(release): UPGRADING headings for vX.Y.Z`). The refresh then picks up the renamed guide, and nothing after the release commit has to touch `docs/` or `demo/`.
 
 1. **Sessions** (no LLM): `python3 scripts/generate_demo_sessions.py --dry-run`, then a real run with `--today <release-day>`. It re-dates sessions in place, re-homes their source pages, and records the date in `demo/.demo-sessions-date`; the gate holds the rest of the cut to that date, even past midnight.
 2. **Docs:** `python3 scripts/refresh_demo.py --dry-run`, then a real run when the plan is non-empty (`--force` when `demo/.demo-source-rev` is missing). See `docs/maintainers/REFRESH_DEMO.md`.
@@ -49,10 +55,6 @@ Refresh the public demo before the bump. Do not offer it as an open choice; skip
 8. **Review:** show the `file://` URL and wait for the human's explicit OK (Home Timeline, Analytics MCP window, newest session dates, candidates). Gate exit 0 is not visual OK.
 9. **Commit** `demo/` (sessions, wiki, `usage/`, `llmwiki-state.*`, `.demo-source-rev`, `.demo-sessions-date`) before the tag, so Pages builds the refreshed vault (#255). Run `synth --estimate` against `demo/` only if you discard its state write afterwards: it records every checked-out source as pending.
 
-### 3. Propose version and Theme
-
-Run `python3 scripts/release_contents.py` and send its output — Breaking first, then Added / Changed / Fixed / Removed, maintainer-only entries on one line, and what semver implies. Add the two concrete version choices (semver, and this repo's precedent: 2.1.0 shipped Breaking entries as a minor) and a one-line Theme. Wait for the human to pick and confirm before editing any file.
-
 ### 4. Version bump
 
 Keep in sync (tests enforce package ↔ pyproject): `llmwiki/__init__.py` `__version__`, `pyproject.toml` `version`, and the `README.md` version badge (same style). `python3 -m llmwiki --version` must print the new version. Touch the tests badge only if the count changed.
@@ -61,7 +63,7 @@ Keep in sync (tests enforce package ↔ pyproject): `llmwiki/__init__.py` `__ver
 
 1. Promote `## [Unreleased]` into `## [X.Y.Z] — YYYY-MM-DD` (the actual release date) with a one-line `Theme:`.
 2. Leave an empty Unreleased scaffold (`### Added` / `### Changed` / `### Fixed` / `### Removed`).
-3. Rename `docs/UPGRADING.md` Unreleased headings to the new version.
+3. Leave `docs/UPGRADING.md` alone: its headings were renamed before the demo refresh (step 3), and any docs change now re-stales the demo.
 4. Spot-check `#N` references against merged work.
 
 Emptying Unreleased must not break acceptance tests that search shipping notes: `tests/changelog_notes.shipping_section_text` scans Unreleased and every versioned section — do not narrow it.
@@ -69,12 +71,12 @@ Emptying Unreleased must not break acceptance tests that search shipping notes: 
 ### 6. Commit and tag locally
 
 ```bash
-git add llmwiki/__init__.py pyproject.toml README.md CHANGELOG.md docs/UPGRADING.md
+git add llmwiki/__init__.py pyproject.toml README.md CHANGELOG.md
 git commit -m "release(vX.Y.Z): bump version + CHANGELOG"
 git tag vX.Y.Z
 ```
 
-Do not push yet.
+The `release(vX.Y.Z):` commit is the last commit before the tag. `test_real_changelog_parses` accepts an empty Unreleased only when HEAD has that subject, so any later commit, a demo re-synth included, turns `main` red. Do not push yet.
 
 ### 7. Human gate (mandatory)
 
