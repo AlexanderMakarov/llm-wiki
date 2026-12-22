@@ -10,3 +10,14 @@
 - regression: `test_script_runs_as_plain_python3_invocation` runs the script with `sys.executable -I` from a temp cwd; dropping the `sys.path` line fails it without an editable install (the minimal CI leg)
 - CHANGELOG Unreleased *Fixed*, maintainer-only release note
 - issue link: Relevant to #453 (release prep; issue closes with the release)
+
+## #451 stale reference docs — diagnose
+- source: document synthesis on the v2.5.0 demo refresh recorded both as real `## Contradictions` bullets
+- `docs/reference/prompt-caching.md`: status line said "scaffold (v1.1.0)… backend lands in v1.2" while the batch section said the batch helpers were removed in v1.4.0; the rate table (Haiku input 0.80) no longer matched `llmwiki/model_pricing.csv` (1.0)
+- `docs/reference/slash-commands.md`: `/wiki-init` seeds "nine navigation files" but lists six; `llmwiki init` writes index, log, overview plus six navigation files
+
+## #451 fix
+- prompt-caching: current status (helpers + estimator + rate card; no Anthropic HTTP backend), batch section says there is none, rate card points at the CSV instead of a copied table
+- slash-commands: "six navigation files"
+- review follow-up: name the `cursor_cli` backend; drop the duplicate "never shipped" batch bullet
+- issue link: Relevant to #453

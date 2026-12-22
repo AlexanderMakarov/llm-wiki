@@ -1,9 +1,6 @@
 # Prompt caching + batch API
 
-> Status: scaffold (v1.1.0 · #50). The plumbing — cache-block
-> construction, token estimator, batch-state store — lives in
-> `llmwiki/cache.py`. The actual Anthropic backend that consumes it
-> lands in v1.2 behind a separate PR.
+> Status: `llmwiki/cache.py` holds the cache-block helpers, the token estimator, and the rate card that `llmwiki synth --estimate` uses. llmwiki has no Anthropic HTTP backend: synthesis runs through the `claude` or Cursor CLI, or Ollama (`synthesis.backend`).
 
 ## Why cache prompts?
 
@@ -76,29 +73,14 @@ savings estimate is best-case only.
 
 ## Batch submission
 
-Large backfills can go through Anthropic's `message_batches` endpoint
-(up to 50 % cheaper and no per-request rate limit). The batch-state helpers and `.llmwiki-batch-state.json` path were
-**removed in v1.4.0**. Cost estimates still use `model_pricing.csv` via
-`llmwiki synth --estimate`; there is no `sync --batch` command.
+There is none. The Anthropic `message_batches` helpers and the `.llmwiki-batch-state.json` path were removed in v1.4.0, and `sync --batch` never shipped. Cost estimates use `model_pricing.csv` via `llmwiki synth --estimate`.
 
 ## Rate card
 
-From `llmwiki/cache.py :: MODEL_PRICING` (USD per 1 M tokens, as of
-v1.1.0):
-
-| Model             | input | cached_input | cache_write | output |
-|-------------------|------:|-------------:|------------:|-------:|
-| claude-sonnet-4-6 |  3.00 |         0.30 |        3.75 |  15.00 |
-| claude-haiku-4    |  0.80 |         0.08 |        1.00 |   4.00 |
-| claude-opus-4     | 15.00 |         1.50 |       18.75 |  75.00 |
-
-These are the rates `estimate_cost()` uses. Update them in one place
-(`MODEL_PRICING`) when Anthropic publishes new ones.
+`MODEL_PRICING` in `llmwiki/cache.py` loads `llmwiki/model_pricing.csv` (USD per 1 M tokens: `input`, `cached_input`, `cache_write`, `output`, plus model aliases). These are the rates `estimate_cost()` uses. Update the CSV when Anthropic publishes new ones.
 
 ## What's still historical (pre-1.4)
 
-- Anthropic HTTP batch / `sync --batch` was never shipped as a CLI
-  command; use `synthesis.backend: claude` or `ollama` instead.
 - Write-through updating of rates now lives in `model_pricing.csv`.
 
 See #50 for the original tracking issue.

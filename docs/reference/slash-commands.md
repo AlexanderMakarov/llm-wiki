@@ -66,7 +66,7 @@ Reach for lint when a page or the corpus looks wrong: orphans, broken `[[wikilin
 
 **What:** scaffolds an empty llmwiki — creates `raw/`, `wiki/`, `site/`
 and seeds `wiki/index.md`, `wiki/log.md`, `wiki/overview.md`, plus the
-nine navigation files (`CRITICAL_FACTS.md`, `MEMORY.md`, `SOUL.md`,
+six navigation files (`CRITICAL_FACTS.md`, `MEMORY.md`, `SOUL.md`,
 `hints.md`, `hot.md`, `dashboard.md`).
 
 **Wraps:** `python3 -m llmwiki init`.
