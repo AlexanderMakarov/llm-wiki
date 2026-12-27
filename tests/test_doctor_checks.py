@@ -46,7 +46,7 @@ def _available_non_dummy() -> Any:
     backend = MagicMock()
     backend.is_available.return_value = True
     backend.is_llm = True
-    type(backend).__name__ = "ClaudeCLISynthesizer"
+    backend.name = "claude-cli"
     return backend
 
 
@@ -202,7 +202,7 @@ def test_good_vault_smoke_exit_0(
     assert report.exit_code == 0
     assert not any(f.actionable for f in report.findings)
     assert "python" in report.env_summary
-    assert "synthesis_backend" in report.env_summary or "catalog_version" in report.env_summary
+    assert report.env_summary["synthesis_backend"] == "claude-cli"
 
 
 def test_env_summary_keys(tmp_path: Path) -> None:
@@ -218,6 +218,29 @@ def test_env_summary_keys(tmp_path: Path) -> None:
         "synthesis_backend_config",
     ):
         assert key in summary
+
+
+@pytest.mark.parametrize(
+    ("configured_name", "public_name", "backend_class"),
+    [
+        ("ollama", "ollama", "llmwiki.synth.ollama.OllamaSynthesizer"),
+        ("claude", "claude-cli", "llmwiki.synth.claude_cli.ClaudeCLISynthesizer"),
+        ("cursor_cli", "cursor-cli", "llmwiki.synth.cursor_cli.CursorCLISynthesizer"),
+    ],
+)
+@pytest.mark.parametrize("available", [True, False])
+def test_env_summary_backend_name(
+    monkeypatch: pytest.MonkeyPatch,
+    configured_name: str,
+    public_name: str,
+    backend_class: str,
+    available: bool,
+) -> None:
+    monkeypatch.setattr(f"{backend_class}.is_available", lambda self: available)
+    summary = collect_env_summary(cfg={"synthesis": {"backend": configured_name}})
+    assert summary["synthesis_backend"] == public_name
+    assert summary["synthesis_backend_config"] == configured_name
+    assert summary["synthesis_backend_available"] is available
 
 
 def test_cli_check_shows_environment(

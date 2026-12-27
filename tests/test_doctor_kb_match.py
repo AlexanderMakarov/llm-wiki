@@ -53,8 +53,8 @@ def test_match_by_catalog_id_token() -> None:
     assert result.entry["id"] == "env.extra_add_missing"
 
 
-@pytest.mark.parametrize("name", ["ollama", "OllamaSynthesizer"])
-def test_match_ollama_unavailable_summary(name: str) -> None:
+@pytest.mark.parametrize("name", ["ollama", "claude-cli", "cursor-cli"])
+def test_match_backend_unavailable_summary(name: str) -> None:
     result = match_symptom(f"did not run: backend {name} is not available")
     assert result.method == "pattern"
     assert result.entry is not None
