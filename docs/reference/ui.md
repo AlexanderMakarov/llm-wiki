@@ -59,6 +59,11 @@ Browsable surface for everything under `raw/docs/` (wiki-add / imported document
 
 **Unified reader.** Opening a sidebar or search hit lands on one canonical HTML page that assembles every part in order, with in-page `#part-NN` section anchors and without repeated part-title / breadcrumb chrome. Single-file docs still render as one complete page. Old bookmarks to a per-part path (`…/<slug>-02.html`) keep working as stub pages that redirect to the unified URL at the matching section.
 
+**Download .md.** Each document page has a button above the text that links to the original file under `raw/docs/` in the vault. A document stored as numbered files gets one button per file: **Download part 1 .md**, **Download part 2 .md**, and so on.
+
+- The button works only when the site is opened from disk. Right-click it and choose "Copy link address" to get the original's address. Some browsers open the file instead of saving it.
+- There is no button when the page comes from a web server, or when the site is built outside the vault.
+
 **Quick filter.** The sidebar has a filter input above the tree. Matching is case-insensitive: titles that **start with** the query appear first, then titles that only **contain** it; every ancestor folder of a match stays visible so place-in-folder stays clear; non-matching sibling branches hide. Matching substrings in document labels are highlighted; when nothing matches, the empty copy is **No documents match**. Titles and “one document vs many parts” agree with Ctrl+K’s `type:document` hits — both surfaces serialize the same build-time logical-document catalog (see [reader-api.md](reader-api.md)).
 
 The site is only static files under `site/` — there is no separate hosted reader HTTP API. Opening those files from disk (`file://…/site/raw.html`) or via any local static file server behaves the same for Documents + Ctrl+K because the tree and search payloads also ship as `.js` sidecars (`documents-tree.js`, `search-index.js`); browsers block `fetch()` of sibling `.json` from `file://`, so the pages load `window.llmwikiData[…]` from the sidecars instead.
@@ -117,6 +122,7 @@ Clicking a card navigates to `/projects/<slug>.html` — the project detail page
 
 - Hero — display name plus a `Project` kind chip, `slug`, `created`, `updated`, main-session and sub-agent counts. The chip is the same one a [topic page](#topic-pages) carries, shown here because a project topic routes to this page instead, so the reader sees the kind either way. The two dates are the earliest and latest `date` across the project's own sessions, recomputed every build: project stubs carry no date of their own, so nothing is hand-maintained, and a project whose sessions all lack a date shows neither.
 - Project summary (auto-synthesised from sessions)
+- **Download .md** — links to the original `wiki/projects/<slug>.md` in the vault, above the heatmap. Absent when the project has no wiki page, or when that page still holds only the auto-generated stub note. It follows the [same rules as on document pages](#raw): opened from disk only, no button on a web server or for a site built outside the vault.
 - **Connected topics** — the topics this project co-occurs with, immediately above the session tables. Same list shape as on a [topic page](#topic-pages) (topic name · shared-session count), and each entry routes exactly as it does everywhere else: `../topics/<slug>.html` normally, `../projects/<slug>.html` for a neighbour that is itself a project. The whole section is omitted — heading included — when the project's topic node has no connections, or when the vault has too few topics for the topic graph to be used at all.
 - Sorted session table (date desc)
 - Per-project **Agents Sessions** heatmap
@@ -231,6 +237,7 @@ The title, then an **identity line** of ` · `-separated parts in this order —
 The kind chip names the singular kind — Entity, Concept, Project, Synthesis, Source — or `Unclassified topic` when no wiki page describes it. The chip is never dropped: the absence of a backing page is itself a fact, and a missing chip would leave a reader unable to tell an unclassified topic from a page that failed to render one. Below the identity line:
 
 - **Also tagged as** — the alternative spellings sessions used before clustering merged them under this name.
+- **Download .md** — links to the original wiki page in the vault. Absent when no page backs the topic. It follows the [same rules as on document pages](#raw): opened from disk only, no button on a web server or for a site built outside the vault.
 - **Page content** — the backing wiki page's body (see below). Absent when no page backs the topic or the page records nothing.
 - **Connected topics** — topics sharing at least one session, strongest first, each with its shared-session count. Renders `No connected topics.` rather than disappearing.
 - **Sessions** — every session mentioning the topic, linked to its compiled session page; a session with no compiled page is listed as text marked `(no page)`.

@@ -1,7 +1,7 @@
 # Technical Specification: Download .md on every document and wiki page
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---
@@ -25,7 +25,7 @@ The button is a plain link whose `href` is the relative path from the HTML page 
 
 - `llmwiki/raw_docs_site.py`, `render_document_pages`: links to each `part.path`, placed between the breadcrumbs and the document layout, as on session pages. The part copies already under `site/documents/` serve the "(raw)" provenance links and do not change.
 - `llmwiki/topics_page.py`, `build_topic_pages`: links to the node's `wiki_path`, placed above the page content.
-- `llmwiki/build.py`, `render_project_page`: links to `wiki/projects/<slug>.md`, placed near the top, after the disk path and before the heatmap.
+- `llmwiki/build.py`, `render_project_page`: links to `wiki/projects/<slug>.md` unless `project_topics.is_project_stub` says the page holds only the seeded note; the topic page applies the same rule. Placed near the top, after the disk path and before the heatmap.
 - `llmwiki/render/js.py`: when the page is not opened over `file:`, hide every `[data-vault-file]` row.
 
 ### Styling

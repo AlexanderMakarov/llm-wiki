@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -422,3 +423,77 @@ def test_multipart_doc_is_one_search_palette_entry(docs_dir: Path, tmp_path: Pat
     )
     # Assembled body includes later-part text (not only part 1).
     assert "Body text." in runbook["body"]
+
+
+def _render_docs(docs_dir: Path, out: Path, vault: Path) -> None:
+    files = scan_raw_docs(docs_dir)
+    render_document_pages(
+        group_documents(files), build_tree(files), out,
+        md_to_html=md_to_html,
+        page_head=page_head,
+        nav_builder=lambda prefix: nav_bar("raw", link_prefix=prefix),
+        page_foot=lambda prefix: page_foot(js_prefix=prefix),
+        breadcrumbs_bar=breadcrumbs_bar,
+        vault=vault,
+    )
+
+
+def _downloads(page_path: Path) -> list[tuple[str, Path]]:
+    """Each button's label and the file it opens, in page order."""
+    row = page_path.read_text(encoding="utf-8").split("data-vault-file>", 1)[1]
+    return [
+        (label, (page_path.parent / href).resolve())
+        for href, label in re.findall(
+            r'href="([^"]+)" download>([^<]+)<', row.split("</div>", 1)[0]
+        )
+    ]
+
+
+def test_document_page_links_to_each_original_file(docs_dir: Path, tmp_path: Path):
+    """A document page offers its vault file above the text, one button per numbered part.
+
+    # @spec: 433-download-md-all-pages
+    """
+    out = tmp_path / "site"
+    _render_docs(docs_dir, out, tmp_path)
+    docs = docs_dir.resolve()
+    single = out / "documents" / "standalone.html"
+    assert _downloads(single) == [("Download .md", docs / "standalone.md")]
+    page = single.read_text(encoding="utf-8")
+    assert (
+        page.index('class="breadcrumbs"')
+        < page.index("data-vault-file")
+        < page.index('class="doctree-layout"')
+    )
+    assert _downloads(out / "documents" / "runbook" / "runbook.html") == [
+        (f"Download part {i} .md", docs / "runbook" / f"runbook-0{i}.md")
+        for i in (1, 2, 3)
+    ]
+
+
+def test_document_part_symlinked_out_of_the_vault_is_not_offered(
+    tmp_path: Path,
+):
+    """A part stored outside the vault gets no button, and the others keep their numbers."""
+    vault = tmp_path / "vault"
+    docs = vault / "raw" / "docs"
+    for i in (1, 3):
+        _write_doc(docs, f"guide/guide-0{i}.md", f"Guide (part {i}/3: S)", "2026-06-24")
+    outside = _write_doc(tmp_path, "private.md", "Guide (part 2/3: S)", "2026-06-24")
+    (docs / "guide" / "guide-02.md").symlink_to(outside)
+    out = vault / "site"
+    _render_docs(docs, out, vault)
+    labels = [label for label, _ in _downloads(out / "documents" / "guide" / "guide.html")]
+    assert labels == ["Download part 1 .md", "Download part 3 .md"]
+
+
+def test_document_page_of_a_site_outside_the_vault_has_no_download(
+    docs_dir: Path, tmp_path_factory: pytest.TempPathFactory
+):
+    """A site built outside the vault shows no button and does not name the vault."""
+    out = tmp_path_factory.mktemp("public")
+    vault = docs_dir.parent.parent
+    _render_docs(docs_dir, out, vault)
+    page = (out / "documents" / "standalone.html").read_text(encoding="utf-8")
+    assert "data-vault-file" not in page
+    assert vault.name not in page

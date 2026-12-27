@@ -10,6 +10,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Added
 
+- **Download .md on document, topic, and project pages (#433)** — the button links to the original file in the vault; the build adds no copies. A document stored as numbered files gets one button per file. A project whose wiki page body still holds only the auto-generated note gets no button. Right-click "Copy link address" gives the original's address. It works only when the site is opened from disk: there is no button on a web server or for a site built outside the vault. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#raw).
+  - *Release note:* Document, topic, and project pages opened from disk now have a Download .md button that leads to the original file in your vault (#433).
+
 - **Tokens hint amounts and Agents Tokens heatmap (#458)** — Home and Analytics Tokens **i** hints list each measured agent’s compact token amount, integer share of the headline, and session coverage, largest amount first, and keep that text after the sidecar refresh (including **Cumulative billed throughput**). Analytics Activity shows **Agents Tokens** after **Agents Sessions** when any UTC day has tokens. Hover shows the date and compact day total. A session’s tokens land on the last-activity UTC day, which can differ from the session date used by **Agents Sessions**. The **Last 7 days avg** hint states the same rule. Heatmap tooltips name the chart unit. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#analytics), [`docs/reference/state-persistence.md`](docs/reference/state-persistence.md).
   - *Release note:* The Tokens hint now shows how much each agent spent, and Analytics Activity charts daily token totals (#458).
 

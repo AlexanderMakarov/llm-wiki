@@ -20,7 +20,9 @@ from typing import Any
 
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.path_names import href_segment
+from llmwiki.project_topics import is_project_stub
 from llmwiki.render.collapse_section import collapse_section, collapse_sections_wrap
+from llmwiki.render.page_actions import vault_file_actions, vault_file_href
 from llmwiki.topics import KIND_OTHER, topic_slug
 from llmwiki.wikilinks import WIKILINK_RE, strip_anchor
 
@@ -595,6 +597,26 @@ def build_topic_pages(
                 )
                 + "\n</div>\n"
             )
+        # Every node gets a topic page, including one that routes elsewhere: it
+        # is FR4's fallback surface for a project whose site page was never
+        # built, so the routed URL always has a real file behind it.
+        path = topics_dir / f"{topic_slug(name)}.html"
+        wiki_path = str(node.get("wiki_path") or "")
+        actions_block = ""
+        if (
+            wiki_path
+            and wiki_root is not None
+            and not (
+                node.get("kind") == "projects"
+                and is_project_stub(wiki_root / wiki_path)
+            )
+        ):
+            actions_block = vault_file_actions([
+                vault_file_href(
+                    wiki_root / wiki_path, path,
+                    vault_root=wiki_root, site_dir=out_dir,
+                )
+            ])
         sources_block = _sources_section(node.get("sessions", []), sessions_meta)
         body = (
             page_head(name, f"Sources and connections for {name}", css_prefix="../")
@@ -602,16 +624,13 @@ def build_topic_pages(
             + hero(name, subtitle, subtitle_is_html=True)
             + '<section class="container topic-page">\n'
             + alias_note
+            + actions_block
             + content_block
             + "<h2>Connected topics</h2>\n" + _topic_links(connected, node_urls)
             + sources_block
             + "</section>\n</main>\n"
             + page_foot(js_prefix="../")
         )
-        # Every node gets a topic page, including one that routes elsewhere: it
-        # is FR4's fallback surface for a project whose site page was never
-        # built, so the routed URL always has a real file behind it.
-        path = topics_dir / f"{topic_slug(name)}.html"
         path.write_text(body, encoding="utf-8")
         written.append(path)
 

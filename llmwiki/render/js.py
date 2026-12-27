@@ -1387,6 +1387,17 @@ function copyResume(btn) {
   }
 }
 
+// ─── Download .md links to vault files ───────────────────────────────────
+// A web server cannot reach the vault, so the links work only from disk.
+function hideVaultFileLinks(protocol, rows) {
+  if (protocol === "file:") return;
+  // Inline display: `.session-actions` sets one that beats the hidden attribute.
+  rows.forEach(function (row) { row.style.display = "none"; });
+}
+document.addEventListener("DOMContentLoaded", function () {
+  hideVaultFileLinks(location.protocol, document.querySelectorAll("[data-vault-file]"));
+});
+
 // ─── Copy-code buttons on every <pre> ────────────────────────────────────
 document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll(".content pre").forEach(function (pre) {
