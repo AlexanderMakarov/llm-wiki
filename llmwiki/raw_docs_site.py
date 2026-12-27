@@ -27,6 +27,7 @@ from typing import Any
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.path_names import href_segment, is_safe_segment
 from llmwiki.render.data import write_js_sidecar
+from llmwiki.render.page_actions import vault_file_actions, vault_file_href
 from llmwiki.trace import (
     build_source_file_index,
     format_sources_html,
@@ -733,6 +734,16 @@ def render_document_pages(
             )
             sources_block = format_sources_html(links, link_prefix=prefix)
 
+        out_path = out_dir / Path(*entry.output_rel.split("/"))
+        actions_block = ""
+        if vault is not None:
+            actions_block = vault_file_actions([
+                vault_file_href(
+                    part.path, out_path, vault_root=vault, site_dir=out_dir,
+                )
+                for part in entry.part_files
+            ])
+
         article_html, anchors = _assemble_unified_article(
             entry, md_to_html=md_to_html,
         )
@@ -740,7 +751,7 @@ def render_document_pages(
 <section class="section doctree-section">
   <div class="container">
     {breadcrumbs_bar(crumbs, link_prefix=prefix)}
-    <div class="doctree-layout">
+    {actions_block}<div class="doctree-layout">
       {render_sidebar_mount(active_rel=first.rel, link_prefix=prefix)}
       <article class="article doc-article">
         {sources_block}{article_html}
@@ -760,7 +771,6 @@ def render_document_pages(
             + body
             + page_foot(prefix)
         )
-        out_path = out_dir / Path(*entry.output_rel.split("/"))
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(page, encoding="utf-8")
         written.append(out_path)

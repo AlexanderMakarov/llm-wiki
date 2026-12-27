@@ -227,6 +227,53 @@ def test_project_hero_shows_no_dates_when_the_sessions_carry_none(tmp_path: Path
     assert "1 main sessions" in sub
 
 
+# ── unit: the link to the project's wiki page ───────────────────────────────
+
+
+def _project_wiki_page(vault: Path) -> Path:
+    src = vault / "wiki" / "projects" / "demo.md"
+    src.parent.mkdir(parents=True)
+    src.write_text("---\ntitle: demo\ntype: project\n---\n\n# demo\n", encoding="utf-8")
+    return src
+
+
+def test_project_page_links_to_its_wiki_page_above_the_heatmap(tmp_path: Path):
+    """A project page offers the project's original wiki page before its charts.
+
+    # @spec: 433-download-md-all-pages
+    """
+    src = _project_wiki_page(tmp_path)
+    path = render_project_page(
+        "demo", [_session("s0")], tmp_path / "site", projects_meta_dir=src.parent
+    )
+    page = path.read_text(encoding="utf-8")
+    href = re.search(
+        r'data-vault-file><a class="btn" href="([^"]+)" download>Download \.md<', page
+    )
+    assert href
+    assert (path.parent / href.group(1)).resolve() == src.resolve()
+    assert href.start() < page.index("heatmap-section")
+
+
+def test_project_page_without_a_wiki_page_has_no_download(tmp_path: Path):
+    """A project no wiki page describes shows no button."""
+    page = render_project_page(
+        "other", [_session("s0")], tmp_path / "site",
+        projects_meta_dir=_project_wiki_page(tmp_path).parent,
+    ).read_text(encoding="utf-8")
+    assert "data-vault-file" not in page
+    assert "project-actions-section" not in page
+
+
+def test_project_page_of_a_site_outside_the_vault_has_no_download(tmp_path: Path):
+    """A site built outside the vault shows no button for a described project."""
+    src = _project_wiki_page(tmp_path / "vault")
+    page = render_project_page(
+        "demo", [_session("s0")], tmp_path / "public", projects_meta_dir=src.parent
+    ).read_text(encoding="utf-8")
+    assert "data-vault-file" not in page
+
+
 # ── integration: a built vault ──────────────────────────────────────────────
 
 # Spellings far enough apart that near-duplicate clustering keeps them separate.

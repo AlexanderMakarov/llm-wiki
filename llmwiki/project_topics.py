@@ -75,6 +75,27 @@ def _parse_topics_frontmatter(text: str) -> dict[str, Any]:
     return meta
 
 
+# The whole body of a page seeded by ``llmwiki.build.ensure_project_stubs``.
+PROJECT_STUB_NOTE = (
+    "*Auto-generated project stub. `topics` and `description` are "
+    "pre-filled from session metadata — edit any field above and "
+    "the build will pick it up. Fill in `homepage` to add a link "
+    "chip to the project hero.*"
+)
+
+
+def is_project_stub(path: Path) -> bool:
+    """Whether a wiki page's body holds nothing but the seeded note and a title."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    match = _FRONTMATTER_RE.match(text)
+    body = match.group(2) if match else text
+    lines = [ln for ln in body.splitlines() if ln.strip() and not ln.startswith("# ")]
+    return lines == [PROJECT_STUB_NOTE]
+
+
 def load_project_profile(
     projects_dir: Path,
     project_slug: str,

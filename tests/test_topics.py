@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -2014,3 +2015,46 @@ def test_prepare_known_names_one_synthesize_with_fixed_and_keep_distinct(
 
     prepare_known_names(wiki, spy, cfg=cfg)
     assert spy.calls == 1  # fingerprint skip — never a second synthesize call
+
+
+# ─── Topic pages link to the wiki page that describes them ──────────────
+
+
+def _hazel_page(wiki: Path, out: Path) -> str:
+    """Build the topic pages and return Hazel's."""
+    build_topic_pages(build_topic_graph(wiki, min_sessions=2), out, wiki_dir=wiki)
+    return (out / "topics" / "hazel.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("body", ["", "\n## Key Facts\n\n- A fact.\n"])
+def test_topic_page_links_to_its_wiki_page_above_the_content(tmp_path: Path, body: str):
+    """A topic page offers its wiki page, even when that page has no content to show.
+
+    # @spec: 433-download-md-all-pages
+    """
+    wiki = _make_wiki(tmp_path, {"s1": ["Hazel", "Bun"], "s2": ["Hazel", "Bun"]})
+    src = _curated_page_file(wiki, "entities", "Hazel")
+    src.write_text(src.read_text(encoding="utf-8") + body, encoding="utf-8")
+    out = tmp_path / "site"
+    page = _hazel_page(wiki, out)
+    href = re.search(r'data-vault-file><a class="btn" href="([^"]+)" download>Download \.md<', page)
+    assert href
+    assert (out / "topics" / href.group(1)).resolve() == src.resolve()
+    assert ("topic-page-content" in page) is bool(body)
+    if body:
+        assert page.index("data-vault-file") < page.index("topic-page-content")
+
+
+def test_topic_page_without_a_wiki_page_has_no_download(tmp_path: Path):
+    """A topic no wiki page describes shows no button."""
+    wiki = _make_wiki(tmp_path, {"s1": ["Hazel", "Bun"], "s2": ["Hazel", "Bun"]})
+    assert "data-vault-file" not in _hazel_page(wiki, tmp_path / "site")
+
+
+def test_topic_page_of_a_site_outside_the_vault_has_no_download(tmp_path: Path):
+    """A site built outside the vault shows no button for a curated topic."""
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    wiki = _make_wiki(vault, {"s1": ["Hazel", "Bun"], "s2": ["Hazel", "Bun"]})
+    _curated_page_file(wiki, "entities", "Hazel")
+    assert "data-vault-file" not in _hazel_page(wiki, tmp_path / "public")

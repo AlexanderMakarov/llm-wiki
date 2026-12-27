@@ -93,11 +93,14 @@ from llmwiki.models_page import (
 )
 from llmwiki.path_names import href_segment, is_safe_segment
 from llmwiki.project_topics import (
+    PROJECT_STUB_NOTE,
     extract_session_topics,
     get_project_topics,
+    is_project_stub,
     load_project_profile,
     render_topic_chips,
 )
+from llmwiki.render.page_actions import vault_file_actions, vault_file_href
 from llmwiki.render.ui_hints import (
     render_floating_hint_portal,
     render_ui_hints_script,
@@ -411,10 +414,7 @@ def ensure_project_stubs(
             'homepage: ""\n'
             "---\n\n"
             f"# {slug}\n\n"
-            "*Auto-generated project stub. `topics` and `description` are "
-            "pre-filled from session metadata — edit any field above and "
-            "the build will pick it up. Fill in `homepage` to add a link "
-            "chip to the project hero.*\n"
+            f"{PROJECT_STUB_NOTE}\n"
         )
         target.write_text(stub, encoding="utf-8")
         written.append(target)
@@ -1715,6 +1715,26 @@ def render_project_page(
             '</section>\n'
         )
 
+    out_path = out_dir / "projects" / f"{project_slug}.html"
+    wiki_page = meta_dir / f"{project_slug}.md"
+    actions_html = ""
+    if not is_project_stub(wiki_page):
+        actions_html = vault_file_actions([
+            vault_file_href(
+                wiki_page, out_path,
+                vault_root=meta_dir.parent.parent, site_dir=out_dir,
+            )
+        ])
+    actions_strip = ""
+    if actions_html:
+        actions_strip = (
+            '<section class="section project-actions-section">\n'
+            '  <div class="container">\n'
+            f'    {actions_html}'
+            '  </div>\n'
+            '</section>\n'
+        )
+
     # #108 FR5: the co-occurrence list a reader would have seen on the topic
     # page they were routed away from. Distinct from the hero topic chips
     # above, which come from the project's own frontmatter.
@@ -1722,6 +1742,7 @@ def render_project_page(
 
     body = f"""{topics_strip}
 {disk_path_strip}
+{actions_strip}
 {heatmap_block}
 {tool_chart_block}
 {token_timeline_block}
@@ -1779,7 +1800,6 @@ def render_project_page(
         + page_foot(js_prefix="../")
     )
 
-    out_path = out_dir / "projects" / f"{project_slug}.html"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(page, encoding="utf-8")
     return out_path
