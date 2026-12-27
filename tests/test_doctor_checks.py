@@ -22,6 +22,7 @@ from llmwiki.doctor import DoctorMode, run_doctor, runnable_findings
 from llmwiki.doctor.checks import (
     DETECTOR_IDS_A_TO_F,
     check_automation,
+    check_synthesis_backend,
     collect_env_summary,
     run_checks_a_to_f,
     run_checks_g_to_o,
@@ -838,3 +839,10 @@ def test_scheduler_is_asked_about_liveness_only_when_a_job_is_recorded(
     monkeypatch.setattr("llmwiki.automation_units.discover_local_units", _probe)
     check_automation(vault, now=_NOW)
     assert seen == [probe]
+
+
+def test_doctor_names_unavailable_ollama_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("llmwiki.synth.ollama.OllamaSynthesizer.is_available", lambda self: False)
+    findings = check_synthesis_backend({"synthesis": {"backend": "ollama"}})
+    finding = next(f for f in findings if f.id == "synth.backend_unavailable")
+    assert "backend ollama is not available:" in finding.message

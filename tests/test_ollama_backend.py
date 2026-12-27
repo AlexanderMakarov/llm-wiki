@@ -399,7 +399,7 @@ def test_synthesizer_is_base_synthesizer():
 
 
 def test_name_property():
-    assert OllamaSynthesizer().name == "OllamaSynthesizer"
+    assert OllamaSynthesizer().name == "ollama"
 
 
 # ─── Transport error mapping (real urllib stubs) ──────────────────────

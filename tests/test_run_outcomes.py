@@ -168,6 +168,9 @@ def test_cursor_agent_not_on_path_names_the_fix(monkeypatch):
 
 def test_ollama_names_the_server_it_could_not_reach():
     backend = OllamaSynthesizer(OllamaConfig(base_url="http://127.0.0.1:9"))
+    failure = run_outcomes.synth_unavailable(backend)
+    assert failure.summary == "did not run: backend ollama is not available"
+    assert failure.detail.startswith("backend ollama is not available: ")
     assert backend.unavailable_reason() == (
         "the Ollama server at http://127.0.0.1:9 did not answer — "
         "start it (ollama serve) or change synthesis.backend"

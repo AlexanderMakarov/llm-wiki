@@ -246,6 +246,10 @@ class OllamaSynthesizer(BaseSynthesizer):
         self._detected_window: int | None = None
         self._modelfile_num_ctx: int | None = None
 
+    @property
+    def name(self) -> str:
+        return "ollama"
+
     # ---- context window / body budget (#311) ----------------------
 
     def _probe_show(self) -> None:

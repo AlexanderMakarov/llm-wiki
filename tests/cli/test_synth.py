@@ -146,6 +146,23 @@ def test_check_prints_backend_and_availability(
     assert "Available: True" in out
 
 
+@pytest.mark.parametrize("available", [True, False])
+def test_check_names_ollama_backend(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], available: bool
+) -> None:
+    vault = _seed_vault(tmp_path)
+    with patch("llmwiki.synth.ollama.OllamaSynthesizer.is_available", return_value=available):
+        rc = cmd_synthesize(
+            build_parser().parse_args(
+                ["synth", "--backend", "ollama", "--check", "--vault", str(vault)]
+            )
+        )
+    out = capsys.readouterr().out
+    assert rc == (0 if available else 1)
+    assert "Backend: ollama" in out
+    assert f"Available: {available}" in out
+
+
 def test_backend_override_does_not_write_config_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

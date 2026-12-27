@@ -22,6 +22,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
+- **Ollama's reported backend name matches its config key (#379)** — CLI output, doctor diagnostics, synth summaries and Home failure messages use `ollama` instead of the Python class name. Doctor also recognizes pasted unavailable messages using the previous name.
+  - *Release note:* Ollama is shown as `ollama` consistently in synth and doctor messages (#379).
+
 - **Release cut keeps the `release(vX.Y.Z):` commit last** — renaming `docs/UPGRADING.md` headings in the release commit staled the demo, so a later demo commit failed `test_real_changelog_parses` on `main`. The `/release` skill and `RELEASE_PROCESS.md` now confirm the version and commit the UPGRADING rename before the demo refresh.
   - *Release note:* Maintainers only: the release commit is the last commit before the tag, so `main` stays green after a cut.
 

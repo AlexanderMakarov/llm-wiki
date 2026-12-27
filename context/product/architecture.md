@@ -45,7 +45,7 @@
 
 ## 5. Observability & Quality Signals
 
-- **CLI feedback:** Process exit codes and structured/stderr messaging for operators and scripts
+- **CLI feedback:** Process exit codes and structured/stderr messaging for operators and scripts; use stable public backend names (for example, `ollama`), not implementation class names, in diagnostics and summary output (#379).
 - **Vault operations log:** Append-only `wiki/log.md`; quarantine / failure records when sync cannot write safely
 - **Repo health:** GitHub Actions as the CI signal for the product codebase
 - **Guided health (roadmap):** `llmwiki doctor` (#110) — read-only environment + vault health with fix commands

@@ -231,6 +231,8 @@
       "patterns": [
         "is not available:",
         "backend not available",
+        "backend ollama is not available",
+        "backend OllamaSynthesizer is not available",
         "claude: command not found",
         "ollama not running",
         "agent: command not found",

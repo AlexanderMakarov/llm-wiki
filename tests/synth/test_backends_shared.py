@@ -98,7 +98,7 @@ RESOLVE_CASES = [
         "ollama",
         {"synthesis": {"backend": "ollama", "ollama": {"model": "llama3.2"}}},
         OllamaSynthesizer,
-        "OllamaSynthesizer",
+        "ollama",
         model="llama3.2",
     ),
 ]

@@ -70,7 +70,7 @@ llmwiki synth --check
 Expected:
 
 ```
-Backend: OllamaSynthesizer
+Backend: ollama
 Available: True
 ```
 
