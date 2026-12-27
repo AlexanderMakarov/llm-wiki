@@ -1,7 +1,12 @@
+import html as html_lib
+import re
+from html import escape
 from pathlib import Path
 
+from llmwiki import REPO_ROOT
 from llmwiki import build as build_mod
 from llmwiki.build import build_site, render_analytics
+from llmwiki.session_tokens_usage import upsert_session_tokens
 from llmwiki.state_store import read_state
 from llmwiki.viz_wiki_value import (
     render_candidates_review_section,
@@ -343,6 +348,102 @@ def test_analytics_mcp_heatmap_when_mcp_days_provided(tmp_path: Path):
     assert "busiest 2026-07-19: 8" in html_out
     assert "1 reads" in html_out
     assert "3 reads" in html_out
+    assert "Wiki MCP calls 2026-07-19 — 8 calls" in html_out
+    assert "Wiki MCP calls 2026-07-19 — 8 sessions" not in html_out
+    assert "Session-page reads 2026-07-18 — 1 reads" in html_out
+    assert "Doc-page reads 2026-07-19 — 3 reads" in html_out
+
+
+def _seed_token_days(vault: Path, *, day: str, amount: int, agent: str = "claude_code") -> None:
+    upsert_session_tokens(
+        vault,
+        session_key=f"{agent}-{day}",
+        agent=agent,
+        totals={"input": amount, "output": 0, "cache_read": 0, "cache_creation": 0},
+        fingerprint=f"fp-{agent}-{day}",
+        last_activity=f"{day}T12:00:00Z",
+    )
+
+
+def test_analytics_agents_tokens_heatmap_follows_agents_sessions(tmp_path: Path):
+    """Analytics shows Agents Tokens directly after Agents Sessions when a token day is positive."""
+    vault = tmp_path / "vault"
+    site = tmp_path / "site"
+    vault.mkdir()
+    site.mkdir()
+    _seed_token_days(vault, day="2026-07-19", amount=800_000, agent="claude_code")
+    _seed_token_days(vault, day="2026-07-19", amount=434_567, agent="cursor_cli")
+    html_out = _render_analytics(
+        site,
+        content_root=vault,
+        wiki_value={"mcp_days": {"2026-07-19": {"mcp_calls": 8}}},
+    )
+    pos_activity = html_out.index("Agents Sessions · last 18 months")
+    pos_tokens = html_out.index("Agents Tokens · last 18 months")
+    pos_mcp = html_out.index("Wiki MCP calls · last 18 months")
+    assert pos_activity < pos_tokens < pos_mcp
+    assert "<title>Agents Tokens 2026-07-19 — 1.2M tokens</title>" in html_out
+    assert '<p class="heatmap-totals muted">1.2M tokens · busiest 2026-07-19: 1.2M</p>' in html_out
+    assert escape(
+        "tokens land on the session's last-activity UTC day, which can differ "
+        "from the session date used by Agents Sessions"
+    ) in html_out
+
+
+def test_analytics_omits_agents_tokens_heatmap_without_token_days(tmp_path: Path):
+    """Analytics omits the Agents Tokens heatmap when no token day total is positive."""
+    vault = tmp_path / "vault"
+    site = tmp_path / "site"
+    vault.mkdir()
+    site.mkdir()
+    html_out = _render_analytics(site, content_root=vault)
+    assert "Agents Sessions · last 18 months" in html_out
+    assert "Agents Tokens" not in html_out
+
+
+# ─── #458 acceptance: Home hint per-agent lines and docs rule ─────────
+# @spec: 458-tokens-per-agent
+# @regression
+
+
+def test_home_metrics_hint_shows_per_agent_amounts_and_shares():  # @regression
+    """Home Tokens hint contains per-agent compact amounts and integer shares from the usage file (R1 AC 1)."""
+    usage_file = {
+        "totals": {"sum": 10_000},
+        "by_agent": {
+            "claude_code": {"measured": 2, "known": 3, "totals": {"sum": 8_200}},
+            "cursor_cli": {"measured": 1, "known": 1, "totals": {"sum": 1_800}},
+        },
+    }
+    html_out = render_home_metrics_strip(
+        {},
+        wiki_page_count=2,
+        metas_by_project={"p": [{}]},
+        session_tokens_usage=usage_file,
+    )
+    hint_match = re.search(r'data-hint-html="([^"]+)"', html_out)
+    assert hint_match, "No data-hint-html attribute found in Home metrics strip"
+    hint = html_lib.unescape(hint_match.group(1))
+    assert "- Claude Code: 8.2K tokens (82%)" in hint
+    assert "- Cursor CLI: 1.8K tokens (18%)" in hint
+
+
+def test_ui_reference_doc_states_agents_tokens_and_last_activity_rule():  # @regression
+    """docs/reference/ui.md names Agents Tokens and states the last-activity UTC day rule (R5 AC 2)."""
+    ui_md = (REPO_ROOT / "docs" / "reference" / "ui.md").read_text(encoding="utf-8")
+    analytics = ui_md.split("\n## Analytics\n", 1)[1].split("\n## ", 1)[0]
+    activity = next(line for line in analytics.splitlines() if line.startswith("1. **Activity**"))
+    assert "Agents Tokens" in activity
+    assert "UTC day of last activity" in activity
+    assert "Agents Sessions" in activity
+
+
+def test_project_page_heatmap_is_named_agents_sessions(tmp_path: Path):  # @regression
+    """The project-page session heatmap uses the Agents Sessions name in its label and tooltips."""
+    out_path = build_mod.render_project_page("demo", [_analytics_session("2026-07-20")], tmp_path)
+    html_out = out_path.read_text(encoding="utf-8")
+    assert "Agents Sessions · last 18 months · demo" in html_out
+    assert "demo agents sessions 2026-07-20 — 1 session" in html_out
 
 
 # ─── #387 topic-graph vs trusted-count regression ────────────────────

@@ -398,15 +398,37 @@ def _format_coverage_since(raw: object) -> str:
     return text.replace("-", "/")
 
 
-def format_token_coverage_measured_known(by_agent: Mapping[str, Any]) -> list[str]:
-    """Coverage bullets for agents with measured sessions (#325).
+def _agent_token_sum(row: Mapping[str, Any]) -> int:
+    """``by_agent[agent].totals.sum``, treating a missing total as 0."""
+    totals = row.get("totals")
+    if not isinstance(totals, Mapping):
+        return 0
+    return int(totals.get("sum") or 0)
+
+
+def _share_percent(amount: int, headline_sum: int) -> int | None:
+    """Integer percent of the headline, round-half-up. ``None`` when the headline is 0."""
+    if headline_sum <= 0:
+        return None
+    return int(math.floor(amount * 100 / headline_sum + 0.5))
+
+
+def format_token_coverage_measured_known(
+    by_agent: Mapping[str, Any],
+    *,
+    headline_sum: int | None = None,
+) -> list[str]:
+    """Coverage bullets for agents with measured sessions (#325, #458).
 
     Returns lines after the ``Measured on sessions`` header, e.g.
-    ``- 2/1234 Cursor CLI (since 2026/10/15)``.
+    ``- Claude Code: 4.1B tokens (82%), 120/150 sessions (since 2026/03/01)``.
+    Amount is ``by_agent[agent].totals.sum``. Share is an integer percent of
+    ``headline_sum`` (the Tokens headline), round-half-up. Sorted by amount
+    descending, then agent key. A missing or zero headline omits the share.
     """
-    lines: list[str] = []
-    for agent in sorted(by_agent):
-        row = by_agent[agent]
+    denominator = int(headline_sum or 0)
+    rows: list[tuple[int, str, str]] = []
+    for agent, row in by_agent.items():
         if not isinstance(row, Mapping):
             continue
         measured = int(row.get("measured") or 0)
@@ -415,14 +437,23 @@ def format_token_coverage_measured_known(by_agent: Mapping[str, Any]) -> list[st
         known = int(row.get("known") or 0)
         if known < measured:
             known = measured
+        amount = _agent_token_sum(row)
         label = _agent_display_name(agent)
-        line = f"- {measured}/{known} {label}"
+        share = _share_percent(amount, denominator)
+        if share is None:
+            line = f"- {label}: {format_tokens(amount)} tokens, {measured}/{known} sessions"
+        else:
+            line = (
+                f"- {label}: {format_tokens(amount)} tokens ({share}%), "
+                f"{measured}/{known} sessions"
+            )
         if known > measured:
             since = _format_coverage_since(row.get("since"))
             if since:
                 line = f"{line} (since {since})"
-        lines.append(line)
-    return lines
+        rows.append((amount, agent, line))
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    return [line for _amount, _agent, line in rows]
 
 
 def sum_agent_known_sessions(by_agent: Mapping[str, Any] | None) -> int:
@@ -569,6 +600,7 @@ def render_token_coverage_hint(
     *,
     by_agent: Mapping[str, Any] | None = None,
     extra_lines: Iterable[str] = (),
+    headline_sum: int | None = None,
 ) -> str:
     """Return the accessible "what does this total cover?" control (#323).
 
@@ -582,7 +614,9 @@ def render_token_coverage_hint(
     ``hint_id`` is kept for call-site compatibility; the global hint key is fixed.
     """
     _ = hint_id
-    measured = format_token_coverage_measured_known(by_agent or {})
+    measured = format_token_coverage_measured_known(
+        by_agent or {}, headline_sum=headline_sum
+    )
     if measured:
         coverage_lines = [
             "Measured on sessions",
@@ -652,7 +686,7 @@ def render_site_token_stat_grid(
         cards.append(
             f'<div class="token-stat" data-llmwiki-tokens-card>'
             f'<div class="token-stat-label muted">Tokens'
-            f'{render_token_coverage_hint("token-coverage-site", by_agent=by_agent, extra_lines=(TOKEN_THROUGHPUT_HINT_LINE,))}</div>'
+            f'{render_token_coverage_hint("token-coverage-site", by_agent=by_agent, extra_lines=(TOKEN_THROUGHPUT_HINT_LINE,), headline_sum=int(total))}</div>'
             f'<div class="token-stat-value">{format_tokens(total)}</div>'
             f'<div class="token-stat-sub muted">{html.escape(sub)}</div></div>'
         )

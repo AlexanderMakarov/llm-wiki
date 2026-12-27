@@ -168,6 +168,7 @@ from llmwiki.viz_heatmap import (
     day_int_counts,
     mcp_day_has_signal,
     render_heatmap,
+    token_day_counts,
 )
 from llmwiki.viz_tokens import (
     render_project_token_card,
@@ -1632,11 +1633,11 @@ def render_project_page(
     # the full grid with the rest as level-0 cells, so the shape matches.
     proj_entries = [m for _, m, _ in sessions]
     proj_counts = collect_session_counts(proj_entries, project_slug=project_slug)
-    proj_heatmap = render_heatmap(proj_counts, title_prefix=f"{project_slug} agents activity")
+    proj_heatmap = render_heatmap(proj_counts, title_prefix=f"{project_slug} agents sessions")
     heatmap_block = f"""<section class="section heatmap-section">
   <div class="container">
     <div class="activity-heatmap">
-      <div class="heatmap-label muted">Agents Activity · last 18 months · {html.escape(project_slug)}</div>
+      <div class="heatmap-label muted">Agents Sessions · last 18 months · {html.escape(project_slug)}</div>
       {proj_heatmap}
     </div>
   </div>
@@ -2057,17 +2058,36 @@ def render_analytics(
 </section>"""
 
     # Aggregate GitHub-style heatmaps (~18 months) — agents,
-    # MCP calls, and optional read-type splits in one Activity section.
+    # tokens, MCP calls, and optional read-type splits in one Activity section.
+    vault_for_tokens = content_root
+    if vault_for_tokens is None and wiki_dir is not None:
+        vault_for_tokens = wiki_dir.parent
+    session_tokens_usage = (
+        load_session_tokens(vault_for_tokens) if vault_for_tokens is not None else None
+    )
     heatmap_entries = [m for _, m, _ in all_sources]
     heatmap_counts = collect_session_counts(heatmap_entries)
     wv = wiki_value or {}
     mcp_days = wv.get("mcp_days") or {}
+    token_days = token_day_counts(
+        session_tokens_usage.get("days") if session_tokens_usage is not None else None
+    )
     activity_heatmaps = [
-        activity_heatmap_div("Agents Activity", heatmap_counts, unit="sessions"),
-        activity_heatmap_div(
-            "Wiki MCP calls", day_int_counts(mcp_days, "mcp_calls"), unit="calls",
-        ),
+        activity_heatmap_div("Agents Sessions", heatmap_counts, unit="sessions"),
     ]
+    if any(total > 0 for total in token_days.values()):
+        activity_heatmaps.append(activity_heatmap_div(
+            "Agents Tokens",
+            token_days,
+            unit="tokens",
+            caption_note=(
+                "tokens land on the session's last-activity UTC day, which can differ "
+                "from the session date used by Agents Sessions"
+            ),
+        ))
+    activity_heatmaps.append(activity_heatmap_div(
+        "Wiki MCP calls", day_int_counts(mcp_days, "mcp_calls"), unit="calls",
+    ))
     if mcp_day_has_signal(mcp_days, "session_reads"):
         activity_heatmaps.append(activity_heatmap_div(
             "Session-page reads",
@@ -2097,12 +2117,6 @@ def render_analytics(
     # #27: the "Heaviest project by MCP usage" card shares the token-stats
     # row, so the analytics page opens with a single line of stat cards.
     mcp_heaviest_card = render_mcp_heaviest_card(usage_totals or {}, link_prefix="")
-    vault_for_tokens = content_root
-    if vault_for_tokens is None and wiki_dir is not None:
-        vault_for_tokens = wiki_dir.parent
-    session_tokens_usage = (
-        load_session_tokens(vault_for_tokens) if vault_for_tokens is not None else None
-    )
     candidates_block = ""
     knowledge_entities, knowledge_concepts, knowledge_other = _knowledge_card_counts(wv)
     primary_metrics_block = render_primary_metrics_section(

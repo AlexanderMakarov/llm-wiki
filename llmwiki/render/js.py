@@ -996,6 +996,9 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
 (function () {
   var OTHER_LINE =
     "Other sessions and agents are filtered out or do not support Tokens metrics.";
+  var THROUGHPUT_LINE =
+    "Cumulative billed throughput (token categories including cache_read), " +
+    "not context-window occupancy.";
   var AGENT_LABELS = {
     claude_code: "Claude Code",
     cursor_cli: "Cursor CLI",
@@ -1034,9 +1037,22 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
     return text.replace(/-/g, "/");
   }
 
-  function coverageLines(byAgent) {
-    var keys = Object.keys(byAgent || {}).sort();
-    var lines = [];
+  function agentTokenSum(row) {
+    if (!row || typeof row !== "object") return 0;
+    var totals = row.totals;
+    if (!totals || typeof totals !== "object") return 0;
+    return Math.trunc(Number(totals.sum) || 0);
+  }
+
+  function sharePercent(amount, headlineSum) {
+    if (!(headlineSum > 0)) return null;
+    return Math.floor(amount * 100 / headlineSum + 0.5);
+  }
+
+  function coverageLines(byAgent, headlineSum) {
+    var keys = Object.keys(byAgent || {});
+    var rows = [];
+    var denominator = Math.trunc(Number(headlineSum) || 0);
     for (var i = 0; i < keys.length; i++) {
       var row = byAgent[keys[i]];
       if (!row || typeof row !== "object") continue;
@@ -1044,13 +1060,28 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
       if (measured <= 0) continue;
       var known = Math.trunc(Number(row.known) || 0);
       if (known < measured) known = measured;
-      var line = "- " + measured + "/" + known + " " + agentLabel(keys[i]);
+      var amount = agentTokenSum(row);
+      var share = sharePercent(amount, denominator);
+      var line = "- " + agentLabel(keys[i]) + ": " + formatTokens(amount) + " tokens";
+      if (share === null) {
+        line += ", " + measured + "/" + known + " sessions";
+      } else {
+        line += " (" + share + "%), " + measured + "/" + known + " sessions";
+      }
       if (known > measured) {
         var since = formatSince(row.since);
         if (since) line += " (since " + since + ")";
       }
-      lines.push(line);
+      rows.push({ amount: amount, agent: keys[i], line: line });
     }
+    rows.sort(function (a, b) {
+      if (b.amount !== a.amount) return b.amount - a.amount;
+      if (a.agent < b.agent) return -1;
+      if (a.agent > b.agent) return 1;
+      return 0;
+    });
+    var lines = [];
+    for (var j = 0; j < rows.length; j++) lines.push(rows[j].line);
     return lines;
   }
 
@@ -1121,14 +1152,16 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
         "by " + measured + "/" + Math.max(totalSessions, measured) +
         " sessions (" + formatTokens(avg) + "/s)";
     }
-    var measuredLines = coverageLines(byAgent);
+    var measuredLines = coverageLines(byAgent, sum);
     var hintBtn = card.querySelector(
       '.llmwiki-hint-trigger[data-hint-key="metric-tokens-coverage"]'
     );
     if (hintBtn && measuredLines.length) {
       hintBtn.setAttribute(
         "data-hint-html",
-        coverageHintHtml(["Measured on sessions"].concat(measuredLines, [OTHER_LINE]))
+        coverageHintHtml(
+          ["Measured on sessions"].concat(measuredLines, [OTHER_LINE, THROUGHPUT_LINE])
+        )
       );
     }
   }

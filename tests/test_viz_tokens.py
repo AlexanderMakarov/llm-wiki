@@ -1,19 +1,28 @@
-"""Tests for `llmwiki.viz_tokens` — token usage visualizations (v0.8 · #66)."""
+"""Tests for `llmwiki.viz_tokens` — token usage visualizations (v0.8 · #66).
+
+# @spec: 458-tokens-per-agent
+"""
 
 from __future__ import annotations
 
+import html as html_lib
 import re
+from pathlib import Path
 
 import pytest
 
 from llmwiki.format_numbers import format_tokens
 from llmwiki.render.css import CSS
 from llmwiki.render.js import JS
+from llmwiki.session_tokens_usage import load_session_tokens, upsert_session_tokens
 from llmwiki.viz_tokens import (
     TOKEN_COVERAGE_LINES,
+    TOKEN_COVERAGE_OTHER_AGENTS_LINE,
+    TOKEN_THROUGHPUT_HINT_LINE,
     _hit_ratio_tier,
     cache_hit_ratio,
     compute_site_stats,
+    format_token_coverage_measured_known,
     parse_token_totals,
     render_project_token_card,
     render_project_token_timeline,
@@ -473,3 +482,110 @@ def test_token_coverage_js_toggles_dismisses_and_clamps():
     assert "hintBodyFor" in JS
     assert 'e.key === "Escape"' in JS
     assert "getBoundingClientRect" in JS
+
+
+# ─── #458: per-agent amounts and shares in the Tokens hint ──────────────
+# @spec: 458-tokens-per-agent
+
+
+def test_coverage_lines_show_amount_share_and_sort_largest_first():
+    """Measured agent hint lines show compact amounts and integer shares, largest amount first."""
+    by_agent = {
+        "claude_code": {
+            "measured": 2,
+            "known": 3,
+            "totals": {"sum": 1_800},
+        },
+        "cursor_cli": {
+            "measured": 120,
+            "known": 150,
+            "totals": {"sum": 4_100_000_000},
+            "since": "2026-03-01",
+        },
+        "codex_cli": {"measured": 0, "known": 4, "totals": {"sum": 9_000}},
+    }
+    lines = format_token_coverage_measured_known(by_agent, headline_sum=4_100_001_800)
+    assert lines == [
+        "- Cursor CLI: 4.1B tokens (100%), 120/150 sessions (since 2026/03/01)",
+        "- Claude Code: 1.8K tokens (0%), 2/3 sessions",
+    ]
+
+
+def test_coverage_share_rounds_half_up_to_integer_percent():
+    """A half-percent share rounds away from zero so the displayed percent is stable."""
+    by_agent = {
+        "claude_code": {"measured": 1, "known": 1, "totals": {"sum": 1}},
+        "cursor_cli": {"measured": 1, "known": 1, "totals": {"sum": 199}},
+    }
+    lines = format_token_coverage_measured_known(by_agent, headline_sum=200)
+    assert lines[0].startswith("- Cursor CLI: 199 tokens (100%)")
+    assert "- Claude Code: 1 tokens (1%)" in lines[1]
+
+
+def test_hint_agent_amounts_sum_to_usage_headline(tmp_path: Path):
+    """Unrounded per-agent token amounts from a usage file add up to the Tokens headline."""
+    vault = tmp_path / "vault"
+    upsert_session_tokens(
+        vault,
+        session_key="claude-1",
+        agent="claude_code",
+        totals={"input": 7_000, "cache_creation": 0, "cache_read": 1_200, "output": 0},
+        fingerprint="c1",
+        last_activity="2026-04-02T00:00:00Z",
+        in_raw=True,
+    )
+    upsert_session_tokens(
+        vault,
+        session_key="cursor-1",
+        agent="cursor_cli",
+        totals={"input": 1_800, "cache_creation": 0, "cache_read": 0, "output": 0},
+        fingerprint="u1",
+        last_activity="2026-04-03T00:00:00Z",
+        in_raw=True,
+    )
+    usage = load_session_tokens(vault)
+    headline = int(usage["totals"]["sum"])
+    agent_sum = sum(
+        int(row["totals"]["sum"]) for row in usage["by_agent"].values()
+    )
+    assert agent_sum == headline
+    assert headline == 10_000
+    block = render_site_token_stats(
+        {"proj": [{"token_totals": '{"input": 1, "output": 1}'}]},
+        session_tokens_usage=usage,
+    )
+    hint = html_lib.unescape(
+        re.search(r'data-hint-html="([^"]*)"', block).group(1)
+    )
+    assert f'<div class="token-stat-value">{format_tokens(headline)}</div>' in block
+    assert "- Claude Code: 8.2K tokens (82%), 1/1 sessions" in hint
+    assert "- Cursor CLI: 1.8K tokens (18%), 1/1 sessions" in hint
+    assert TOKEN_COVERAGE_OTHER_AGENTS_LINE in hint
+    assert TOKEN_THROUGHPUT_HINT_LINE in hint
+
+
+def test_coverage_hint_keeps_encyclopedia_when_no_measured_rows():
+    """When no agent has measured sessions the Tokens hint keeps the static encyclopedia."""
+    html = render_token_coverage_hint(
+        "tok",
+        by_agent={"cursor_cli": {"measured": 0, "known": 4, "totals": {"sum": 0}}},
+        headline_sum=0,
+    )
+    assert TOKEN_COVERAGE_LINES[0] in html
+    assert "Measured on sessions" not in html
+    assert "included when usage fields are present" in html
+
+
+# @spec: 458-tokens-per-agent
+# @regression
+
+
+def test_coverage_share_omitted_when_headline_is_zero():
+    """Agent hint lines omit the share parenthetical when the headline total is zero."""
+    by_agent = {
+        "claude_code": {"measured": 2, "known": 3, "totals": {"sum": 0}},
+    }
+    lines = format_token_coverage_measured_known(by_agent, headline_sum=0)
+    assert len(lines) == 1
+    assert "%" not in lines[0]
+    assert "0 tokens" in lines[0]

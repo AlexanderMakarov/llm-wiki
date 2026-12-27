@@ -81,7 +81,9 @@ UI_HINTS: dict[str, str] = {
         "<strong>s/day</strong> is sessions per day from raw session dates; "
         "<strong>t/day</strong> is tokens per day from measured usage in "
         "<code>usage/session-tokens.json</code> (daily sums ÷ 7); "
-        "<strong>t/s</strong> = total tokens in the window ÷ total sessions in the window."
+        "<strong>t/s</strong> = total tokens in the window ÷ total sessions in the window. "
+        "A session's tokens all land on the UTC day of its last activity, "
+        "which can differ from the session date used for <strong>s/day</strong>."
     ),
 }
 

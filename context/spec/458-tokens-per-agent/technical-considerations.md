@@ -1,7 +1,7 @@
 # Technical Specification: Tokens per agent in the Tokens hint, and a tokens heatmap on Activity
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---
@@ -39,11 +39,11 @@ When `by_agent` has no measured rows, keep the static encyclopedia fallback.
 
 Load `session_tokens_usage` in `render_analytics` **before** building `activity_heatmaps` (today it loads after).
 
-Add a helper that turns `days[YYYY-MM-DD][agent].sum` into `dict[date, int]` by summing agents. Insert **Agents Tokens** immediately after **Agents Activity** when any day total is > 0. Omit the card otherwise.
+Add a helper that turns `days[YYYY-MM-DD][agent].sum` into `dict[date, int]` by summing agents. Insert **Agents Tokens** immediately after **Agents Sessions** when any day total is > 0. Omit the card otherwise.
 
 Pass `unit="tokens"` into `activity_heatmap_div`. Heatmap remains static SVG and updates on `build`, like the other Activity heatmaps. The Tokens card still refreshes from `site/session-tokens.js`.
 
-Caption: keep `{label} · last 18 months`, and add a second muted line on this card only: tokens land on the session's last-activity UTC day, which can differ from the session date used by Agents Activity.
+Caption: keep `{label} · last 18 months`, and add a second muted line on this card only: tokens land on the session's last-activity UTC day, which can differ from the session date used by Agents Sessions.
 
 Day tooltip: combined compact total only. No per-agent split.
 
@@ -57,10 +57,16 @@ When `unit == "tokens"`, format cell counts, the totals-line total, and the busi
 
 Project-page heatmaps keep the default `sessions` unit.
 
+### Agents Sessions name and Last 7 days avg hint
+
+Rename the session-count heatmap label and tooltip prefix from Agents Activity to Agents Sessions in `render_analytics` and `render_project_page`.
+
+`compute_seven_day_pace` reads the same `days` buckets, so the `metric-weekly-pace` entry in `llmwiki/render/ui_hints.py` states the last-activity UTC day rule. Home and Analytics share that registry entry.
+
 ### Docs and changelog
 
-- `docs/reference/ui.md`: Tokens hint now includes per-agent amounts and shares; Activity lists **Agents Tokens** after **Agents Activity**; last-activity day rule.
-- `CHANGELOG.md` under `## [Unreleased]` **Added**.
+- `docs/reference/ui.md`: Tokens hint now includes per-agent amounts and shares; Activity lists **Agents Tokens** after **Agents Sessions**; last-activity day rule.
+- `CHANGELOG.md` under `## [Unreleased]` **Added**, plus **Changed** for the Agents Sessions rename.
 - Optional one-line note in `docs/reference/state-persistence.md` that Analytics now renders `days` as the tokens heatmap. Not required if `ui.md` covers the reader-facing rule.
 
 ### Files
@@ -70,7 +76,9 @@ Project-page heatmaps keep the default `sessions` unit.
 | `llmwiki/viz_tokens.py` | Hint lines: amounts, shares, sort |
 | `llmwiki/render/js.py` | Matching client hint + keep throughput line |
 | `llmwiki/viz_heatmap.py` | Unit on tooltips; compact token formatting; optional caption note |
-| `llmwiki/build.py` | Load usage before Activity; insert Agents Tokens heatmap |
+| `llmwiki/build.py` | Load usage before Activity; insert Agents Tokens heatmap; rename Agents Sessions |
+| `llmwiki/render/ui_hints.py` | Last-activity rule in the Last 7 days avg hint |
+| `tests/test_seven_day_pace.py` | Last 7 days avg hint copy |
 | `tests/test_viz_tokens.py` | Hint amounts/shares; headline agreement |
 | `tests/test_session_tokens_wiring.py` | Hint strings; JS refresh keeps throughput + new lines |
 | `tests/test_viz_heatmap.py` | Unit in tooltips; compact token values |
@@ -101,7 +109,7 @@ Extend the four test modules named in #458. Follow `docs/CODING_STANDARDS.md`: b
 - Unrounded per-agent amounts add up to the headline on a usage-file fixture.
 - Built hint HTML and the strings the JS refresh would write both include throughput, other-agents, and the new agent lines.
 - `render_heatmap(..., unit="calls")` tooltips say `calls`, not `sessions`. Token unit uses `format_tokens`.
-- Analytics HTML contains **Agents Tokens** after **Agents Activity** when days have tokens, and omits it when they do not.
+- Analytics HTML contains **Agents Tokens** after **Agents Sessions** when days have tokens, and omits it when they do not.
 - `docs/reference/ui.md` mentions the last-activity day rule (docs assertion only if an existing docs test already covers that page; otherwise the spec review checks the prose).
 
 No new runtime dependencies. Verify with `ruff check llmwiki tests scripts` and `python3 -m pytest tests/ -q`. UI: `python3 -m llmwiki build --vault "$TMP_VAULT"` then open `$TMP_VAULT/site`.
