@@ -12,16 +12,21 @@ from __future__ import annotations
 
 import re
 from datetime import date, timedelta
+from html import escape
 
+from llmwiki.format_numbers import format_tokens
 from llmwiki.viz_heatmap import (
     CELL_SIZE,
     ROW_COUNT,
     WINDOW_DAYS,
+    activity_heatmap_div,
     cell_count_for_window,
     collect_session_counts,
     compute_quantile_thresholds,
     level_for,
     render_heatmap,
+    render_heatmap_totals,
+    token_day_counts,
     week_column_count,
     window_bounds,
 )
@@ -272,3 +277,80 @@ def test_render_heatmap_has_month_labels():
         if f">{m}<" in svg
     )
     assert month_labels_found >= 10
+
+
+# ─── #458 Slice 2: unit on cell titles; compact token values ───────────────
+# @spec: 458-tokens-per-agent
+
+
+def test_render_heatmap_calls_unit_tooltip():
+    """Cell tooltips name calls when unit is calls, not sessions."""
+    counts = {date(2026, 7, 19): 8}
+    svg = render_heatmap(
+        counts, end_date=date(2026, 7, 20), title_prefix="Wiki MCP calls", unit="calls",
+    )
+    assert "Wiki MCP calls 2026-07-19 — 8 calls" in svg
+    assert "8 sessions" not in svg
+
+
+def test_render_heatmap_token_tooltip_uses_compact_format():
+    """Token cell tooltips use compact format_tokens values, not raw integers."""
+    counts = {date(2026, 7, 19): 1_234_567}
+    svg = render_heatmap(
+        counts, end_date=date(2026, 7, 20), title_prefix="Agents Tokens", unit="tokens",
+    )
+    compact = format_tokens(1_234_567)
+    assert compact == "1.2M"
+    assert f"Agents Tokens 2026-07-19 — {compact} tokens" in svg
+    assert "1234567" not in svg
+    assert "sessions" not in svg
+
+
+def test_render_heatmap_totals_token_unit_uses_compact_values():
+    """Token heatmap totals and busiest-day counts use compact format_tokens values."""
+    counts = {date(2026, 7, 18): 400_000, date(2026, 7, 19): 1_234_567}
+    html_out = render_heatmap_totals(counts, unit="tokens")
+    assert f"{format_tokens(1_634_567)} tokens" in html_out
+    assert f"busiest 2026-07-19: {format_tokens(1_234_567)}" in html_out
+    assert "1634567" not in html_out
+    assert "1234567" not in html_out
+
+
+def test_activity_heatmap_div_forwards_unit_to_cell_tooltips():
+    """Activity cards pass the chart unit through to SVG cell tooltips."""
+    html_out = activity_heatmap_div(
+        "Wiki MCP calls", {date(2026, 7, 19): 8}, unit="calls",
+    )
+    assert "Wiki MCP calls 2026-07-19 — 8 calls" in html_out
+    assert "8 sessions" not in html_out
+
+
+def test_activity_heatmap_div_token_caption_note():
+    """Agents Tokens cards keep the 18-month label and add the last-activity day note."""
+    note = (
+        "tokens land on the session's last-activity UTC day, which can differ "
+        "from the session date used by Agents Sessions"
+    )
+    html_out = activity_heatmap_div(
+        "Agents Tokens",
+        {date(2026, 7, 19): 1_234_567},
+        unit="tokens",
+        caption_note=note,
+    )
+    assert "Agents Tokens · last 18 months" in html_out
+    assert escape(note) in html_out
+    assert "1.2M tokens" in html_out
+
+
+def test_token_day_counts_sums_agent_sums():
+    """Token day counts sum each agent's sum on that UTC day into one combined total."""
+    days = {
+        "2026-07-19": {
+            "claude_code": {"sum": 800_000},
+            "cursor_cli": {"sum": 434_567},
+        },
+        "not-a-date": {"claude_code": {"sum": 99}},
+        "2026-07-18": {"claude_code": {"sum": 0}},
+    }
+    counts = token_day_counts(days)
+    assert counts == {date(2026, 7, 19): 1_234_567}

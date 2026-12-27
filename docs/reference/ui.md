@@ -41,7 +41,7 @@ URL: `/index.html`
 Queue-first landing page. Layout:
 
 1. **Problems banner** — one red banner (`#llmwiki-problems`, `role="alert"`) at the top of **Home alerts** when anything needs attention (#374): schedule overdue, setup outdated, last sync/synth/build/run failure, and lint errors (same `[error]` gate as before). Hidden when clean; re-checked every minute while the page is open. Entries use `outcomes` in `llmwiki-state.json` (updated on full pipeline runs; browser refresh picks up changes without rebuild).
-2. **Metrics** — four cards in order: **Tokens**, **Last 7 days avg** (`s/day`, sub-line `t/day · t/s`), **Knowledge** (topic-graph **Entities · Concepts · Other**), **Payoff / page**; title links to [Analytics](#analytics).
+2. **Metrics** — four cards in order: **Tokens**, **Last 7 days avg** (`s/day`, sub-line `t/day · t/s`), **Knowledge** (topic-graph **Entities · Concepts · Other**), **Payoff / page**; title links to [Analytics](#analytics). The **Tokens** **i** hint lists each measured agent as compact amount, integer share of the headline, and `measured/known` session coverage, largest amount first (`Claude Code: 4.1B tokens (82%), 120/150 sessions`). Incomplete coverage keeps a `(since …)` date. After Tokens refresh from newer usage, the hint still shows those lines plus **Cumulative billed throughput**. The **Last 7 days avg** hint says a session’s tokens land on the UTC day of its last activity, which can differ from the session date used for `s/day`.
 3. **Pipeline state** — **Eligible sources** table (`#llmwiki-state-widget`): column widths **23% / 17% / 14% / 17% / 14% / 17%**; **Queryable** / **In site** with floating **i** hints; **Other** row **In site** = Total HTML minus summed attributed rows; each agent row shows its import freshness under the badge (`imported 2 hrs ago`, `stale · lag 9 days`, `error: can't read store`, `; disabled`; from `sync.adapters`, #422); **Last sync**, **Last synth**, **Last build** in the **Total** footer. **Operations** list (Oldest pending, Last queue run, **Synth estimate updated**). **Recent raw documents**, then **collapse sections**: **Automation** (**Maintain** refreshes the site once after summarization), not-synthesized sessions/docs, **Commands**, estimate warnings, **Linter output** (full report from `ops.last_lint_report` after any lint run).
 4. **Recent raw documents** — newest `raw/docs/` entries with title + inline source meta (compact rows).
 
@@ -119,7 +119,7 @@ Clicking a card navigates to `/projects/<slug>.html` — the project detail page
 - Project summary (auto-synthesised from sessions)
 - **Connected topics** — the topics this project co-occurs with, immediately above the session tables. Same list shape as on a [topic page](#topic-pages) (topic name · shared-session count), and each entry routes exactly as it does everywhere else: `../topics/<slug>.html` normally, `../projects/<slug>.html` for a neighbour that is itself a project. The whole section is omitted — heading included — when the project's topic node has no connections, or when the vault has too few topics for the topic graph to be used at all.
 - Sorted session table (date desc)
-- Per-project activity heatmap
+- Per-project **Agents Sessions** heatmap
 - Linked entities + concepts that appear across sessions
 - Tool-call distribution bar chart
 
@@ -307,9 +307,9 @@ Newest raw documents first, one row per logical document — the same base-slug 
 
 URL: `/analytics.html`
 
-Session analytics plus usage-led wiki value (#52). The page opens with a hero line (main sessions · sub-agent runs · projects), then the same **four-card primary row as Home**, then a **second row** of token/MCP cards. Below that, sections appear in this order:
+Session analytics plus usage-led wiki value (#52). The page opens with a hero line (main sessions · sub-agent runs · projects), then the same **four-card primary row as Home**, then a **second row** of token/MCP cards. The **Tokens** **i** hint matches Home: per-agent compact amounts, integer shares of the headline, and session coverage. Below that, sections appear in this order:
 
-1. **Activity** — ~18-month GitHub-style heatmaps: **Agents Activity** (session counts), **Wiki MCP calls**, and — when telemetry carries signal — **Session-page reads** and **Doc-page reads** split from `wiki_read_page` hits.
+1. **Activity** — ~18-month GitHub-style heatmaps: **Agents Sessions** (session counts), **Agents Tokens** (combined daily token totals; omitted when no token day is positive), **Wiki MCP calls**, and — when telemetry carries signal — **Session-page reads** and **Doc-page reads** split from `wiki_read_page` hits. Heatmap tooltips name the chart unit (`sessions`, `tokens`, `calls`, `reads`). Token tooltips and the totals line use compact numbers. A session’s tokens land on the UTC day of last activity, which can differ from the session date used by **Agents Sessions**. A token-day tooltip shows the date and compact total, not a per-agent split.
 2. **Recent activity** — last entries from `wiki/log.md` (including producer breakdown lines such as `Processed: 2 Claude · 1 Cursor`).
 3. **Projects** — filterable card grid (session counts, date range, topic chips) linking to per-project detail pages.
 4. **LLM-Wiki MCP usage** — merged value block and MCP table in one section (MCP telemetry only, not `file://` browsing): retrievals · writes · answer rate · payoff-per-page · distinct attributed projects; optional synthesis cost line; sessions vs documents corpus/read mix; top-earning pages; **Dead stock** as a shared count-badge collapsible listing every unread synthesized source (`collapse_section`); per-tool calls, items returned, and zero-hit rate. The live surface is six tools (#196); retired names in historical logs are folded into canonical rows at aggregation time — see [mcp.md](mcp.md).

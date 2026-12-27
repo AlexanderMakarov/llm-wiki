@@ -10,7 +10,12 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Added
 
+- **Tokens hint amounts and Agents Tokens heatmap (#458)** — Home and Analytics Tokens **i** hints list each measured agent’s compact token amount, integer share of the headline, and session coverage, largest amount first, and keep that text after the sidecar refresh (including **Cumulative billed throughput**). Analytics Activity shows **Agents Tokens** after **Agents Sessions** when any UTC day has tokens. Hover shows the date and compact day total. A session’s tokens land on the last-activity UTC day, which can differ from the session date used by **Agents Sessions**. The **Last 7 days avg** hint states the same rule. Heatmap tooltips name the chart unit. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#analytics), [`docs/reference/state-persistence.md`](docs/reference/state-persistence.md).
+  - *Release note:* The Tokens hint now shows how much each agent spent, and Analytics Activity charts daily token totals (#458).
+
 ### Changed
+
+- **Agents Activity heatmap renamed to Agents Sessions (#458)** — Analytics and project pages now name the session-count heatmap **Agents Sessions**, matching the **Agents Tokens** chart beside it.
 
 ### Fixed
 

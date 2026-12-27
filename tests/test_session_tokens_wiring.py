@@ -1,11 +1,18 @@
 """Wiring for Cursor usage map, usage store upsert, migrate, coverage (#325).
 
 # @spec: 328-cursor-cli-token-usage
+# @spec: 458-tokens-per-agent
 """
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import subprocess
+from html import unescape
 from pathlib import Path
+
+import pytest
 
 import llmwiki.session_tokens_usage as stu
 from llmwiki.adapters import REGISTRY, discover_all
@@ -16,10 +23,13 @@ from llmwiki.render.js import JS
 from llmwiki.session_tokens_usage import load_session_tokens, upsert_session_tokens
 from llmwiki.viz_tokens import (
     TOKEN_COVERAGE_OTHER_AGENTS_LINE,
+    TOKEN_THROUGHPUT_HINT_LINE,
     format_token_coverage_measured_known,
     render_site_token_stats,
     render_token_coverage_hint,
 )
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
 
 
 def test_cursor_normalize_attaches_mapped_usage():
@@ -265,28 +275,35 @@ def test_run_migration_invokes_discover_all(tmp_path: Path, monkeypatch):
 
 
 def test_coverage_hint_includes_measured_known_lines():
+    """Measured agent hint lines include compact amount, share, and session coverage."""
     by_agent = {
-        "claude_code": {"measured": 2, "known": 3, "totals": {}},
+        "claude_code": {"measured": 2, "known": 3, "totals": {"sum": 8_200}},
         "cursor_cli": {
             "measured": 2,
             "known": 1234,
-            "totals": {},
+            "totals": {"sum": 1_800},
             "since": "2026-10-15",
         },
     }
-    lines = format_token_coverage_measured_known(by_agent)
+    lines = format_token_coverage_measured_known(by_agent, headline_sum=10_000)
     assert lines == [
-        "- 2/3 Claude Code",
-        "- 2/1234 Cursor CLI (since 2026/10/15)",
+        "- Claude Code: 8.2K tokens (82%), 2/3 sessions",
+        "- Cursor CLI: 1.8K tokens (18%), 2/1234 sessions (since 2026/10/15)",
     ]
-    html = render_token_coverage_hint("tok", by_agent=by_agent)
+    html = render_token_coverage_hint(
+        "tok",
+        by_agent=by_agent,
+        headline_sum=10_000,
+        extra_lines=(TOKEN_THROUGHPUT_HINT_LINE,),
+    )
     assert "Measured on sessions" in html
-    assert "- 2/3 Claude Code" in html
-    assert "- 2/1234 Cursor CLI (since 2026/10/15)" in html
+    assert "- Claude Code: 8.2K tokens (82%), 2/3 sessions" in html
+    assert "- Cursor CLI: 1.8K tokens (18%), 2/1234 sessions (since 2026/10/15)" in html
     assert "with measured token usage" not in html
     # Short panel when measured rows exist — not the long agent encyclopedia.
     assert "included when usage fields are present" not in html
     assert TOKEN_COVERAGE_OTHER_AGENTS_LINE in html
+    assert TOKEN_THROUGHPUT_HINT_LINE in html
 
 
 def test_site_stats_prefer_usage_file_totals(tmp_path: Path):
@@ -318,9 +335,79 @@ def test_page_foot_loads_session_tokens_sidecar():
 
 
 def test_viewer_js_refreshes_tokens_from_sidecar():
+    """The viewer rewrites the Tokens card from the session-tokens sidecar."""
     assert "LLMWIKI_SESSION_TOKENS" in JS
     assert "[data-llmwiki-tokens-card]" in JS
     assert "refreshTokensFromSidecar" in JS
+
+
+def _tokens_refresh_iife() -> str:
+    """The sidecar Tokens refresh IIFE from the emitted viewer script."""
+    start = JS.index("var OTHER_LINE =")
+    fn_start = JS.rfind("(function () {", 0, start)
+    end = JS.index("})();", start)
+    return JS[fn_start : end + len("})();")]
+
+
+@needs_node
+def test_viewer_refresh_rewrites_hint_with_amounts_and_throughput(tmp_path: Path):
+    """After the Tokens card refreshes from the sidecar, the hint matches the built hint line for line."""
+    usage = {
+        "totals": {"sum": 10_000},
+        "by_agent": {
+            "claude_code": {"measured": 2, "known": 3, "totals": {"sum": 1_800}},
+            "cursor_cli": {
+                "measured": 2,
+                "known": 1234,
+                "totals": {"sum": 8_200},
+                "since": "2026-10-15",
+            },
+        },
+    }
+    script = tmp_path / "refresh-tokens.js"
+    script.write_text(
+        "\n".join(
+            [
+                "var hintBtn = { attrs: {}, setAttribute: function (k, v) { this.attrs[k] = String(v); } };",
+                "var valueEl = { textContent: '' };",
+                "var subEl = { textContent: '' };",
+                "var card = {",
+                "  querySelector: function (sel) {",
+                "    if (sel.indexOf('token-stat-value') >= 0) return valueEl;",
+                "    if (sel.indexOf('token-stat-sub') >= 0) return subEl;",
+                "    if (sel.indexOf('metric-tokens-coverage') >= 0) return hintBtn;",
+                "    return null;",
+                "  }",
+                "};",
+                "var document = {",
+                "  querySelector: function (sel) {",
+                "    return sel === '[data-llmwiki-tokens-card]' ? card : null;",
+                "  },",
+                "  addEventListener: function (name, fn) { if (name === 'DOMContentLoaded') fn(); }",
+                "};",
+                "var window = { LLMWIKI_SESSION_TOKENS: " + json.dumps(usage) + " };",
+                _tokens_refresh_iife(),
+                "console.log(JSON.stringify({hint: hintBtn.attrs['data-hint-html'] || '', value: valueEl.textContent}));",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        ["node", str(script)], capture_output=True, text=True, check=True
+    )
+    payload = json.loads(proc.stdout)
+    hint = payload["hint"]
+    built = render_site_token_stats({}, session_tokens_usage=usage)
+    built_hint = unescape(re.search(r'data-hint-html="([^"]+)"', built).group(1))
+    assert payload["value"] == "10.0K"
+    assert hint == built_hint
+    assert re.findall(r'<span class="token-coverage-line">(.*?)</span>', hint) == [
+        "Measured on sessions",
+        "- Cursor CLI: 8.2K tokens (82%), 2/1234 sessions (since 2026/10/15)",
+        "- Claude Code: 1.8K tokens (18%), 2/3 sessions",
+        TOKEN_COVERAGE_OTHER_AGENTS_LINE,
+        TOKEN_THROUGHPUT_HINT_LINE,
+    ]
 
 
 def _write_raw_sessions(sessions: Path, n: int) -> None:

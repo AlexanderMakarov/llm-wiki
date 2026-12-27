@@ -42,6 +42,8 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
 
+from llmwiki.format_numbers import format_tokens
+
 # ─── layout constants ─────────────────────────────────────────────────────
 
 # Cell + gap sizes follow GitHub's contribution graph almost exactly. Tweaking
@@ -202,16 +204,33 @@ def level_for(count: int, thresholds: list[int]) -> int:
 # ─── SVG render ───────────────────────────────────────────────────────────
 
 
+def _heatmap_number(count: int, unit: str) -> str:
+    """Format a heatmap count: compact for tokens, raw otherwise."""
+    return format_tokens(count) if unit == "tokens" else str(count)
+
+
+def _heatmap_count_text(count: int, unit: str) -> str:
+    """Format a heatmap count and unit for cell tooltips."""
+    shown = _heatmap_number(count, unit)
+    if unit == "sessions":
+        noun = "session" if count == 1 else "sessions"
+    else:
+        noun = unit
+    return f"{shown} {noun}"
+
+
 def render_heatmap(
     counts: dict[date, int],
     end_date: date | None = None,
     title_prefix: str = "Activity",
+    unit: str = "sessions",
 ) -> str:
     """Return a self-contained SVG string for the rolling activity heatmap.
 
     ``counts`` is the output of ``collect_session_counts``. ``end_date``
     defaults to today (UTC). ``title_prefix`` is used in the a11y label and
-    in the per-cell tooltips.
+    in the per-cell tooltips. ``unit`` names the cell quantity; only
+    ``sessions`` is singularized.
     """
     if end_date is None:
         end_date = datetime.now(UTC).date()
@@ -282,7 +301,7 @@ def render_heatmap(
             y = TOP_PAD + row * (CELL_SIZE + CELL_GAP)
             tip = (
                 f"{title_prefix} {d.isoformat()} — "
-                f"{count} session{'s' if count != 1 else ''}"
+                f"{_heatmap_count_text(count, unit)}"
             )
             parts.append(
                 f'<rect class="l{lvl}" x="{x}" y="{y}" '
@@ -309,10 +328,12 @@ def render_heatmap_totals(
     if total == 0:
         return f'<p class="heatmap-totals muted">0 {html.escape(unit)}</p>'
     busiest_day, busiest_count = max(counts.items(), key=lambda kv: kv[1])
+    shown_total = _heatmap_number(total, unit)
+    shown_busiest = _heatmap_number(busiest_count, unit)
     return (
         f'<p class="heatmap-totals muted">'
-        f'{total} {html.escape(unit)} · busiest {busiest_day.isoformat()}: '
-        f'{busiest_count}'
+        f'{shown_total} {html.escape(unit)} · busiest {busiest_day.isoformat()}: '
+        f'{shown_busiest}'
         f'</p>'
     )
 
@@ -331,6 +352,31 @@ def day_int_counts(
     return {k: v for k, v in out.items() if v}
 
 
+def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
+    """Sum ``days[YYYY-MM-DD][agent].sum`` into daily token totals."""
+    out: dict[date, int] = {}
+    if not isinstance(days, Mapping):
+        return out
+    for day, agents in days.items():
+        try:
+            parsed = date.fromisoformat(str(day)[:10])
+        except ValueError:
+            continue
+        if not isinstance(agents, Mapping):
+            continue
+        total = 0
+        for row in agents.values():
+            if not isinstance(row, Mapping):
+                continue
+            try:
+                total += int(row.get("sum") or 0)
+            except (TypeError, ValueError):
+                continue
+        if total > 0:
+            out[parsed] = total
+    return out
+
+
 def mcp_day_has_signal(mcp_days: dict[str, dict] | None, field: str) -> bool:
     """True when any day bucket has a positive value for ``field``."""
     for b in (mcp_days or {}).values():
@@ -340,15 +386,26 @@ def mcp_day_has_signal(mcp_days: dict[str, dict] | None, field: str) -> bool:
 
 
 def activity_heatmap_div(
-    label: str, counts: dict[date, int], *, unit: str,
+    label: str,
+    counts: dict[date, int],
+    *,
+    unit: str,
+    caption_note: str | None = None,
 ) -> str:
     """One Activity-section heatmap card (label + SVG + totals line)."""
-    svg = render_heatmap(counts, title_prefix=label)
+    svg = render_heatmap(counts, title_prefix=label, unit=unit)
     totals = render_heatmap_totals(counts, unit=unit)
+    note = ""
+    if caption_note:
+        note = (
+            f'      <div class="heatmap-label muted">'
+            f'{html.escape(caption_note)}</div>\n'
+        )
     return (
         f'    <div class="activity-heatmap">\n'
         f'      <div class="heatmap-label muted">'
         f'{html.escape(label)} · {WINDOW_LABEL}</div>\n'
+        f'{note}'
         f'      {svg}\n'
         f'      {totals}\n'
         f'    </div>'
