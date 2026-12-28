@@ -3,7 +3,8 @@
 > Status: shipped in v1.2.0 (#52). Optional frontmatter field
 > `cache_tier: L1|L2|L3|L4` records how eagerly an agent should load the
 > page. `/wiki-query` does not preload pages: it searches first and opens
-> the best matches. Today only lint reads the field.
+> the best matches. No command or lint rule acts on the
+> field today; it is a note for agents and people.
 
 ## Why
 
@@ -48,18 +49,6 @@ last_updated: 2026-04-19
 4. For each `[[wikilink]]` resolved during the answer, read the target
    page if its tier is L3 or lower. (L4 pages are skipped unless the
    user explicitly names them in the query.)
-
-## Lint helpers (`/wiki-lint`)
-
-The `cache_tier_consistency` rule catches:
-
-- **Wasted preload** — L1 page with 0 inbound links
-- **Archived but hot** — L4 page with ≥ 3 inbound links
-- **Tier/status mismatch** — page with `status: archived` but
-  `cache_tier != L4`
-- **Invalid tier** — frontmatter value that isn't one of `L1 / L2 / L3 / L4`
-- **L1 pool too big** — sum of L1 page bodies exceeds the 5 k token
-  budget
 
 ## Tradeoffs — how to choose
 

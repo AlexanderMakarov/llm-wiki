@@ -18,7 +18,7 @@ python3 scripts/agent_eval/run.py --save NAME           # full paid run, saved
 
 `--rehearse` runs the real CLI against a local stand-in model (`stand_in_model.py`). It proves the wiring and the isolation, not the wording. `--help` lists the other options.
 
-`--save NAME` writes `results/<UTC date>-NAME.json` and a readable `.md`. Paths, account names, host names, and session ids are removed. Read both files before you commit them. A run stopped by the budget is saved as partial.
+`--save NAME` writes `results/<UTC date>-NAME.json` and a readable `.md`. Paths, account names, host names, and session ids are removed. Read both files before you commit them. A run stopped by the budget is saved as partial. The commits named in a result can disappear when a branch is rebased or squashed; the compared texts are in the file.
 
 Finish wording edits before you start: the package is copied once, at the start.
 
@@ -52,6 +52,7 @@ On Sonnet the first run of a prompt costs about $0.04 and a repeat about $0.02, 
 
 - Claude Code cuts a very large search result to a short preview or an error. A page counts as found only if the part the model received lists it. Outside the test an agent can open the saved full result; here that is denied, because the file is in the home directory.
 - A clean project has no competing skills and no long history, so scores are higher than in real work. Compare old with new, not with real usage.
+- "Found" means the page is somewhere in the results, not that it ranks first or was opened. The demo vault is small, so this says little about search quality in a large one.
 - Twenty prompts show a large change, not a small one.
 - Only Claude Code is driven.
 - Runs stop once the outcome is clear, so the quality of the final answer is not measured.

@@ -18,7 +18,7 @@ Finding of the spike in [#394](https://github.com/AlexanderMakarov/llm-wiki/issu
 | - the prompt names llmwiki | 100% | 100% |
 | Should not look | 0% | 0% |
 
-The whole gain comes from two of the ten recall prompts, which went from never to always. No prompt got worse. Every run that looked found the right page.
+The whole gain comes from two of the ten recall prompts, which went from never to always. No prompt got worse. The right page was in the results of every run that looked.
 
 ## Hypotheses
 
@@ -57,7 +57,7 @@ Memex puts its effort into searching well after the agent decides to look. It ha
 
 ## Blank search calls
 
-In 31% of the test runs that looked, with either wording, a `wiki_search` call named nothing to search for. The agent calls the tool before Claude Code has loaded its parameters. In a separate check this happened in half of the runs with deferred tools, and in none with the tools loaded up front.
+In 31% of the test runs that looked, with either wording, a `wiki_search` call named nothing to search for. The agent calls the tool before Claude Code has loaded its parameters. In a [separate check](../../scripts/agent_eval/results/2026-12-28-blank-search-check.json) this happened in half of the runs with deferred tools, and in none with the tools loaded up front.
 
 The server rejects the call, Claude Code answers with the parameters, and the next search worked every time. The cost is one wasted call. Loading the tools up front would add tokens to every session, so nothing was changed.
 
@@ -65,6 +65,7 @@ The server rejects the call, Claude Code answers with the parameters, and the ne
 
 - The real-use figures come from simple word matching on one machine. They show scale, not exact rates.
 - The test project is clean and small. Compare old with new, not with real use.
+- The demo vault is small, and most searches used a project name. The right page was one of 3 to 19 listed. In a large vault a project name matches far more pages, so the test says little about search quality.
 - One model and one client. Cursor and Codex get the same skill, untested.
 - The near-misses hold little ordinary coding, so needless searches while coding are not well covered.
 - Runs stop once the page is found, so answers were not scored. In a few full runs, answers used the page but often did not name it unless the skill was loaded.

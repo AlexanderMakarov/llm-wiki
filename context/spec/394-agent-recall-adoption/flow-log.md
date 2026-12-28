@@ -55,4 +55,12 @@ The user declined another wording round: commit the findings, review, open the P
 
 ## verify
 
-Criteria met, except three marked in `functional-spec.md`: lookups without a hint reach 50%, page citations are unreliable when the agent skips the skill, and the follow-up issue comes after the PR. The user replaced the smoke confirm with the test results. Next: local review.
+Criteria met, except three marked in `functional-spec.md`: lookups without a hint reach 50%, page citations are unreliable when the agent skips the skill, and the follow-up issue comes after the PR. The user replaced the smoke confirm with the test results.
+
+## local-review
+
+Review file (gitignored): `context/spec/394-agent-recall-adoption/review.md`. Verdict: Comment. 0 blockers, 7 nits. Keep/drop: the user kept all; all applied. The main one: `/wiki-query` now resolves the vault before it writes.
+
+## commit-push
+
+Issue link: `Closes #394`. The issue asks for the written finding, a PR for the skill change, and the rewrite-or-new note; all are here. The follow-up issue is filed right after the PR, as the user asked. Next: open the PR and wait for CI.

@@ -1,7 +1,7 @@
 # Functional Specification: Agents recall past work without being told to
 
 - **Roadmap Item:** GitHub issue [#394](https://github.com/AlexanderMakarov/llm-wiki/issues/394) — spike: why agents rarely use llmwiki MCP/skills (adoption, not just IR)
-- **Status:** Completed
+- **Status:** Completed, with exceptions noted in 2.2 and 2.4
 - **Author:** Alexander Makarov
 
 ---

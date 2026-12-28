@@ -112,9 +112,11 @@ def test_installed_recall_skill_searches_with_tools_and_never_logs(tmp_path: Pat
     for text in (skill, command):
         assert "wiki_search" in text
         assert "wiki_read_page" in text
-        assert "wiki/syntheses/<slug>.md" in text
+        assert "`<vault>/wiki/syntheses/<slug>.md`" in text
+        assert "resolve the vault" in text
+        assert "Never create `wiki/` in the current project" in text
     assert "log.md" not in skill
-    assert "Append to `wiki/log.md`" in command
+    assert "Append to `<vault>/wiki/log.md`" in command
     assert "## [YYYY-MM-DD] query | <short question>" in command
 
 

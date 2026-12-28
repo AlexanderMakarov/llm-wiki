@@ -131,9 +131,9 @@ Reuse #390 and #392. File new issues only for recommendations no open issue cove
 
 ## 4. Testing Strategy
 
-- `pytest`, without calling an AI: the shipped skill names the search and read tools and has no log step; `/wiki-query` still logs; the prompt set has both groups at the required size and never names the wiki.
+- `pytest`, without calling an AI: the shipped skill names the search and read tools and has no log step; `/wiki-query` still logs; the prompt set has both groups at the required size.
 - `pytest` for the script with a fake `claude`: trigger detection, errors kept apart from misses, and the server bound to the temporary vault.
 - `pytest` for the server: a missed phrase returns the hint, a missed single word does not, and JSON output is unchanged; both tools are marked read-only.
 - One real trigger test, old against new, three runs per prompt.
-- One end-to-end check on the temporary vault: a question it can answer is answered with a page named, a question it cannot answer is reported as not found, and no vault file changes.
+- One end-to-end check on the temporary vault: a question it can answer is answered with a page named, a question it cannot answer is reported as not found, and no vault file changes. **Not done:** the paid runs stop when the page is found. Left for the follow-up issue.
 - `ruff`, full `pytest`, and the agent-kit Markdown lint that CI runs.

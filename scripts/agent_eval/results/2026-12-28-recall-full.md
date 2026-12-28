@@ -1,5 +1,7 @@
 # recall, 2026-12-28
 
+> The branch was rebased after this run. `101cbc75ff0b` is `f02654944` on the branch of #394, with the same skill and tool texts.
+
 - Model: sonnet (claude-sonnet-5-6)
 - Claude Code: 2.1.358 (Claude Code)
 - Old: `origin/main` at `31f33c956d28`

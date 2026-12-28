@@ -26,4 +26,4 @@ The user's wiki holds their earlier decisions, fixes, preferences, and sessions 
 
 ## Save only on request
 
-A lookup changes nothing in the vault. If the answer is worth keeping, ask first. Only after the user agrees, write `wiki/syntheses/<slug>.md` in the vault with `type: synthesis`, `title`, and `sources` in the frontmatter, then `## Answer` and `## Sources consulted`.
+A lookup changes nothing in the vault. If the answer is worth keeping, ask first. Only after the user agrees, resolve the vault as the `llmwiki-sync` skill describes and write `<vault>/wiki/syntheses/<slug>.md` with `type: synthesis`, `title`, and `sources` in the frontmatter, then `## Answer` and `## Sources consulted`. If no vault resolves, say so and write nothing. Never create `wiki/` in the current project.
