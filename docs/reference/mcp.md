@@ -25,7 +25,9 @@ Dispatch is controlled by `mode` (or by supplying `question` alone, which implie
 
 ### `mode=match` (default)
 
-Literal substring search over wiki pages (and optionally `raw/sessions/`).
+Literal substring search over wiki pages (and optionally `raw/sessions/`). One distinctive word works best: a phrase matches only word for word. When a phrase of several words finds nothing, the `text` result says so and suggests one word from it; `json` output has no such line.
+
+`wiki_search` and `wiki_read_page` are marked read-only (`annotations.readOnlyHint`).
 
 | Argument | Required | Description |
 |---|---|---|

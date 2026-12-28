@@ -1,7 +1,7 @@
 # Technical Specification: Agents recall past work without being told to
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---

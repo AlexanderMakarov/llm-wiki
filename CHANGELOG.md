@@ -20,6 +20,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 - **Agents Activity heatmap renamed to Agents Sessions (#458)** — Analytics and project pages now name the session-count heatmap **Agents Sessions**, matching the **Agents Tokens** chart beside it.
 
+- **Agents check your past work more often (#394)** — the `llmwiki-query` skill and the `wiki_search` / `wiki_read_page` descriptions now tell an agent to look when the right answer may depend on an earlier decision, fix, or preference, even if you do not name the wiki. In a test on the demo vault agents looked in 70% of the runs where they should, up from 50%, and never when they should not. The skill now uses the MCP tools instead of reading vault files, and it no longer adds a line to `wiki/log.md`; `/wiki-query` still does. When a phrase finds nothing, `wiki_search` suggests one distinctive word. Both tools are marked read-only. Finding: [`docs/maintainers/AGENT-RECALL.md`](docs/maintainers/AGENT-RECALL.md). Maintainers can compare two wordings with [`scripts/agent_eval/`](scripts/agent_eval/README.md).
+  - *Release note:* Agents now look in your wiki more often without being told to. Re-run `llmwiki install-agent-kit --dest PATH` to get the new skill (#394).
+
 ### Fixed
 
 - **Ollama's reported backend name matches its config key (#379)** — CLI output, doctor diagnostics, synth summaries and Home failure messages use `ollama` instead of the Python class name.

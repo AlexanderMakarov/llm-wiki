@@ -153,7 +153,7 @@ last_updated: YYYY-MM-DD
 
 Triggered by `/wiki-query <question>`.
 
-1. Read `wiki/index.md` and `wiki/overview.md` to identify relevant pages.
+1. Search with the MCP tool `wiki_search`, using one distinctive word, and open the best pages with `wiki_read_page`. Without the MCP tools, read `wiki/index.md` and `wiki/overview.md` to identify relevant pages, and follow steps 2 and 3.
 2. **(v0.5, #60) Before descending into a folder, read its `_context.md`** if one exists (e.g. `wiki/entities/_context.md`, `wiki/concepts/_context.md`). The context file is a one- or two-paragraph description of what lives in that folder — use it to decide whether the folder is worth walking into for the current query, and which of its pages to read in full versus skip. This saves context tokens on every deep query.
 3. Use Read on the matching pages.
 4. Synthesise an answer with inline `[[wikilink]]` citations.

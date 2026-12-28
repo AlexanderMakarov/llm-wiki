@@ -39,7 +39,7 @@ User accepted `functional-spec.md`. Decisions:
 
 User accepted `technical-considerations.md`, the changed retry rule, and the test on Sonnet with a $6 limit. `tasks.md`: four slices. The prompt set and the new wording have separate authors, so neither is fitted to the other. Next: implement.
 
-## implement (in progress)
+## implement
 
 User review of the first drafts, applied:
 
@@ -50,3 +50,9 @@ User review of the first drafts, applied:
 - Paid runs, each approved by the user: first pass (40 runs), three checks of the blank search calls (18 runs), full test (120 runs). Results are in `scripts/agent_eval/results/`.
 - Full test on Sonnet: agents looked in the wiki in 50% of the recall runs with the old wording and 70% with the new. No lookups on near-misses with either.
 - Blank search calls: the agent calls `wiki_search` before Claude Code has loaded its parameters. Seen in 3 of 6 runs with deferred tools, in 0 of 6 with tools loaded up front, and in 0 of 6 with a direct request to search. The server rejects the call, and every agent then searched correctly. It happens with both wordings.
+
+The user declined another wording round: commit the findings, review, open the PR, then file one issue with ideas for later. Written: `docs/maintainers/AGENT-RECALL.md`, reference docs, `CHANGELOG.md`.
+
+## verify
+
+Criteria met, except three marked in `functional-spec.md`: lookups without a hint reach 50%, page citations are unreliable when the agent skips the skill, and the follow-up issue comes after the PR. The user replaced the smoke confirm with the test results. Next: local review.

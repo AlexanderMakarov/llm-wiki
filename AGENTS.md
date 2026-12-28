@@ -96,8 +96,8 @@ Triggered when the user says "ingest this", "sync the wiki", or runs `/wiki-sync
 
 Triggered by `/wiki-query <question>`:
 
-1. Read `wiki/index.md` and `wiki/overview.md`.
-2. Read the pages most relevant to the question.
+1. Search with the MCP tool `wiki_search`, using one distinctive word. Without the MCP tools, start from `wiki/index.md` and `wiki/overview.md`.
+2. Read the best one to three pages.
 3. Synthesise an answer with `[[wikilink]]` citations.
 4. If the answer is substantial, ask if it should be saved to `wiki/syntheses/<slug>.md`.
 5. Append to `wiki/log.md`: `## [YYYY-MM-DD] query | <question>`.

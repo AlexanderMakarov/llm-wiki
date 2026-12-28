@@ -1,13 +1,13 @@
 # Cache tiers — load-priority frontmatter
 
 > Status: shipped in v1.2.0 (#52). Optional frontmatter field
-> `cache_tier: L1|L2|L3|L4` tells `/wiki-query` how eagerly to load the
-> page during context build.
+> `cache_tier: L1|L2|L3|L4` records how eagerly an agent should load the
+> page. `/wiki-query` does not preload pages: it searches first and opens
+> the best matches. Today only lint reads the field.
 
 ## Why
 
-Today `/wiki-query` reads `wiki/index.md` + `wiki/overview.md` eagerly,
-then reads candidate pages on-demand. There's no way to tell the LLM
+Without the field there's no way to tell an agent that loads the wiki as context
 "this entity is hot — always preload it" vs "this one is archival —
 skip unless directly named."
 
@@ -18,7 +18,7 @@ don't opt in.
 
 | Tier | Meaning | When loaded | Recommended for | Soft budget |
 |---|---|---|---|---|
-| **L1** | Always loaded | Read in full for every `/wiki-query` | index, overview, hints, CRITICAL_FACTS, 1–2 most-referenced entities | ≤ 5 k tokens combined |
+| **L1** | Always loaded | Read in full at the start | index, overview, hints, CRITICAL_FACTS, 1–2 most-referenced entities | ≤ 5 k tokens combined |
 | **L2** | Summary pre-load | First `## Summary` section pre-loaded; body on demand | Active projects, hot entities | ≤ 20 k tokens combined |
 | **L3** | On-demand *(default)* | Loaded only when another page links to it | The vast majority of pages | — |
 | **L4** | Archive | Never loaded unless explicitly named | Deprecated entities, old sessions, `status: archived` pages | — |
@@ -39,9 +39,9 @@ last_updated: 2026-04-19
 ---
 ```
 
-## How `/wiki-query` uses it
+## How an agent that preloads context should use it
 
-1. Read `wiki/index.md` + `wiki/overview.md` (same as before — these
+1. Read `wiki/index.md` + `wiki/overview.md` (these
    are implicitly L1 whether they carry the field or not).
 2. Read every page with `cache_tier: L1` in full.
 3. Read the `## Summary` section of every page with `cache_tier: L2`.
@@ -67,7 +67,7 @@ The `cache_tier_consistency` rule catches:
   discovery speed. If you promote 50 pages to L1 you've blown 30 k
   tokens every query.
 - **Default L3 is the right answer for most pages.** Only promote a
-  page to L1 or L2 once you've observed `/wiki-query` walking to it
+  page to L1 or L2 once you've observed agents opening it
   repeatedly.
 - **Demote rather than delete.** When a page stops being relevant, tag
   it L4 instead of archiving — you keep history searchable for
