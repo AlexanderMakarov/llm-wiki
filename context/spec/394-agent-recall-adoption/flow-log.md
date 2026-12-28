@@ -38,3 +38,13 @@ User accepted `functional-spec.md`. Decisions:
 - Test cost: repeats share the prompt cache, runs stop early, one tuning round, $6 limit. More rounds need a new approval.
 
 User accepted `technical-considerations.md`, the changed retry rule, and the test on Sonnet with a $6 limit. `tasks.md`: four slices. The prompt set and the new wording have separate authors, so neither is fitted to the other. Next: implement.
+
+## implement (in progress)
+
+User review of the first drafts, applied:
+
+- The test runs on the committed demo vault. Near-misses are real requests; recall prompts keep the user's phrasing but ask about the demo's invented projects. Nothing about a real machine or server is kept.
+- The harness is reusable and committed in `scripts/agent_eval/`, with saved results.
+- No training/validation split. The test checks whether the agent looks, with which words, and whether it finds the page.
+- The skill description is the user's own text.
+- The paid test waits for the user's approval.

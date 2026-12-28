@@ -53,9 +53,9 @@ This work explains the cause, rewrites the existing recall skill, and tests whet
 
 - **As a** maintainer, **I want** a small test of when the skill fires, **so that** later wording changes are measured, not guessed.
   - **Acceptance Criteria:**
-    - [ ] The test has at least 10 questions that should lead to a wiki search and at least 10 that should not. None names the wiki. All are invented. The second group holds near-misses: requests that sound like past work but do not need it.
-    - [ ] When I run one command, I see how the old and new wording score on both groups.
-    - [ ] The new wording triggers a search on more of the first group than the old, and wrongly on at most 1 in 10 of the second. This is judged on questions that were not used to tune the wording. If it does not, the finding says so and names the next lever.
+    - [ ] The test has at least 10 questions that should lead to a wiki search and at least 10 that should not. The second group holds real requests, anonymized. The first keeps real phrasing but asks about the invented projects of the demo vault. At least half of the first group gives no hint that past work matters. At most one question in each group names the wiki.
+    - [ ] When I run one command, I see how often the old and new wording looked in the wiki, which words were searched, and whether the search found the right page.
+    - [ ] The new wording triggers a search on more of the first group than the old, and wrongly on at most 1 in 10 of the second. If it does not, the finding says so and names the next lever.
     - [ ] The test runs only when a maintainer starts it, because it spends AI tokens. It never touches the real vault.
 
 ### 2.4 Follow-up work

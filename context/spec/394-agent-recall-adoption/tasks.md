@@ -1,7 +1,7 @@
 # Tasks — #394 Agents recall past work without being told to
 
 - [ ] **Slice 1: A maintainer can measure when the skill fires**
-  - [ ] Add `scripts/eval_recall_trigger.py`, `scripts/eval_recall_prompts.json`, and tests with a fake `claude`. The author does not see the new wording. **[Agent: python-development:python-pro]**
+  - [ ] Add `scripts/agent_eval/run.py`, `scripts/agent_eval/prompts/recall.json`, and tests with a fake `claude`. The author does not see the new wording. **[Agent: python-development:python-pro]**
 - [ ] **Slice 2: The recall skill uses the wiki tools and triggers on intent**
   - [ ] Rewrite `llmwiki-query`, update `/wiki-query`, and update the `wiki_search` / `wiki_read_page` definitions and the missed-phrase hint, with tests. The author does not see the prompts. **[Agent: general-purpose]**
   - [ ] Run the trigger test, old against new, Sonnet, three repeats, $6 limit. **[Agent: main context]**

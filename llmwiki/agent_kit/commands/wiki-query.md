@@ -4,9 +4,9 @@ Usage: /wiki-query <your question>
 
 `$ARGUMENTS` is the natural-language question. Follow this **Query Workflow**:
 
-1. Read `wiki/index.md` and `wiki/overview.md` to identify the most relevant pages.
-2. Read those pages using the Read tool.
-3. Synthesise an answer with inline `[[wikilink]]` citations. Quote directly from source pages when helpful.
+1. Call `wiki_search` with `term` set to one distinctive word from the question. If the tools are listed by name only, load them first. If a phrase of several words finds nothing, search once more with its most distinctive word. If a single word finds nothing, stop and say the wiki has nothing on this.
+2. Open the best one to three pages with `wiki_read_page`. Only without these MCP tools, resolve the vault as the `llmwiki-sync` skill describes, then search and read the files under its `wiki/`.
+3. Synthesise an answer with inline `[[wikilink]]` citations. Quote directly from source pages when helpful. Never invent a page, and mark general knowledge as such.
 4. If your answer is substantial (3+ paragraphs), ask the user whether to save it to `wiki/syntheses/<slug>.md`.
 5. If the user approves, write the synthesis page using this format:
    ```markdown
@@ -27,4 +27,4 @@ Usage: /wiki-query <your question>
    - [[source-1]]
    - [[source-2]]
    ```
-6. Append to `wiki/log.md`: `## [YYYY-MM-DD] query | <short question>`
+6. Append to `wiki/log.md`, also when nothing was found: `## [YYYY-MM-DD] query | <short question>`

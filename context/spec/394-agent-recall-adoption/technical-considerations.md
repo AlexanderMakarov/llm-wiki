@@ -17,7 +17,7 @@ Rewrite one Markdown skill, add one maintainer script that measures when it fire
 ### Skill: `llmwiki/agent_kit/skills/llmwiki-query/SKILL.md`
 
 - **Name:** unchanged, so `install-agent-kit` replaces the old file. A copy the user edited is kept as `.bak`, as today.
-- **Description:** follows the [Agent Skills guide](https://agentskills.io/skill-creation/optimizing-descriptions): imperative ("Use this skill when…"), about what the user wants and not how the skill works, and explicit that it applies even when the user does not name the wiki. It names the boundary: general knowledge and self-contained tasks. Length stays within 20% of today's, far below the 1024-character limit.
+- **Description:** the user's own text. It triggers when llmwiki is named as a source, or when the answer may depend on past work with agents. It skips general knowledge and self-contained tasks. It is shorter than today's.
 - **Search:** `wiki_search` with one distinctive word. If the agent searched a phrase and it missed, it tries the most distinctive word once. If a single word missed, it stops. No synonyms, no `mode=extract` step.
 - **Read:** `wiki_read_page` on the best one to three pages.
 - **Deferred tools:** if the client lists the tools by name only, load them first.
@@ -55,14 +55,15 @@ Follows the [MCP tool guide](https://modelcontextprotocol.info/docs/tutorials/wr
 
 The names already follow the guide (`wiki_` plus a verb), so they stay. The other four tools are out of scope.
 
-### Trigger test: `scripts/eval_recall_trigger.py`
+### Trigger test: `scripts/agent_eval/run.py`
 
-Prompts live in `scripts/eval_recall_prompts.json`: 10 `recall: true` and 10 `recall: false`, all invented. The first group varies wording, length, and explicitness, and includes work tasks where the need for recall is not obvious. The second group is near-misses, such as "remember to run the tests" or "what did this commit change". A fixed 60/40 split marks each prompt `train` or `validation`, balanced between the groups.
+Prompts live in `scripts/agent_eval/prompts/recall.json`: 10 that should lead to a search and 10 that should not. The ten near-misses are the user's real requests. The ten recall prompts keep the user's real phrasing but ask about the invented projects of the demo vault. Six of the recall prompts give no hint of past work, three do, and one names llmwiki. All prompts serve one purpose: to check whether the agent looks, and how well it searches.
+
+The temporary vault is a copy of the tracked `wiki/` and `raw/` files of the repository's demo vault, `demo/`. Each recall prompt lists the demo pages that answer it, as patterns, because demo file names carry dates that change with each release.
 
 | Option | Meaning |
 |---|---|
 | `--baseline REF` | Git ref for the old wording. Default `origin/main`. |
-| `--split NAME` | `train`, `validation`, or `all`. Default `all`. |
 | `--runs N` | Repeats per prompt. Default 3. |
 | `--workers N` | Parallel runs. Default 6. |
 | `--model NAME` | Default `sonnet`. |
@@ -70,12 +71,17 @@ Prompts live in `scripts/eval_recall_prompts.json`: 10 `recall: true` and 10 `re
 
 Each run:
 
-1. Uses a temporary project holding only the skill version under test, and a tiny invented vault. All runs of one version share it, so they share the prompt cache.
+1. Uses a temporary project holding only the skill version under test, and a copy of the demo vault. All runs of one version share it, so they share the prompt cache.
 2. Starts `claude -p` with project settings only, only the llmwiki server, no session saved, a spending cap, and no shell, edit, or web tools.
 3. Binds the server to the temporary vault explicitly, so `config.json` and the real vault are never read. Telemetry is off.
-4. Counts a trigger when the agent calls the skill, `wiki_search`, or `wiki_read_page`, and notes which came first. It stops the run there, or after three other tool calls, which counts as no trigger.
+4. Records whether the agent looked: a call to the skill, `wiki_search`, or `wiki_read_page`.
+5. For the first group, also records the search words and whether an expected page came back. It stops once the page is found, after three searches without it, or after three other tool calls. A prompt of the second group stops at the first lookup.
 
-A failed or timed-out run is reported as an error, never as "did not trigger". A prompt passes when it triggers in at least half its runs, or in fewer than half for a near-miss. Output is one table: old and new, pass percentage per group and split. The script is not in CI or the wheel.
+A failed or timed-out run is an error, never "did not look". So is a run that loaded any plugin or MCP server of the user. The output compares old and new: share of runs that looked, share of those that found the page, and the search words per prompt. The script is not in CI or the wheel.
+
+### What the agent sees
+
+The request Claude Code sends was captured with a local stand-in server. With project settings only, one explicit MCP server, and auto-memory off, it holds no user plugins, skills, MCP servers, or `CLAUDE.md`. Claude Code's built-in skills stay, as in real use.
 
 ### Cost
 
@@ -89,11 +95,11 @@ Claude Code caches the prompt by itself. Three measured Sonnet runs in one share
 
 So the script finishes the first repeat of a prompt, then starts its other repeats in parallel. Different prompts run in parallel too. Only the input is cached; every repeat still produces its own answer.
 
-The test is 120 runs, about $3.50 at these rates before the savings from stopping early. The script adds up token use from every run, including stopped ones, and starts no new run once the total reaches `--max-usd` (default 6).
+The test is 120 runs, about $3.50 at these rates. Stopping early lowers that; following a search to its result raises it. The script adds up token use from every run, including stopped ones, and starts no new run once the total reaches `--max-usd` (default 6).
 
-### Tuning the description
+### If the result falls short
 
-Measure the old wording and the first new wording on both splits. If the new one falls short, stop and ask the user before another round. Later rounds use `train` failures only, fix the kind of request, and never copy its words. The round with the best `validation` result wins.
+Stop and show the user. Another round needs a new approval.
 
 The old side is measured with the old tool descriptions as well, so the comparison covers what a user gets by upgrading.
 
@@ -115,7 +121,7 @@ Reuse #390 and #392. File new issues only for recommendations no open issue cove
 
 - **Over-triggering:** a broader description could search on unrelated tasks. The second prompt group measures it.
 - **Clean-room bias:** a temporary project has few competing skills and no long history, so scores will be higher than in real work. The page says so and compares old with new, not with real usage.
-- **Small sample:** eight validation prompts show a large change, not a small one. The page says so.
+- **Small sample:** 20 prompts show a large change, not a small one. The page says so.
 - **Client support:** the server speaks an older protocol revision that predates tool annotations. Clients that do not know the field ignore it.
 - **No gain:** if the old wording already scores as high, the page reports that and names the next lever.
 - **Other agents:** the test drives Claude Code only. Cursor and Codex get the same skill, untested.

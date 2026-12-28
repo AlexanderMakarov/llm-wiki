@@ -12,14 +12,18 @@ import re
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from llmwiki.lint.rules.frontmatter_validity import FrontmatterValidity
 from llmwiki.mcp.server import (
     TOOL_IMPLS,
     TOOLS,
+    handle_tools_list,
     tool_wiki_health,
     tool_wiki_search,
 )
 from llmwiki.schema import ALL_PAGE_KINDS, PAGE_KINDS, SYSTEM_PAGE_KINDS
+from llmwiki.search import DEFAULT_HIT_CAP, DEFAULT_PAGE_CAP
 
 
 def _search_schema() -> dict:
@@ -47,6 +51,25 @@ def test_search_is_the_only_search_tool():
 def test_all_tools_have_impl():
     for tool in TOOLS:
         assert tool["name"] in TOOL_IMPLS
+
+
+def test_search_and_read_are_advertised_as_read_only():
+    listed = {t["name"]: t for t in handle_tools_list({})["tools"]}
+    for name in ("wiki_search", "wiki_read_page"):
+        assert listed[name]["annotations"]["readOnlyHint"] is True
+    for name in ("wiki_sync", "wiki_add"):
+        assert not listed[name].get("annotations", {}).get("readOnlyHint")
+
+
+def test_search_and_read_descriptions_point_at_each_other():
+    listed = {t["name"]: t for t in handle_tools_list({})["tools"]}
+    search, read = listed["wiki_search"], listed["wiki_read_page"]
+    assert "wiki_read_page" in search["description"]
+    assert "wiki_search" in read["description"]
+    assert f"{DEFAULT_PAGE_CAP} pages" in search["description"]
+    assert f"{DEFAULT_HIT_CAP} matching lines" in search["description"]
+    assert search["inputSchema"]["required"] == []
+    assert "vault" in read["inputSchema"]["properties"]["path"]["description"]
 
 
 # ─── wiki_confidence ─────────────────────────────────────────────────
@@ -468,6 +491,50 @@ def test_search_reports_result_rows_to_telemetry(tmp_path: Path):
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "tide"})
     assert result["_hits"] == 3
+
+
+# ─── missed phrase ───────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("term", ["harbour quota", '"harbour quota"', "  harbour \t quota "])
+def test_missed_phrase_suggests_one_distinctive_word(tmp_path: Path, term: str):
+    _seed_kinds_vault(tmp_path)
+    with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
+        result = tool_wiki_search({"term": term})
+    hints = [ln for ln in _search_text(result).splitlines()
+             if "one distinctive word" in ln]
+    assert len(hints) == 1
+    assert "match literally" in hints[0]
+    assert result["_hits"] == 0
+
+
+@pytest.mark.parametrize("term", [
+    "zzzabsent", '"zzzabsent"', '" zzzabsent "', "zzz-absent",  # one word, missed
+    "ferry line", "harbour",  # found
+])
+def test_missed_word_or_found_term_gets_no_hint(tmp_path: Path, term: str):
+    _seed_kinds_vault(tmp_path)
+    with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
+        result = tool_wiki_search({"term": term})
+    text = _search_text(result)
+    assert "budget_exhausted: false" in text
+    assert "distinctive word" not in text
+
+
+def test_missed_phrase_leaves_json_unchanged(tmp_path: Path):
+    _seed_kinds_vault(tmp_path)
+    with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
+        result = tool_wiki_search({"term": "harbour quota", "format": "json"})
+    assert json.loads(_search_text(result)) == {
+        "term": "harbour quota",
+        "kind": None,
+        "include_raw": False,
+        "pages": [],
+        "truncated": False,
+        "budget_exhausted": False,
+        "skipped_oversize_files": 0,
+    }
+    assert result["_hits"] == 0
 
 
 # ─── wiki_category_browse ────────────────────────────────────────────
