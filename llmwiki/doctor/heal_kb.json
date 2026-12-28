@@ -231,6 +231,7 @@
       "patterns": [
         "is not available:",
         "backend not available",
+        "re:\\bbackend (?:ollama|claude-cli|cursor-cli) is not available\\b",
         "claude: command not found",
         "ollama not running",
         "agent: command not found",

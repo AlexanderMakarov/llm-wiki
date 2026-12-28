@@ -56,7 +56,7 @@ def _available_non_dummy() -> Any:
     backend = MagicMock()
     backend.is_available.return_value = True
     backend.is_llm = True
-    type(backend).__name__ = "ClaudeCLISynthesizer"
+    backend.name = "claude-cli"
     return backend
 
 

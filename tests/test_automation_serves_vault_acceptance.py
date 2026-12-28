@@ -137,7 +137,7 @@ def _healthy_machine(monkeypatch: pytest.MonkeyPatch) -> None:
     backend = MagicMock()
     backend.is_available.return_value = True
     backend.is_llm = True
-    type(backend).__name__ = "ClaudeCLISynthesizer"
+    backend.name = "claude-cli"
     monkeypatch.setattr("llmwiki.doctor.checks.find_spec", lambda name: object())
     monkeypatch.setattr("llmwiki.doctor.checks.discover_all", lambda: None)
     monkeypatch.setattr("llmwiki.doctor.checks.get_available", lambda: {"claude_code": object()})

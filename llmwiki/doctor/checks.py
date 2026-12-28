@@ -131,7 +131,7 @@ def collect_env_summary(
     try:
         loaded = cfg if cfg is not None else _load_sessions_config()
         backend = resolve_backend(loaded)
-        summary["synthesis_backend"] = type(backend).__name__
+        summary["synthesis_backend"] = backend.name
         summary["synthesis_backend_available"] = bool(backend.is_available())
         synth_cfg = (loaded.get("synthesis") or {}) if isinstance(loaded, dict) else {}
         summary["synthesis_backend_config"] = str(
