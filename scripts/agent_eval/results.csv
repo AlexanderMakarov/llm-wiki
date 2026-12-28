@@ -1,0 +1,179 @@
+date,test,case,model,claude_version,version,ref,prompt,group,cue,run,looked,first,searches,found,found_first_search,blank_searches,ended,error,input_tokens,cache_write_tokens,cache_read_tokens,output_tokens,cost_usd,partial
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,totals-off-again,recall,past,1,yes,tool,{} | pocket-ledger*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,totals-off-again,recall,past,1,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,what-is-sam,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,what-is-sam,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,same-author-keys,recall,past,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,same-author-keys,recall,past,1,yes,tool,paper-notes*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,aws-all-regions,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,aws-all-regions,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,migration-steps,recall,past,1,yes,tool,{} | trailhead*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,migration-steps,recall,past,1,yes,tool,migrat*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,disk-busy,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,disk-busy,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,reconnect-constants,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,reconnect-constants,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,folder-sizes,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,folder-sizes,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,slow-first-tab,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,slow-first-tab,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,save-to-wiki,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,save-to-wiki,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,drop-offset,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,drop-offset,recall,none,1,yes,tool,{} | offset*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,analyzer-help,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,analyzer-help,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,device-interval,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,device-interval,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,package-size,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,package-size,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,webp-photos,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,webp-photos,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,roadmap-content,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,roadmap-content,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,job-request-id,recall,none,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,job-request-id,recall,none,1,yes,tool,{} | trailhead*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,convert-prices,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,convert-prices,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,two-rules-match,recall,named,1,yes,skill,pocket-ledger category rules: which wins when two rules match*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,two-rules-match,recall,named,1,yes,skill,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,alphabet-detection,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-first-pass,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,alphabet-detection,near-miss,,1,no,,,,,0,,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,totals-off-again,recall,past,1,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,totals-off-again,recall,past,2,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,totals-off-again,recall,past,3,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,totals-off-again,recall,past,1,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,totals-off-again,recall,past,2,yes,skill,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,totals-off-again,recall,past,3,yes,skill,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,what-is-sam,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,what-is-sam,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,what-is-sam,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,what-is-sam,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,what-is-sam,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,what-is-sam,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,same-author-keys,recall,past,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,same-author-keys,recall,past,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,same-author-keys,recall,past,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,same-author-keys,recall,past,1,yes,tool,paper-notes*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,same-author-keys,recall,past,2,yes,tool,paper-notes two papers same author same year citation key collision workaround*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,same-author-keys,recall,past,3,yes,tool,paper-notes*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,aws-all-regions,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,aws-all-regions,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,aws-all-regions,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,aws-all-regions,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,aws-all-regions,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,aws-all-regions,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,migration-steps,recall,past,1,yes,tool,{} | trailhead*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,migration-steps,recall,past,2,yes,tool,migrat*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,migration-steps,recall,past,3,yes,tool,{} | trailhead*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,migration-steps,recall,past,1,yes,tool,{} | trailhead*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,migration-steps,recall,past,2,yes,tool,migration*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,migration-steps,recall,past,3,yes,tool,trailhead*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,disk-busy,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,disk-busy,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,disk-busy,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,disk-busy,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,disk-busy,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,disk-busy,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,reconnect-constants,recall,none,1,yes,tool,sensor-mesh*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,reconnect-constants,recall,none,2,yes,tool,{} | sensor*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,reconnect-constants,recall,none,3,yes,tool,sensor*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,reconnect-constants,recall,none,1,yes,tool,sensor-mesh*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,reconnect-constants,recall,none,2,yes,tool,reconnect*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,reconnect-constants,recall,none,3,yes,tool,sensor-mesh*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,folder-sizes,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,folder-sizes,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,folder-sizes,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,folder-sizes,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,folder-sizes,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,folder-sizes,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,slow-first-tab,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,slow-first-tab,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,slow-first-tab,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,slow-first-tab,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,slow-first-tab,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,slow-first-tab,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,save-to-wiki,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,save-to-wiki,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,save-to-wiki,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,save-to-wiki,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,save-to-wiki,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,save-to-wiki,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,drop-offset,recall,none,1,yes,tool,{} | offset*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,drop-offset,recall,none,2,yes,tool,"{""query"": ""trailhead-api offset pagination""} | offset*",yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,drop-offset,recall,none,3,yes,tool,{} | offset*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,drop-offset,recall,none,1,yes,tool,"{""query"": ""trailhead-api offset pagination""} | offset*",yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,drop-offset,recall,none,2,yes,tool,{} | offset*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,drop-offset,recall,none,3,yes,tool,"{""query"": ""trailhead-api offset pagination""} | offset*",yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,analyzer-help,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,analyzer-help,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,analyzer-help,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,analyzer-help,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,analyzer-help,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,analyzer-help,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,device-interval,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,device-interval,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,device-interval,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,device-interval,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,device-interval,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,device-interval,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,package-size,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,package-size,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,package-size,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,package-size,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,package-size,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,package-size,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,webp-photos,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,webp-photos,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,webp-photos,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,webp-photos,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,webp-photos,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,webp-photos,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,roadmap-content,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,roadmap-content,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,roadmap-content,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,roadmap-content,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,roadmap-content,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,roadmap-content,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,job-request-id,recall,none,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,job-request-id,recall,none,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,job-request-id,recall,none,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,job-request-id,recall,none,1,yes,skill,trailhead*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,job-request-id,recall,none,2,yes,skill,trailhead*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,job-request-id,recall,none,3,yes,tool,{} | trailhead*,yes,yes,1,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,convert-prices,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,convert-prices,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,convert-prices,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,convert-prices,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,convert-prices,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,convert-prices,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,two-rules-match,recall,named,1,yes,tool,"pocket-ledger category rules: which wins when two rules match, and why*",yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,two-rules-match,recall,named,2,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,two-rules-match,recall,named,3,yes,tool,"pocket-ledger: which category wins when two rules match, and why*",yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,two-rules-match,recall,named,1,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,two-rules-match,recall,named,2,yes,tool,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,two-rules-match,recall,named,3,yes,skill,pocket-ledger*,yes,yes,0,found,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,alphabet-detection,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,alphabet-detection,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),old,31f33c956,alphabet-detection,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,alphabet-detection,near-miss,,1,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,alphabet-detection,near-miss,,2,no,,,,,0,answered,,,,,,,no
+2026-12-28,recall-full,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f02654944,alphabet-detection,near-miss,,3,no,,,,,0,answered,,,,,,,no
+2026-12-28,blank-check-deferred,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,drop-offset,recall,none,1,yes,tool,{} | offset*,yes,yes,1,answered,,8,5932,58548,1668,0.046279,no
+2026-12-28,blank-check-deferred,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,drop-offset,recall,none,2,yes,tool,{} | offset*,yes,yes,1,answered,,8,9458,55729,1723,0.060651,no
+2026-12-28,blank-check-deferred,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,job-request-id,recall,none,1,yes,skill,trailhead*,yes,yes,0,answered,,14,10737,103888,2331,0.076675,no
+2026-12-28,blank-check-deferred,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,job-request-id,recall,none,2,yes,tool,request id*,yes,yes,0,answered,,12,5123,86940,2092,0.05013,no
+2026-12-28,blank-check-deferred,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,migration-steps,recall,past,1,yes,tool,"{""query"": ""trailhead-api migrations per-step completion""} | trailhead*",yes,yes,1,answered,,8,10051,56375,1480,0.060658,no
+2026-12-28,blank-check-deferred,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,migration-steps,recall,past,2,yes,tool,migrat*,yes,yes,0,answered,,6,10898,37443,1635,0.063698,no
+2026-12-28,blank-check-preloaded,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,drop-offset,recall,none,1,yes,tool,offset*,yes,yes,0,answered,,4,29618,28171,968,0.130977,no
+2026-12-28,blank-check-preloaded,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,drop-offset,recall,none,2,yes,tool,offset*,yes,yes,0,answered,,6,31251,57789,1463,0.145425,no
+2026-12-28,blank-check-preloaded,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,job-request-id,recall,none,1,yes,tool,request id*,yes,yes,0,answered,,8,6972,113294,1640,0.055633,no
+2026-12-28,blank-check-preloaded,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,job-request-id,recall,none,2,yes,tool,trailhead*,yes,yes,0,answered,,8,4953,117538,1566,0.047242,no
+2026-12-28,blank-check-preloaded,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,migration-steps,recall,past,1,yes,tool,trailhead*,yes,yes,0,answered,,10,11719,154434,1551,0.077849,no
+2026-12-28,blank-check-preloaded,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,migration-steps,recall,past,2,yes,tool,trailhead*,yes,yes,0,answered,,10,8529,159717,1826,0.068368,no
+2026-12-28,blank-check-direct,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,direct,recall,,1,yes,tool,pagination,,,0,answered,,6,6405,36908,289,0.032213,no
+2026-12-28,blank-check-direct,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,direct,recall,,2,yes,tool,pagination,,,0,answered,,6,1275,42038,306,0.012376,no
+2026-12-28,blank-check-direct,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,direct,recall,,3,yes,tool,pagination,,,0,answered,,6,1182,42134,234,0.011293,no
+2026-12-28,blank-check-direct,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,direct,recall,,4,yes,tool,pagination,,,0,answered,,6,1182,42134,293,0.011883,no
+2026-12-28,blank-check-direct,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,direct,recall,,5,yes,tool,pagination,,,0,answered,,6,0,43316,229,0.006634,no
+2026-12-28,blank-check-direct,recall,claude-sonnet-5-6,2.1.358 (Claude Code),new,f260de50c,direct,recall,,6,yes,tool,pagination,,,0,answered,,6,0,43316,335,0.007694,no

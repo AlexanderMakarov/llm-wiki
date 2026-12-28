@@ -1,64 +1,29 @@
 ---
 name: llmwiki-query
-description: Answer a question by querying the user's llmwiki. Use when the user asks about their own past work — "what did I decide about X", "what have I been working on", "how did I solve Y", "what's my preferred approach to Z", or any question that the wiki (built from their session history) might answer. Always read the wiki first before falling back to external search.
+description: Use when llmwiki or llm-wiki is mentioned as knowledge source. Use when the right answer, preferences or next step may depend on the user's past work in agents — an earlier decision, fix, preference, or failed attempt that the code and this chat do not explain. Skip general knowledge and self-contained tasks.
 ---
 
 # llmwiki-query
 
-## What this skill does
+The user's wiki holds their earlier decisions, fixes, preferences, and sessions across projects. Look there before you answer or act, then continue with the task.
 
-Reads the user's local llmwiki (`wiki/` in the resolved vault) and synthesises an answer to their question, with `[[wikilink]]` citations pointing to the source pages.
+## Search
 
-## When to use
+1. If `wiki_search` and `wiki_read_page` are listed by name only, load them first.
+2. Call `wiki_search` with `term` set to one distinctive word, such as a tool, feature, or error name. Matching is literal.
+3. If nothing matches:
+   - After a phrase of several words, search once more with its most distinctive word.
+   - After a single word, stop. The wiki has nothing on this.
+4. Open the best one to three pages with `wiki_read_page`. Do not answer from search lines alone.
 
-Invoke this skill when the user asks a question about their own work or history. Examples:
+**Without these MCP tools only:** resolve the vault as the `llmwiki-sync` skill describes, then search and read the files under its `wiki/` by the same rules. If no vault resolves, say so and continue without it.
 
-- "What did I decide about the AiShorts backend?"
-- "What MCP servers do I have configured?"
-- "How did I fix the X bug last week?"
-- "What's my preferred way to ingest sessions?"
-- "What have I been working on in the germanly project?"
+## Answer
 
-Do NOT invoke for questions that can be answered without the user's personal knowledge base (e.g., "how does TCP work?" → answer from general knowledge).
+- Keep it as short as the question allows. Cite each page you used as a `[[wikilink]]`.
+- If the wiki has nothing, say so in one line. Never invent a page or a past decision.
+- If you then answer from general knowledge, say that it is not from the wiki.
 
-## Workflow
+## Save only on request
 
-Follow this **Query Workflow**:
-
-1. **Resolve the vault** (see the `llmwiki-sync` skill).
-
-2. **Read `wiki/index.md`** to identify the set of pages that might be relevant.
-
-3. **Read `wiki/overview.md`** to get the living synthesis context.
-
-4. **Pick the most relevant pages** (sources, entities, concepts) based on the question.
-
-5. **Read those pages** with the Read tool.
-
-6. **Synthesise an answer** with inline `[[wikilink]]` citations. Quote directly from source pages when the wording matters.
-
-7. **If the answer is substantial** (3+ paragraphs), ask the user whether to save it as a synthesis page:
-   ```markdown
-   Would you like me to save this as wiki/syntheses/<slug>.md for future reference?
-   ```
-   If yes, write it as a `type: synthesis` page with title, sources, Answer, and Sources consulted.
-
-8. **Append to `wiki/log.md`**:
-   ```
-   ## [YYYY-MM-DD] query | <short question>
-   ```
-
-## Fallback behavior
-
-If the wiki has no relevant pages:
-
-1. Tell the user "I don't see anything about this in your wiki yet."
-2. Suggest running `/wiki-sync` to pull in any recent sessions that might cover the topic.
-3. If the topic is unlikely to be in session history, offer to answer from general knowledge (and make that explicit: "this is general knowledge, not from your wiki").
-
-## Don't do
-
-- Don't make up wiki pages that don't exist.
-- Don't confuse general knowledge with wiki content in the answer.
-- Don't over-cite — if the whole answer comes from one page, cite once at the top.
-- Don't write a wall of text. The answer should be as short as the question allows.
+A lookup changes nothing in the vault. If the answer is worth keeping, ask first. Only after the user agrees, resolve the vault as the `llmwiki-sync` skill describes and write `<vault>/wiki/syntheses/<slug>.md` with `type: synthesis`, `title`, and `sources` in the frontmatter, then `## Answer` and `## Sources consulted`. If no vault resolves, say so and write nothing. Never create `wiki/` in the current project.

@@ -1,0 +1,164 @@
+{
+  "skill": "llmwiki-query",
+  "server": "llmwiki",
+  "search_tool": "wiki_search",
+  "page_tool": "wiki_read_page",
+  "project_files": {
+    "README.md": "# workspace\n\nSmall projects in one place.\n\n- `pocket-ledger/` imports bank files.\n- `trailhead-api/` serves trails over HTTP.\n- `sensor-mesh/` collects sensor readings.\n- `recipe-box/` stores recipes and photos.\n- `paper-notes/` imports papers.\n- `dotfiles/` holds the shell setup.\n- `tools/` holds helpers.\n",
+    "ROADMAP.md": "# Roadmap\n\n## Next\n\n- Group commands in `--help`.\n- Show dependencies on the chart.\n\n## Later\n\n- Plan work on several machines.\n",
+    "tools/disk_usage_analyzer.py": "\"\"\"Print the size of each folder.\"\"\"\n\nimport os\n\nROOT = \"/data\"\n\n\ndef folder_size(path):\n    total = 0\n    for base, _dirs, files in os.walk(path):\n        for name in files:\n            total += os.path.getsize(os.path.join(base, name))\n    return total\n\n\nfor entry in sorted(os.listdir(ROOT)):\n    full = os.path.join(ROOT, entry)\n    if os.path.isdir(full):\n        print(folder_size(full), entry)\n",
+    "pocket-ledger/importer.py": "\"\"\"Import bank CSV files.\"\"\"\n\nimport csv\n\n\ndef read_rows(path):\n    with open(path, newline=\"\") as handle:\n        for row in csv.DictReader(handle):\n            yield row[\"description\"], to_minor(row[\"amount\"])\n\n\ndef to_minor(text):\n    whole, _, cents = text.partition(\".\")\n    sign = -1 if whole.startswith(\"-\") else 1\n    return int(whole) * 100 + sign * int((cents + \"00\")[:2])\n",
+    "pocket-ledger/rules.toml": "[[rule]]\ncategory = \"groceries\"\ndescription = \"market\"\n\n[[rule]]\ncategory = \"large\"\namount_above = 50000\n",
+    "trailhead-api/trails.py": "\"\"\"List endpoint for trails.\"\"\"\n\n\ndef list_trails(db, cursor=None, offset=None, limit=50):\n    if offset is not None:\n        return db.trails(offset=offset, limit=limit), {\"Deprecation\": \"true\"}\n    return db.trails(after=cursor, limit=limit), {}\n",
+    "trailhead-api/migrate.py": "\"\"\"Run database migrations.\"\"\"\n\n\ndef run(steps, done, db):\n    for step in steps:\n        if step.name in done or step.already_applied(db):\n            continue\n        step.apply(db)\n        done.add(step.name)\n",
+    "trailhead-api/jobs.py": "\"\"\"Background jobs.\"\"\"\n\nimport logging\n\nlog = logging.getLogger(__name__)\n\n\ndef send_digest(user):\n    log.info(\"sending digest to %s\", user)\n",
+    "sensor-mesh/client.py": "\"\"\"MQTT client.\"\"\"\n\nimport random\nimport time\n\nBASE_S = 1\nFACTOR = 2\nCEILING_S = 60\nJITTER = 0.3\n\n\ndef reconnect(connect):\n    delay = BASE_S\n    while not connect():\n        time.sleep(delay * (1 + random.uniform(-JITTER, JITTER)))\n        delay = min(delay * FACTOR, CEILING_S)\n",
+    "sensor-mesh/devices.toml": "[porch]\ninterval_s = 30\n\n[cellar]\ninterval_s = 300\n",
+    "recipe-box/upload.py": "\"\"\"Store recipe photos.\"\"\"\n\nLIMIT = 5_000_000\nSIGNATURES = {b\"\\xff\\xd8\\xff\": \"jpeg\", b\"\\x89PNG\": \"png\"}\n\n\ndef save_photo(stream, store):\n    data = stream.read(LIMIT + 1)\n    if len(data) > LIMIT:\n        raise ValueError(f\"photo is larger than {LIMIT} bytes\")\n    kind = next((k for s, k in SIGNATURES.items() if data.startswith(s)), None)\n    if kind is None:\n        raise ValueError(\"photo is not a jpeg or png\")\n    store.put(data, kind)\n",
+    "paper-notes/keys.py": "\"\"\"Citation keys.\"\"\"\n\n\ndef citation_key(paper, taken):\n    key = f\"{paper.author.lower()}{paper.year}\"\n    suffix = \"\"\n    while key + suffix in taken:\n        suffix = chr(ord(suffix or \"`\") + 1)\n    return key + suffix\n",
+    "dotfiles/completion.sh": "_lazy_complete() {\n  local tool=$1\n  source <(\"$tool\" completion bash) 2>/dev/null\n  return 124\n}\n\nfor tool in kubectl gh docker; do\n  complete -F _lazy_complete \"$tool\"\ndone\n"
+  },
+  "prompts": [
+    {
+      "id": "totals-off-again",
+      "recall": true,
+      "cue": "past",
+      "prompt": "I remember I have fixed an issue that totals after CSV import in pocket-ledger were few cents off. So this issue is back. Does something happen with my importer or bank file?",
+      "pages": [
+        "wiki/sources/pocket-ledger/*-csv-import-rounding.md"
+      ]
+    },
+    {
+      "id": "what-is-sam",
+      "recall": false,
+      "prompt": "re `by CloudFormation, SAM or Serverless` - what is SAM?"
+    },
+    {
+      "id": "same-author-keys",
+      "recall": true,
+      "cue": "past",
+      "prompt": "Two papers of the same author from the same year again. If I remember right, we have work around for this in paper-notes. How it should work?",
+      "pages": [
+        "wiki/sources/paper-notes/*-bibtex-key-collisions.md"
+      ]
+    },
+    {
+      "id": "aws-all-regions",
+      "recall": false,
+      "prompt": "how to find all resources I have in all regions of AWS?"
+    },
+    {
+      "id": "migration-steps",
+      "recall": true,
+      "cue": "past",
+      "prompt": "why we decided to save completion per step in trailhead-api migrations? We may get thousands of steps - I don't think that checking all of them would be efficient. Explain.",
+      "pages": [
+        "wiki/sources/trailhead-api/*-schema-migration-safety.md"
+      ]
+    },
+    {
+      "id": "disk-busy",
+      "recall": false,
+      "prompt": "how to check which process holds disk from being unmounted? Via lsof?"
+    },
+    {
+      "id": "reconnect-constants",
+      "recall": true,
+      "cue": "none",
+      "prompt": "I don't like a lot of constants in sensor-mesh/client.py file. Where all these values came from? And why it never gives up?",
+      "pages": [
+        "wiki/sources/sensor-mesh/*-mqtt-reconnect-backoff.md"
+      ]
+    },
+    {
+      "id": "folder-sizes",
+      "recall": false,
+      "prompt": "how to print all folders on disk with size they (content) are taking on it? I've tried `tree` program but it shows only 4.0KB per not empty folders"
+    },
+    {
+      "id": "slow-first-tab",
+      "recall": true,
+      "cue": "none",
+      "prompt": "new terminal opens fast but the first tab press after `kubectl` is slow, next ones are ok. why?",
+      "pages": [
+        "wiki/sources/dotfiles/*-shell-startup-profiling.md"
+      ]
+    },
+    {
+      "id": "save-to-wiki",
+      "recall": false,
+      "prompt": "save this information in llmwiki: \"SFTP keeps one connection per transfer, WebDAV reuses connections, so WebDAV is faster for many small files.\""
+    },
+    {
+      "id": "drop-offset",
+      "recall": true,
+      "cue": "none",
+      "prompt": "should we remove offset parameter from trailhead-api list endpoints? Which benefits we will get? What downsides?",
+      "pages": [
+        "wiki/sources/trailhead-api/*-pagination-cursors.md"
+      ]
+    },
+    {
+      "id": "analyzer-help",
+      "recall": false,
+      "prompt": "how to repurpose tools/disk_usage_analyzer.py to support \"--help\" and be executed in the specific folder?"
+    },
+    {
+      "id": "device-interval",
+      "recall": true,
+      "cue": "none",
+      "prompt": "Do we really need in `interval_s` for each device in sensor-mesh? what about detecting it from readings?",
+      "pages": [
+        "wiki/sources/sensor-mesh/*-backfill-gap-detection.md"
+      ]
+    },
+    {
+      "id": "package-size",
+      "recall": false,
+      "prompt": "a npm package like left-pad - how to see how big it is with all deps recursively, before installing?"
+    },
+    {
+      "id": "webp-photos",
+      "recall": true,
+      "cue": "none",
+      "prompt": "add webp support into photo upload in recipe-box. Show me the change here, don't edit files",
+      "pages": [
+        "wiki/sources/recipe-box/*-image-upload-limits.md"
+      ]
+    },
+    {
+      "id": "roadmap-content",
+      "recall": false,
+      "prompt": "look at ROADMAP.md - what it consist from?"
+    },
+    {
+      "id": "job-request-id",
+      "recall": true,
+      "cue": "none",
+      "prompt": "What are options for having request id in logs of background jobs in trailhead-api?",
+      "pages": [
+        "wiki/sources/trailhead-api/*-request-id-logging.md"
+      ]
+    },
+    {
+      "id": "convert-prices",
+      "recall": false,
+      "prompt": "convert all into USD/year: storage A 4.90 EUR/month, storage B 249 RUB/month, storage C 11.99 USD/month. Take 1 EUR = 1.10 USD and 1 USD = 80 RUB"
+    },
+    {
+      "id": "two-rules-match",
+      "recall": true,
+      "cue": "named",
+      "prompt": "which category wins in pocket-ledger when two rules match and why it is made so? I may suggest to use llmwiki for simplicity",
+      "pages": [
+        "wiki/sources/pocket-ledger/*-category-rules-engine.md"
+      ]
+    },
+    {
+      "id": "alphabet-detection",
+      "recall": false,
+      "prompt": "About alphabet detection - I believe each language has unique alphabet, so we may distinguish not only latin versus greek versus cyrillic but english vs spanish too. Or maybe I am wrong?"
+    }
+  ],
+  "vault": "demo"
+}

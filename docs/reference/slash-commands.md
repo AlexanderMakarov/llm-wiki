@@ -177,10 +177,7 @@ Claude will walk the stub queue and any Possible duplicate pages, offering actio
 
 ### `/wiki-query <question>`
 
-**What:** answer a question from the wiki. Reads `wiki/index.md` +
-`wiki/overview.md` + any `cache_tier: L1` pages, then walks relevant
-source / entity / concept pages and synthesises an answer with inline
-`[[wikilinks]]` back to the originals.
+**What:** answer a question from the wiki. Searches with the MCP tool `wiki_search`, opens the best one to three pages with `wiki_read_page`, and synthesises an answer with inline `[[wikilinks]]` back to the originals. Without the MCP server it searches the files under `wiki/`. Each question is logged in `wiki/log.md`.
 
 **Wraps:** the Query Workflow in `CLAUDE.md`.
 
@@ -345,7 +342,7 @@ The kit also ships four **skills** — the model invokes these on its own when w
 |---|---|---|
 | `llmwiki-sync` | Converts new agent sessions into `raw/sessions/` (`llmwiki sync`), then ingests what arrived | "sync the wiki", "catch me up", a question that needs recent sessions |
 | `llmwiki-ingest` | Ingests one document or folder: `add` (CLI or MCP `wiki_add`) → `synth` → candidate review → `build`. Documents never become hand-written pages | "ingest this", "add this to the wiki", `/wiki-ingest` |
-| `llmwiki-query` | Answers a question from the wiki, with `[[wikilink]]` citations, and offers to save a substantial answer under `wiki/syntheses/` | "what did I decide about X?", `/wiki-query` |
+| `llmwiki-query` | Looks up your past work through the MCP tools before the agent answers or acts, and cites the pages with `[[wikilinks]]`. Writes nothing unless you agree to save the answer under `wiki/syntheses/` | "what did I decide about X?", or any task whose right answer depends on an earlier decision, fix, or preference, even if you do not mention the wiki |
 | `llmwiki-all` | Runs the whole pipeline end-to-end — sync → synth → build → graph → lint — and reports each stage | "run everything", "full pipeline", `/wiki-all` |
 
 The skill is named `llmwiki-all`; the slash command it wraps is `/wiki-all`. Upgrading from a release that shipped the skill as `wiki-all` prunes the old copy when you re-run `llmwiki install-agent-kit --dest PATH` (the prune is by content, so a copy you edited is left alone and reported as `kept`).

@@ -53,10 +53,9 @@ slash command ever rewrites a file you own without prompting first.
 
 Under the hood, Claude Code:
 
-1. Reads `wiki/index.md` + `wiki/overview.md` (and any `cache_tier: L1` pages).
-2. Reads relevant `_context.md` stubs from sub-folders before descending.
-3. Opens the candidate source / entity / concept pages.
-4. Synthesises an answer with inline `[[wikilinks]]` to every source.
+1. Searches the wiki for one distinctive word from your question.
+2. Opens the best one to three pages.
+3. Synthesises an answer with inline `[[wikilinks]]` to every source.
 
 ### 2. Save the answer (if it's worth keeping)
 

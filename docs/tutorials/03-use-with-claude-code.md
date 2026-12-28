@@ -94,8 +94,8 @@ case.
 /wiki-query when did I add the lint rules?
 ```
 
-Claude Code reads `wiki/index.md` + `wiki/overview.md`, walks the relevant
-pages, and gives you a synthesised answer with inline `[[wikilinks]]` to
+Claude Code searches the wiki for one distinctive word from your question,
+opens the best one to three pages, and gives you a synthesised answer with inline `[[wikilinks]]` to
 the source sessions. If the answer is substantial, it'll ask whether to
 save it under `wiki/syntheses/`.
 

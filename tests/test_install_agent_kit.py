@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from llmwiki import PACKAGE_ROOT, REPO_ROOT, __version__, install_agent_kit
+from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.agent_kit import COMMANDS_DIR, RETIRED_PATHS, SKILLS_DIR
 from llmwiki.cli import build_parser
 from llmwiki.install_agent_kit import MANIFEST_NAME, kit_files, run_install
@@ -99,6 +100,32 @@ def test_cli_writes_to_dest(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
 def test_cli_requires_dest() -> None:
     with pytest.raises(SystemExit):
         build_parser().parse_args(["install-agent-kit"])
+
+
+def test_installed_recall_skill_searches_with_tools_and_never_logs(tmp_path: Path) -> None:
+    """A lookup goes through the MCP tools and leaves the vault log alone;
+    only the explicit ``/wiki-query`` command records the question."""
+    run_install(dest=tmp_path)
+    skill = (tmp_path / "skills" / "llmwiki-query" / "SKILL.md").read_text(encoding="utf-8")
+    command = (tmp_path / "commands" / "wiki-query.md").read_text(encoding="utf-8")
+
+    for text in (skill, command):
+        assert "wiki_search" in text
+        assert "wiki_read_page" in text
+        assert "`<vault>/wiki/syntheses/<slug>.md`" in text
+        assert "resolve the vault" in text
+        assert "Never create `wiki/` in the current project" in text
+    assert "log.md" not in skill
+    assert "Append to `<vault>/wiki/log.md`" in command
+    assert "## [YYYY-MM-DD] query | <short question>" in command
+
+
+def test_recall_skill_description_fits_the_agent_skills_limit() -> None:
+    meta, _body = parse_frontmatter(
+        (SKILLS_DIR / "llmwiki-query" / "SKILL.md").read_text(encoding="utf-8")
+    )
+    assert meta["name"] == "llmwiki-query"
+    assert 0 < len(meta["description"]) <= 1024
 
 
 # ─── Conflict / identical / dry-run ───────────────────────────────────

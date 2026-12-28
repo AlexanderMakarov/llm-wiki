@@ -286,20 +286,31 @@ def _record_usage(
 _SEARCH_FORMATS = ("text", "json")
 _SEARCH_MODES = ("match", "extract", "filter")
 _SEARCH_FILTER_BY = ("confidence", "lifecycle", "tag")
+#: Added to a text result when a term of several words matches no page.
+_PHRASE_MISS_HINT = (
+    "Nothing matched this phrase. Phrases match literally, word for word; "
+    "try one distinctive word from it."
+)
 _LIFECYCLE_STATES = ("draft", "reviewed", "verified", "stale", "archived")
 
 TOOLS = [
     {
         "name": "wiki_search",
         "description": (
-            "Unified wiki search. ``mode=match`` (default) finds a literal term "
-            "in page names and bodies, or lists raw sources when "
-            "``list_sources=true``. ``mode=extract`` answers a natural-language "
-            "question from index, overview, and matching pages. "
-            "``mode=filter`` narrows by confidence, lifecycle state, or tag."
+            "Find the user's earlier decisions, fixes, preferences, and "
+            "sessions across all their projects. Use it before answering or "
+            "acting when the right choice may depend on past work, even if the "
+            "user does not mention a wiki. Pass `term`: text matches literally, "
+            "so one distinctive word works best. Then open a hit with "
+            "`wiki_read_page`. Changes nothing. A term search returns at most "
+            f"{DEFAULT_PAGE_CAP} pages and {DEFAULT_HIT_CAP} matching lines. "
+            "Other modes: `extract` ranks pages for a question; `filter` lists "
+            "pages by confidence, lifecycle state, or tag."
         ),
+        "annotations": {"readOnlyHint": True},
         "inputSchema": {
             "type": "object",
+            "required": [],
             "properties": {
                 "mode": {
                     "type": "string",
@@ -391,15 +402,22 @@ TOOLS = [
     {
         "name": "wiki_read_page",
         "description": (
-            "Return the full content of one wiki or raw page. Path is relative "
-            "to the repo root (e.g. 'wiki/sources/clever-munching-parnas.md')."
+            "Open one page of the user's wiki, or one raw session, in full when "
+            "you know its path. To find the path, use `wiki_search` first. "
+            "Changes nothing."
         ),
+        "annotations": {"readOnlyHint": True},
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "Page path relative to the repo root.",
+                    "description": (
+                        "Path relative to the vault, starting with `wiki/` or "
+                        "`raw/`, as `wiki_search` returns it (e.g. "
+                        "'wiki/sources/clever-munching-parnas.md'). Other paths, "
+                        "such as `docs/`, are read from the llmwiki install."
+                    ),
                 },
             },
             "required": ["path"],
@@ -775,6 +793,11 @@ def tool_wiki_search(args: dict[str, Any]) -> dict[str, Any]:
     return _err(f"unknown mode {mode!r} (expected one of {_SEARCH_MODES})")
 
 
+def _is_phrase(term: str) -> bool:
+    """True when ``term`` holds several words; bare punctuation is not a word."""
+    return sum(any(ch.isalnum() for ch in part) for part in term.split()) > 1
+
+
 def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
     """Search wiki pages (and optionally raw sessions) for a literal term.
 
@@ -874,6 +897,8 @@ def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
             out.append(header)
             out.extend(f"  :{num}: {text_}" for num, text_ in pg["lines"])
             out.append("")
+        if not pages and _is_phrase(term):
+            out.append(_PHRASE_MISS_HINT)
         out.append(f"truncated: {str(truncated).lower()}")
         # A scan that ran out of budget never reached the rest of the
         # corpus — say so instead of implying the result is complete.
