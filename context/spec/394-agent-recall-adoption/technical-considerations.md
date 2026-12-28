@@ -67,7 +67,8 @@ The temporary vault is a copy of the tracked `wiki/` and `raw/` files of the rep
 | `--runs N` | Repeats per prompt. Default 3. |
 | `--workers N` | Parallel runs. Default 6. |
 | `--model NAME` | Default `sonnet`. |
-| `--json PATH` | Also write per-prompt results. |
+| `--max-tokens N` | Start no run once this many tokens are used. Default 10,000,000. |
+| `--save NAME` | Add one row per run to `scripts/agent_eval/results.csv`. |
 
 Each run:
 
@@ -95,7 +96,7 @@ Claude Code caches the prompt by itself. Three measured Sonnet runs in one share
 
 So the script finishes the first repeat of a prompt, then starts its other repeats in parallel. Different prompts run in parallel too. Only the input is cached; every repeat still produces its own answer.
 
-The test is 120 runs, about $3.50 at these rates. Stopping early lowers that; following a search to its result raises it. The script adds up token use from every run, including stopped ones, and starts no new run once the total reaches `--max-usd` (default 6).
+The test is 120 runs of about 60,000 tokens each, most of them cached. The script counts tokens, not money, because prices change. It starts no new run once the total reaches `--max-tokens`. Cost comes only from the agent's own report; a run stopped early reports none.
 
 ### If the result falls short
 

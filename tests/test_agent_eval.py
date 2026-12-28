@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import csv
 import importlib.util
 import json
 import os
@@ -319,11 +320,11 @@ def test_reading_the_home_directory_spoils_the_run(mod, fake, sides, denied, exp
     assert error is None if expected is None else expected in error
 
 
-def test_timeout_is_an_error_and_keeps_its_cost(mod, fake, sides):
+def test_timeout_is_an_error_and_keeps_its_tokens(mod, fake, sides):
     usage = {"input_tokens": 1_000_000}
     result = run_one(mod, fake, sides, {"events": [init(), message("m1", usage=usage)], "sleep": 30}, timeout=1.0)
     assert "timed out" in result.error
-    assert result.cost == pytest.approx(2.0)
+    assert result.tokens["input"] == 1_000_000
 
 
 def test_early_stop_kills_child_processes(mod, fake, sides, tmp_path):
@@ -340,47 +341,25 @@ def test_early_stop_kills_child_processes(mod, fake, sides, tmp_path):
     pytest.fail("the child outlived the stopped run")
 
 
-# --- cost ----------------------------------------------------------------
+# --- tokens and cost ------------------------------------------------------
+
+USAGE = {"input_tokens": 8, "cache_creation_input_tokens": 200, "cache_read_input_tokens": 3000, "output_tokens": 1}
 
 
-@pytest.mark.parametrize(("fresh", "written", "read", "output", "usd"), [
-    (8, 8040, 51576, 661, 0.0439436),
-    (8, 2211, 58332, 777, 0.0224632),
-    (10, 6790, 69172, 690, 0.0409972),
-])
-def test_stopped_run_costs_what_was_measured(mod, fake, sides, fresh, written, read, output, usd):
-    usage = {"input_tokens": fresh, "cache_creation_input_tokens": written, "cache_read_input_tokens": read,
-             "cache_creation": {"ephemeral_1h_input_tokens": written, "ephemeral_5m_input_tokens": 0},
-             "output_tokens": output}
-    # The same message arrives twice and must be paid once.
-    events = [init(), message("m1", usage=usage), message("m1", SEARCH, usage=usage)]
-    assert run_one(mod, fake, sides, {"events": events}).cost == pytest.approx(usd, abs=1e-9)
+def test_stopped_run_counts_each_message_once_and_leaves_the_rest_unknown(mod, fake, sides):
+    events = [init(), message("m1", "Read", usage=USAGE), message("m1", "Grep", usage=USAGE),
+              message("m2", SEARCH, usage={**USAGE, "cache_creation_input_tokens": 0})]
+    result = run_one(mod, fake, sides, {"events": events})
+    # The output count in a message is taken before the output is written.
+    assert result.tokens == {"input": 16, "cache_write": 200, "cache_read": 6000}
+    assert "output" not in result.tokens and result.cost is None
 
 
-def test_five_minute_cache_write_is_cheaper(mod):
-    usage = {"cache_creation_input_tokens": 1_000_000}
-    assert mod.usage_cost("claude-sonnet-5-6", usage) == pytest.approx(4.0)
-    usage["cache_creation"] = {"ephemeral_5m_input_tokens": 1_000_000}
-    assert mod.usage_cost("claude-sonnet-5-6", usage) == pytest.approx(2.5)
-
-
-def test_reported_cost_wins_over_token_count(mod, fake, sides):
-    events = [init(), message("m1", usage={"input_tokens": 1_000_000}), done(cost=0.05)]
-    assert run_one(mod, fake, sides, {"events": events}).cost == pytest.approx(0.05)
-
-
-def test_unknown_model_is_priced_at_the_top_and_named(mod, fake, sides):
-    usage = {"input_tokens": 1_000_000}
-    result = run_one(mod, fake, sides, {"events": [
-        init(), message("m1", SEARCH, usage=usage, model="claude-sonnet-99")]})
-    assert result.cost == pytest.approx(max(mod.usage_cost(m, usage) for m in mod.PRICES))
-    cells = {("old", "x"): mod.Cell(True, "none", [result]), ("new", "x"): mod.Cell(True, "none")}
-    assert "claude-sonnet-99" in mod.format_summary(cells, 1, True, 6.0)
-
-
-@pytest.mark.parametrize("name", ["claude-sonnet-4-6-20260101", "claude-sonnet-4-6[1m]"])
-def test_dated_and_long_context_names_are_known(mod, name):
-    assert mod.rates_for(name) == (mod.PRICES["claude-sonnet-4-6"], True)
+def test_finished_run_takes_tokens_and_cost_from_the_agent(mod, fake, sides):
+    events = [init(), message("m1", usage=USAGE), done(cost=0.05, usage={**USAGE, "output_tokens": 900})]
+    result = run_one(mod, fake, sides, {"events": events})
+    assert result.tokens == {"input": 8, "cache_write": 200, "cache_read": 3000, "output": 900}
+    assert result.cost == pytest.approx(0.05)
 
 
 # --- scheduling and budget -----------------------------------------------
@@ -394,7 +373,7 @@ def test_other_repeats_wait_for_the_first_one(mod, fake, sides):
     scenarios, calls = fake
     scenarios({"": {**IGNORES, "sleep": 0.15}})
     runner = mod.AgentRunner("claude", "sonnet", 20.0)
-    cells, complete = mod.run_all(runner, sides, [prompt("one"), prompt("two")], {}, 3, 6, 6.0)
+    cells, complete = mod.run_all(runner, sides, [prompt("one"), prompt("two")], {}, 3, 6, 10**9)
     assert complete and all(len(c.results) == 3 for c in cells.values())
     starts, ends = calls(), calls("end")
     for cwd, text in {(c["cwd"], c["prompt"]) for c in starts}:
@@ -407,19 +386,18 @@ def test_other_repeats_wait_for_the_first_one(mod, fake, sides):
 def test_old_and_new_are_interleaved(mod, fake, sides):
     scenarios, calls = fake
     scenarios({"": IGNORES})
-    mod.run_all(mod.AgentRunner("claude", "sonnet", 20.0), sides, [prompt("one"), prompt("two")], {}, 1, 1, 6.0)
+    mod.run_all(mod.AgentRunner("claude", "sonnet", 20.0), sides, [prompt("one"), prompt("two")], {}, 1, 1, 10**9)
     assert [Path(c["cwd"]).parent.name for c in calls()] == ["a", "b", "a", "b"]
 
 
-def test_budget_stops_new_runs(mod, fake, sides):
+def test_no_run_starts_once_the_tokens_are_used(mod, fake, sides):
     scenarios, calls = fake
-    scenarios({"": {"events": [init(), done(cost=0.15)]}})
+    scenarios({"": {"events": [init(), done(usage={"cache_read_input_tokens": 100})]}})
     runner = mod.AgentRunner("claude", "sonnet", 20.0)
-    cells, complete = mod.run_all(runner, sides, [prompt("one"), prompt("two")], {}, 3, 6, 0.5)
+    cells, complete = mod.run_all(runner, sides, [prompt("one"), prompt("two")], {}, 3, 1, 250)
     assert not complete
-    # 0.15, 0.30, 0.45: a fourth run could cost 0.20 and pass 0.50.
-    assert len(calls()) == 3
-    assert "PARTIAL" in mod.format_summary(cells, 3, complete, 0.5)
+    assert len(calls()) == 3, "100 and 200 are below the limit, 300 is not"
+    assert "PARTIAL" in mod.format_summary(cells, 3, complete, 250)
 
 
 # --- report --------------------------------------------------------------
@@ -429,7 +407,7 @@ def test_report_counts_runs_and_leaves_errors_out(mod):
     def run(*searched, **kw):
         return mod.RunResult(first="tool", searches=[mod.Search({"term": t}, h) for t, h in searched], **kw)
 
-    missed = mod.RunResult()
+    missed = mod.RunResult(tokens=mod.Counter(input=1000, output=5), cost=0.25)
     broken = mod.RunResult(first="tool", error="x")
     cells = {
         ("old", "a"): mod.Cell(True, "none", [missed, broken]),
@@ -445,15 +423,17 @@ def test_report_counts_runs_and_leaves_errors_out(mod):
     assert rows["recall, cue: past"][:2] == ["n/a", "100%"]
     assert rows["near-miss"] == ["0%", "(0/1)", "50%", "(1/2)", "-", "-", "-", "-"]
 
-    text = mod.format_summary(cells, 4, True, 6.0)
+    text = mod.format_summary(cells, 4, True, 10**9)
     assert 'new: looked 50% (2/4), found 100% (2/2): "alpha"* | "two words", "beta"*' in text
     assert "left out of the percentages: old b" in text
+    assert "new tokens: input 3,000, cache_write 0, cache_read 0, output 15" in text
+    assert "$1.25 for 5 of 12 runs" in text
 
 
 # --- the whole command ---------------------------------------------------
 
 
-def test_command_compares_old_and_new(mod, fake, tmp_path, capsys):
+def test_command_compares_old_and_new(mod, fake, capsys):
     scenarios, calls = fake
     data = json.loads(mod.PROMPTS_FILE.read_text(encoding="utf-8"))
     case = mod.Case.load(mod.PROMPTS_FILE)
@@ -464,19 +444,12 @@ def test_command_compares_old_and_new(mod, fake, tmp_path, capsys):
         return {"events": [init(), message("m1", SKILL_CALL), *search("m2", "word", min(pages[asked["id"]])), done()]}
 
     scenarios({p["prompt"]: {"a": IGNORES, "b": looks(p) if p["recall"] else IGNORES} for p in data["prompts"]})
-    out = tmp_path / "out.json"
-    code = mod.main(["--baseline", "HEAD", "--runs", "1", "--json", str(out)])
+    code = mod.main(["--baseline", "HEAD", "--runs", "1"])
     text = capsys.readouterr().out
     assert code == 0, text
     table = [line.split() for line in text.splitlines()]
     assert ["recall,", "all", "0%", "(0/10)", "100%", "(10/10)", "n/a", "100%", "(10/10)", "n/a", "100%", "(10/10)"] in table
     assert ["near-miss", "0%", "(0/10)", "0%", "(0/10)", "-", "-", "-", "-"] in table
-
-    report = json.loads(out.read_text(encoding="utf-8"))
-    assert [p["id"] for p in report["prompts"]] == [p["id"] for p in data["prompts"]]
-    recall = next(p for p in report["prompts"] if p["recall"])
-    assert recall["old"]["looked"] == 0 and recall["new"]["found_first_search"] == 1
-    assert recall["new"]["runs"][0]["searches"] == [{"term": "word", "hit": True}]
 
     assert len(calls()) == 40
     assert len({c["cwd"] for c in calls()}) == 2, "one shared project per version"
@@ -499,8 +472,8 @@ def test_command_fails_when_runs_fail(mod, fake, bare_sides, capsys):
 
 
 def test_command_fails_when_budget_ends_it(mod, fake, bare_sides, capsys):
-    fake[0]({"": {"events": [init(), done(cost=0.2)]}})
-    assert mod.main(["--baseline", "HEAD", "--runs", "1", "--max-usd", "0.3"]) == 1
+    fake[0]({"": {"events": [init(), done(usage=USAGE)]}})
+    assert mod.main(["--baseline", "HEAD", "--runs", "1", "--max-tokens", "10"]) == 1
     assert "PARTIAL" in capsys.readouterr().out
 
 
@@ -589,8 +562,8 @@ def test_client_leftovers_of_this_test_only_are_removed(mod, tmp_path, monkeypat
 
 @pytest.fixture
 def saving(mod, fake, tmp_path, monkeypatch):
-    """Save under a temporary folder, for a case with one prompt of each kind."""
-    monkeypatch.setattr(mod, "RESULTS_DIR", tmp_path / "results")
+    """Save to a temporary file, for a case with one prompt of each kind."""
+    monkeypatch.setattr(mod, "RESULTS_FILE", tmp_path / "results.csv")
     monkeypatch.setattr(mod.getpass, "getuser", lambda: "zebediah")
     monkeypatch.setattr(mod.socket, "gethostname", lambda: "quokkabox.example")
     case_file = tmp_path / "tiny.json"
@@ -600,72 +573,90 @@ def saving(mod, fake, tmp_path, monkeypatch):
         "prompts": [{"id": "ask", "recall": True, "cue": "none", "prompt": "where is it", "pages": ["wiki/index.md"]},
                     {"id": "skip", "recall": False, "prompt": "what is SAM"}]}), encoding="utf-8")
 
-    def run(*extra):
-        code = mod.main(["--baseline", "HEAD", "--runs", "1", "--prompts", str(case_file), "--save", "try", *extra])
-        saved = {p.suffix: p.read_text(encoding="utf-8") for p in (tmp_path / "results").glob("*-try.*")}
-        return code, json.loads(saved[".json"]), saved
+    def run(*extra, name="try"):
+        code = mod.main(["--baseline", "HEAD", "--runs", "1", "--prompts", str(case_file), "--save", name, *extra])
+        with mod.RESULTS_FILE.open(encoding="utf-8", newline="") as file:
+            return code, list(csv.DictReader(file))
 
     return fake[0], run
 
 
-def test_saved_results_say_what_was_compared(saving):
+def test_saved_rows_describe_each_run(saving, bare_sides):
     scenarios, run = saving
-    looks = {"events": [init(), *search("m1", "answer", "wiki/index.md — Index\n"), done()]}
-    scenarios({"where is it": looks, "what is SAM": IGNORES})
-    code, report, saved = run()
+    looks = {"events": [init(), message("m1", (SEARCH, {}), usage=USAGE), returned("m1-0", "no term", is_error=True),
+                        *search("m2", "two words", MISS), *search("m3", "answer", "wiki/index.md — Index\n"), done()]}
+    scenarios({"where is it": looks, "what is SAM": {"events": [
+        init(), message("m1", usage=USAGE), done(cost=0.05, usage={**USAGE, "output_tokens": 900})]}})
+    code, rows = run()
     assert code == 0
-    assert (report["case"], report["claude_version"], report["partial"], report["errors"]) == (
-        "tiny", "9.9.9 (Fake)", False, 0)
-    assert len(report["baseline_commit"]) == len(report["new_commit"]) == 40
-    assert isinstance(report["new_has_uncommitted_changes"], bool)
-    skill = report["descriptions"]["new"]["skill llmwiki-query"]
-    assert skill and skill in saved[".md"] and report["descriptions"]["new"]["tool wiki_search"] in saved[".md"]
-    assert "| recall, all | 100% (1/1) | 100% (1/1) |" in saved[".md"]
-    assert 'found 100% (1/1): "answer"*' in saved[".md"]
-    assert report["vault"] == "demo" and len(report["vault_commit"]) == 40
-    assert report["vault_commit"][:12] in saved[".md"]
-    assert report["baseline_commit"][:12] in saved[".md"] and "PARTIAL" not in saved[".md"]
+    assert [(r["version"], r["prompt"], r["group"], r["cue"], r["run"]) for r in rows] == [
+        ("old", "ask", "recall", "none", "1"), ("new", "ask", "recall", "none", "1"),
+        ("old", "skip", "near-miss", "", "1"), ("new", "skip", "near-miss", "", "1")]
+    ask, skip = rows[0], rows[2]
+    assert (ask["test"], ask["case"], ask["model"], ask["claude_version"], ask["partial"]) == (
+        "try", "tiny", "claude-sonnet-5-6", "9.9.9 (Fake)", "no")
+    assert (ask["looked"], ask["first"], ask["found"], ask["found_first_search"], ask["blank_searches"], ask["ended"]) == (
+        "yes", "tool", "yes", "no", "1", "found")
+    assert ask["searches"] == "{} | two words | answer*"
+    assert (ask["input_tokens"], ask["output_tokens"], ask["cost_usd"]) == ("8", "", ""), "unknown for a stopped run"
+    assert (skip["looked"], skip["found"], skip["output_tokens"], skip["cost_usd"]) == ("no", "", "900", "0.05")
 
 
-def test_saved_results_hold_no_machine_details(saving, bare_sides, tmp_path):
+def test_saved_ref_names_the_commit_and_uncommitted_changes(mod, saving, bare_sides, monkeypatch):
+    scenarios, run = saving
+    scenarios({"": IGNORES})
+    status = {"text": ""}
+    monkeypatch.setattr(mod, "_git", lambda *args: status["text"] if args[0] == "status" else f"sha-{args[-1]}")
+    refs = {r["version"]: r["ref"] for r in run(name="clean")[1]}
+    assert refs == {"old": "sha-HEAD^{commit}", "new": "sha-HEAD"}
+    status["text"] = " M file"
+    assert [r["ref"] for r in run(name="dirty")[1] if r["test"] == "dirty" and r["version"] == "new"] == [
+        "sha-HEAD+dirty"] * 2
+
+
+def test_saved_rows_hold_no_machine_details(mod, saving, bare_sides, tmp_path):
     scenarios, run = saving
     session = "0b9f6a52-1c1e-4c57-9d0e-3f1a2b3c4d5e"
-    private = tmp_path / "home" / "zebediah" / "notes.md"
     scenarios({
-        "where is it": {"events": [init(), *search("m1", f"zebediah {private}", MISS),
-                                   *call("m2", READ_PAGE, {"path": str(private)}), done()]},
+        "where is it": {"events": [init(), *search("m1", f"zebediah {tmp_path}/home/zebediah/notes.md", MISS), done()]},
         "what is SAM": {"events": [init(), done(
             is_error=True, result=f"{session} /home/zebediah/x /tmp/abc/y on quokkabox for Zebediah")]},
     })
-    code, report, saved = run()
-    assert code == 1 and report["errors"] == 2
-    for text in saved.values():
-        lowered = text.lower()
-        for secret in ("zebediah", "quokkabox", session, str(tmp_path), "/home/", "/tmp/", str(SCRIPT.parents[2])):
-            assert secret.lower() not in lowered
-    assert "[path] on [host] for [user]" in saved[".md"]
+    code, rows = run()
+    assert code == 1
+    assert [r["looked"] for r in rows if r["error"]] == ["", ""], "a failed run has no outcome"
+    assert "[path] on [host] for [user]" in rows[-1]["error"]
+    text = mod.RESULTS_FILE.read_text(encoding="utf-8").lower()
+    for secret in ("zebediah", "quokkabox", session, str(tmp_path), "/home/", "/tmp/", str(SCRIPT.parents[2])):
+        assert secret.lower() not in text
 
 
-def test_partial_run_is_saved_as_partial(saving, bare_sides):
+def test_partial_test_is_marked(saving, bare_sides):
     scenarios, run = saving
-    scenarios({"": {"events": [init(), done(cost=0.2)]}})
-    code, report, saved = run("--max-usd", "0.3")
-    assert code == 1 and report["partial"] and "(PARTIAL)" in saved[".md"].splitlines()[0]
+    scenarios({"": {"events": [init(), done(usage=USAGE)]}})
+    code, rows = run("--max-tokens", "10", "--workers", "1")
+    assert code == 1 and [r["partial"] for r in rows] == ["yes"]
 
 
-def test_saved_name_is_not_overwritten(saving, bare_sides, capsys):
+def test_tests_are_added_and_a_used_name_is_refused_before_any_run(mod, saving, bare_sides, fake):
     scenarios, run = saving
     scenarios({"": IGNORES})
-    first = run()[2]
-    code, _, second = run()
-    assert code == 1 and first == second
-    assert "already saved" in capsys.readouterr().err
+    run()
+    assert [r["test"] for r in run(name="second")[1]] == ["try"] * 4 + ["second"] * 4
+    made, saved = len(fake[1]()), mod.RESULTS_FILE.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="already saved"):
+        run()
+    mod.check_free("try", "another-case")
+    assert (len(fake[1]()), mod.RESULTS_FILE.read_text(encoding="utf-8")) == (made, saved)
 
 
-@pytest.mark.parametrize("extra", [["--save", "x"], ["--json", "x.json"]])
-def test_rehearsal_cannot_be_saved(mod, extra):
+def test_committed_results_have_the_columns_the_script_writes(mod):
+    mod.check_free("a name nobody used", "recall")
+
+
+def test_rehearsal_cannot_be_saved(mod):
     with pytest.raises(SystemExit):
-        mod.parse_args(["--rehearse", *extra])
+        mod.parse_args(["--rehearse", "--save", "x"])
 
 
 # --- rehearsal -----------------------------------------------------------

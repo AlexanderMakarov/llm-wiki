@@ -10,12 +10,13 @@ vault. The real vault is never read. See ``README.md`` next to this file.
     python3 scripts/agent_eval/run.py --save NAME            # spends AI tokens
 
 Exit code 0 means every planned run gave a valid result. Failed runs or a run
-stopped by ``--max-usd`` exit 1. The scores themselves never change the code.
+stopped by ``--max-tokens`` exit 1. The scores themselves never change the code.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import getpass
 import io
 import json
@@ -31,7 +32,7 @@ import tarfile
 import tempfile
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
@@ -45,7 +46,7 @@ from stand_in_model import PROJECT, Call, StandInModel
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 PROMPTS_FILE = HERE / "prompts" / "recall.json"
-RESULTS_DIR = HERE / "results"
+RESULTS_FILE = HERE / "results.csv"
 
 # File tools and the inputs that hold a path. Grep's pattern is text, not a path.
 FILE_TOOLS = {"Read": ("file_path",), "Grep": ("path",), "Glob": ("path", "pattern")}
@@ -57,71 +58,33 @@ OTHER_TOOL_LIMIT = 8
 SEARCH_LIMIT = 3
 
 RUN_TIMEOUT_S = 240.0
+# Claude Code's own limit for one run, by its own prices.
 RUN_CAP_USD = 0.2
 
 VERSIONS = ("old", "new")
 CUES = ("past", "none", "named")
 
 
-@dataclass(frozen=True)
-class Rates:
-    """USD per million tokens. Cache writes are derived from the input price."""
-
-    input: float
-    output: float
-    cache_read: float
-
-
-# https://platform.claude.com/docs/en/about-claude/pricing
-# The cache-read discount differs between models, so it is listed, not derived.
-PRICES = {
-    "claude-sonnet-5-6": Rates(2.0, 10.0, 0.10),
-    "claude-sonnet-5-5": Rates(2.0, 10.0, 0.10),
-    "claude-sonnet-5": Rates(2.0, 10.0, 0.20),
-    "claude-sonnet-4-6": Rates(3.0, 15.0, 0.30),
-    "claude-opus-5-6": Rates(4.0, 20.0, 0.20),
-    "claude-opus-5-5": Rates(4.0, 20.0, 0.20),
-    "claude-opus-5": Rates(5.0, 25.0, 0.50),
-    "claude-haiku-4-5": Rates(1.0, 5.0, 0.10),
-    "claude-fable-5": Rates(10.0, 50.0, 1.0),
+# Token kinds, by the name Claude Code gives them in ``usage``.
+TOKENS = {
+    "input_tokens": "input",
+    "cache_creation_input_tokens": "cache_write",
+    "cache_read_input_tokens": "cache_read",
+    "output_tokens": "output",
 }
-CACHE_WRITE_5M = 1.25
-CACHE_WRITE_1H = 2.0
 
 
-def rates_for(model: str) -> tuple[Rates, bool]:
-    """Return the rates for ``model`` and whether the model is in the table.
-
-    An unknown model gets the highest rate of each kind, so spend is never
-    understated.
-    """
-    name = re.sub(r"\[.*\]$", "", model)
-    name = re.sub(r"-\d{8}$", "", name)
-    if name in PRICES:
-        return PRICES[name], True
-    table = PRICES.values()
-    return Rates(
-        max(r.input for r in table),
-        max(r.output for r in table),
-        max(r.cache_read for r in table),
-    ), False
+def count_tokens(usage: dict[str, Any]) -> Counter[str]:
+    """Return the token counts of one ``usage`` record by kind."""
+    return Counter({kind: usage.get(name) or 0 for name, kind in TOKENS.items()})
 
 
-def usage_cost(model: str, usage: dict[str, Any]) -> float:
-    """Return the USD price of one API message's token usage."""
-    rates, _ = rates_for(model)
-    written = usage.get("cache_creation_input_tokens") or 0
-    detail = usage.get("cache_creation") or {}
-    short = detail.get("ephemeral_5m_input_tokens") or 0
-    # Tokens the breakdown leaves out are priced as the dearer 1-hour write.
-    long = max(written - short, detail.get("ephemeral_1h_input_tokens") or 0)
-    return (
-        (usage.get("input_tokens") or 0) * rates.input
-        + short * rates.input * CACHE_WRITE_5M
-        + long * rates.input * CACHE_WRITE_1H
-        + (usage.get("cache_read_input_tokens") or 0) * rates.cache_read
-        + (usage.get("output_tokens") or 0) * rates.output
-    ) / 1e6
+def add_tokens(counts: Iterable[Counter[str]]) -> Counter[str]:
+    """Return the sum by kind. Unlike ``sum``, it keeps a kind whose count is zero."""
+    total: Counter[str] = Counter()
+    for count in counts:
+        total.update(count)
+    return total
 
 
 @dataclass(frozen=True)
@@ -185,8 +148,10 @@ class RunResult:
     searches: list[Search] = field(default_factory=list)
     opened: list[str] = field(default_factory=list)
     error: str | None = None
-    cost: float = 0.0
-    models: set[str] = field(default_factory=set)
+    # A kind that is missing is unknown, and so is a cost of None.
+    tokens: Counter[str] = field(default_factory=Counter)
+    cost: float | None = None
+    model: str | None = None
     skills: list[str] = field(default_factory=list)
     ended: str | None = None
 
@@ -235,8 +200,7 @@ class StreamJudge:
         self._others = 0
         self._message_id: str | None = None
         self._pending: dict[str, tuple[str, Any]] = {}
-        self._usage: dict[str, tuple[str, dict[str, Any]]] = {}
-        self._reported_cost: float | None = None
+        self._usage: dict[str, Counter[str]] = {}
 
     def feed(self, event: dict[str, Any]) -> bool:
         """Take one event. Return True when the run can be stopped."""
@@ -278,7 +242,9 @@ class StreamJudge:
     def _assistant(self, message: dict[str, Any]) -> None:
         message_id = message.get("id")
         # One message can arrive as several events with the same id and usage.
-        self._usage[str(message_id)] = (message.get("model") or "", message.get("usage") or {})
+        if any(count_tokens(message.get("usage") or {}).values()):
+            self._usage[str(message_id)] = count_tokens(message["usage"])
+            self._run.model = message.get("model")
         # A message's calls run in parallel, so the limit applies only once the
         # whole message is known to hold no lookup.
         if message_id != self._message_id and self._others >= OTHER_TOOL_LIMIT:
@@ -359,7 +325,8 @@ class StreamJudge:
     def _result(self, event: dict[str, Any]) -> None:
         cost = event.get("total_cost_usd")
         if isinstance(cost, int | float):
-            self._reported_cost = float(cost)
+            self._run.cost = float(cost)
+        self._run.tokens = count_tokens(event.get("usage") or {})
         if event.get("is_error") or event.get("subtype") != "success":
             detail = str(event.get("result") or "").strip()[:200]
             self._run.error = f"agent error ({event.get('subtype')}) {detail}".strip()
@@ -373,11 +340,10 @@ class StreamJudge:
             run.error = failure or (None if self._finished else "ended without a result")
         if run.error is None and not self._ready:
             run.error = "no init event"
-        if self._reported_cost is not None:
-            run.cost = self._reported_cost
-        else:
-            run.cost = sum(usage_cost(model, usage) for model, usage in self._usage.values())
-        run.models = {model for model, usage in self._usage.values() if usage_cost(model, usage) > 0}
+        if not run.tokens.total():
+            run.tokens = add_tokens(self._usage.values())
+            # A message is reported when it starts, before its output is counted.
+            del run.tokens["output"]
         return run
 
 
@@ -639,8 +605,7 @@ def build_side(root: Path, case: Case, baseline: str | None) -> Side:
 def descriptions(side: Side) -> dict[str, str]:
     """Return the texts under comparison: the skill's and both tools' descriptions.
 
-    The tools' texts come from the side's own server, so a server that does not
-    start is found before any run is paid for.
+    The tools' texts come from the side's own server.
     """
     case = side.case
     skill = (side.project / ".claude" / "skills" / case.skill / "SKILL.md").read_text(encoding="utf-8")
@@ -678,25 +643,24 @@ Cells = dict[tuple[str, str], Cell]
 
 def run_all(
     runner: AgentRunner, sides: dict[str, Side], prompts: list[dict[str, Any]],
-    expected: dict[str, set[str]], runs: int, workers: int, max_usd: float,
+    expected: dict[str, set[str]], runs: int, workers: int, max_tokens: int,
 ) -> tuple[Cells, bool]:
     """Run every prompt with every wording. Return the cells and whether all ran.
 
     The first repeat of a pair fills the prompt cache for its other repeats, so
-    those wait for it. A run starts only if the budget covers it and every run
-    in flight at the per-run cap.
+    those wait for it. No run starts once ``max_tokens`` are used; runs in
+    progress finish.
     """
     cells: Cells = {(v, p["id"]): Cell(p["recall"], p.get("cue")) for p in prompts for v in VERSIONS}
     by_id = {p["id"]: p for p in prompts}
     queue = deque(cells)
     total = len(cells) * runs
-    spent, done = 0.0, 0
+    used, done = 0, 0
     active: dict[Future[RunResult], tuple[str, str]] = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         try:
             while queue or active:
-                while (queue and len(active) < workers
-                       and spent + RUN_CAP_USD * (len(active) + 1) <= max_usd):
+                while queue and len(active) < workers and used < max_tokens:
                     key = queue.popleft()
                     asked = by_id[key[1]]
                     active[pool.submit(
@@ -711,13 +675,13 @@ def run_all(
                     if not cell.results:
                         queue.extendleft([key] * (runs - 1))
                     cell.results.append(result)
-                    spent += result.cost
+                    used += result.tokens.total()
                     done += 1
                     outcome = (f"ERROR {result.error}" if result.error
                                else "did not look" if not result.looked
                                else f"looked ({result.first} first)" if not cell.recall
                                else f"looked ({result.first} first), {'found' if result.found else 'not found'}")
-                    print(f"[{done}/{total}] ${spent:.2f} {key[0]} {key[1]}: {outcome}", flush=True)
+                    print(f"[{done}/{total}] {used:,} tokens, {key[0]} {key[1]}: {outcome}", flush=True)
         except BaseException:
             runner.stop_all()
             raise
@@ -728,8 +692,8 @@ def _percent(part: int, whole: int) -> str:
     return f"{100 * part / whole:.0f}% ({part}/{whole})" if whole else "n/a"
 
 
-def table_rows(cells: Cells) -> list[tuple[str, ...]]:
-    """Return the old-against-new table, in percentages of runs, header first."""
+def format_table(cells: Cells) -> str:
+    """Return the old-against-new table, in percentages of runs."""
     groups: list[tuple[str, bool, str | None]] = [("recall, all", True, None)]
     groups += [(f"recall, cue: {cue}", True, cue) for cue in CUES]
     groups.append(("near-miss", False, None))
@@ -744,12 +708,6 @@ def table_rows(cells: Cells) -> list[tuple[str, ...]]:
             found.append(_percent(sum(r.found for r in lookups), len(lookups)) if recall else "-")
             first.append(_percent(sum(r.found_first for r in lookups), len(lookups)) if recall else "-")
         rows.append((label, *looked, *found, *first))
-    return rows
-
-
-def format_table(cells: Cells) -> str:
-    """Return the old-against-new table as plain text."""
-    rows = table_rows(cells)
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
     return "\n".join("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip() for row in rows)
 
@@ -783,8 +741,8 @@ def _results_of(cells: Cells, version: str) -> list[RunResult]:
     return [r for (v, _), c in cells.items() if v == version for r in c.results]
 
 
-def format_totals(cells: Cells, runs: int, complete: bool, max_usd: float) -> list[str]:
-    """Return the lines about errors, spend, and completeness."""
+def format_totals(cells: Cells, runs: int, complete: bool, max_tokens: int) -> list[str]:
+    """Return the lines about errors, tokens, cost, and completeness."""
     lines = ["found: share of the runs that looked. Near-misses stop at the first lookup."]
     for version in VERSIONS:
         results = _results_of(cells, version)
@@ -794,27 +752,26 @@ def format_totals(cells: Cells, runs: int, complete: bool, max_usd: float) -> li
             f"{version}: came first: {came}; "
             f"blank search calls in {sum(r.blank_searches > 0 for r in results)} runs; "
             f"cut off before looking {sum(not r.looked and (r.ended or '').startswith('stopped') for r in results)}; "
-            f"errors {sum(r.error is not None for r in results)}; "
-            f"spend ${sum(r.cost for r in results):.2f}")
+            f"errors {sum(r.error is not None for r in results)}")
+        tokens = add_tokens(r.tokens for r in results)
+        lines.append(f"{version} tokens: " + ", ".join(f"{kind} {tokens[kind]:,}" for kind in TOKENS.values()))
     everything = [r for c in cells.values() for r in c.results]
-    lines.append(f"total: {len(everything)} of {len(cells) * runs} runs, "
-                 f"spend ${sum(r.cost for r in everything):.2f}")
+    costs = [r.cost for r in everything if r.cost is not None]
+    lines.append(f"total: {len(everything)} of {len(cells) * runs} runs")
+    lines.append(f"cost reported by the agent: ${sum(costs):.2f} for {len(costs)} of {len(everything)} runs. "
+                 "A run stopped early reports no cost and no output tokens.")
     unscored = [f"{v} {i}" for (v, i), c in cells.items() if c.results and not c.valid]
     if unscored:
         lines.append(f"No valid run, left out of the percentages: {', '.join(unscored)}")
-    unknown = sorted(set().union(*(r.models for r in everything)))
-    unknown = [m for m in unknown if not rates_for(m)[1]]
-    if unknown:
-        lines.append(f"No price known for {', '.join(unknown)}: used the highest rates in the table.")
     if not complete:
-        lines.append(f"PARTIAL RESULT: stopped by --max-usd {max_usd:g}. Do not compare these scores.")
+        lines.append(f"PARTIAL RESULT: stopped by --max-tokens {max_tokens}. Do not compare these scores.")
     return lines
 
 
-def format_summary(cells: Cells, runs: int, complete: bool, max_usd: float) -> str:
+def format_summary(cells: Cells, runs: int, complete: bool, max_tokens: int) -> str:
     """Return the full report printed at the end."""
     return "\n".join([format_prompts(cells), "", format_table(cells), "",
-                      *format_totals(cells, runs, complete, max_usd)])
+                      *format_totals(cells, runs, complete, max_tokens)])
 
 
 @contextmanager
@@ -837,22 +794,18 @@ def _git(*args: str) -> str:
     return done.stdout.strip()
 
 
-def describe_setup(args: argparse.Namespace, claude: str, sides: dict[str, Side]) -> dict[str, Any]:
-    """Return what was compared and with which versions. Taken before the runs."""
+def describe_setup(args: argparse.Namespace, claude: str) -> dict[str, Any]:
+    """Return what is compared and with which versions. Taken before the runs."""
     version = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=60, check=False)
+    dirty = "+dirty" if _git("status", "--porcelain") else ""
     return {
-        "date": datetime.now(UTC).strftime("%Y-%m-%d"),
+        "date": f"{datetime.now(UTC):%Y-%m-%d}",
+        "test": args.save,
         "case": args.prompts.stem,
         "model": args.model,
         "claude_version": version.stdout.strip() or "unknown",
-        "baseline": args.baseline,
-        "baseline_commit": _git("rev-parse", f"{args.baseline}^{{commit}}"),
-        "vault": sides["new"].case.vault,
-        "vault_commit": _git("log", "-1", "--format=%H", "--", sides["new"].case.vault),
-        "new_commit": _git("rev-parse", "HEAD"),
-        "new_has_uncommitted_changes": bool(_git("status", "--porcelain")),
-        "runs_per_prompt": args.runs,
-        "descriptions": {version: descriptions(side) for version, side in sides.items()},
+        "refs": {"old": _git("rev-parse", "--short=9", f"{args.baseline}^{{commit}}"),
+                 "new": _git("rev-parse", "--short=9", "HEAD") + dirty},
     }
 
 
@@ -874,81 +827,58 @@ def scrub(text: str) -> str:
     return text
 
 
-def _scrub_all(value: Any) -> Any:
-    if isinstance(value, str):
-        return scrub(value)
-    if isinstance(value, dict):
-        return {k: _scrub_all(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_scrub_all(v) for v in value]
-    return value
+RESULT_FIELDS = (
+    "date", "test", "case", "model", "claude_version", "version", "ref", "prompt", "group", "cue", "run",
+    "looked", "first", "searches", "found", "found_first_search", "blank_searches", "ended", "error",
+    "input_tokens", "cache_write_tokens", "cache_read_tokens", "output_tokens", "cost_usd", "partial",
+)
 
 
-def to_json(setup: dict[str, Any], prompts: list[dict[str, Any]], cells: Cells, complete: bool) -> dict[str, Any]:
-    """Return the per-prompt results, free of machine details."""
-    def run(result: RunResult) -> dict[str, Any]:
-        return {
-            "error": result.error, "looked": result.looked, "first": result.first,
-            "found": result.found, "found_first_search": result.found_first,
-            "searches": [{**s.input, "hit": s.hit} for s in result.searches],
-            "blank_searches": result.blank_searches, "ended": result.ended,
-            "opened": result.opened, "cost_usd": round(result.cost, 6),
-        }
+def result_rows(setup: dict[str, Any], cells: Cells, complete: bool) -> list[dict[str, Any]]:
+    """Return one row per run, free of machine details. None means unknown or not applicable."""
+    def yes(value: bool, applies: bool = True) -> str | None:
+        return ("yes" if value else "no") if applies else None
 
-    def side(cell: Cell) -> dict[str, Any]:
-        valid = cell.valid
-        lookups = [r for r in valid if r.looked]
-        return {
-            "valid_runs": len(valid),
-            "looked": len(lookups),
-            "found": sum(r.found for r in lookups) if cell.recall else None,
-            "found_first_search": sum(r.found_first for r in lookups) if cell.recall else None,
-            "runs": [run(r) for r in cell.results],
-        }
-
-    everything = [r for c in cells.values() for r in c.results]
-    return _scrub_all({
-        **setup,
-        "model_ids": sorted(set().union(*(r.models for r in everything))),
-        "partial": not complete,
-        "errors": sum(r.error is not None for r in everything),
-        "cost_usd": round(sum(r.cost for r in everything), 6),
-        "prompts": [{**p, **{v: side(cells[v, p["id"]]) for v in VERSIONS}} for p in prompts],
-    })
+    rows = []
+    for (version, ident), cell in cells.items():
+        for number, r in enumerate(cell.results, 1):
+            sought = cell.recall and r.looked and r.error is None
+            row = {
+                **{k: v for k, v in setup.items() if k != "refs"},
+                "model": r.model or setup["model"],
+                "version": version, "ref": setup["refs"][version], "prompt": ident,
+                "group": "recall" if cell.recall else "near-miss", "cue": cell.cue, "run": number,
+                "looked": yes(r.looked, r.error is None), "first": r.first,
+                "searches": " | ".join(" ".join(s.words.split()) + ("*" if s.hit else "") for s in r.searches),
+                "found": yes(r.found, sought), "found_first_search": yes(r.found_first, sought),
+                "blank_searches": r.blank_searches, "ended": r.ended, "error": r.error,
+                **{f"{kind}_tokens": r.tokens.get(kind) for kind in TOKENS.values()},
+                "cost_usd": None if r.cost is None else round(r.cost, 6), "partial": yes(not complete),
+            }
+            rows.append({k: scrub(v) if isinstance(v, str) else v for k, v in row.items()})
+    return rows
 
 
-def to_markdown(setup: dict[str, Any], cells: Cells, complete: bool, max_usd: float) -> str:
-    """Return the readable report, free of machine details."""
-    everything = [r for c in cells.values() for r in c.results]
-    rows = table_rows(cells)
-    errors = [f"- {version} {ident}: {r.error}" for (version, ident), c in cells.items()
-              for r in c.results if r.error]
-    dirty = " with uncommitted changes" if setup["new_has_uncommitted_changes"] else ""
-    ids = ", ".join(sorted(set().union(*(r.models for r in everything)))) or "no answer"
-    parts = [
-        f"# {setup['case']}, {setup['date']}{'' if complete else ' (PARTIAL)'}",
-        "\n".join([
-            f"- Model: {setup['model']} ({ids})",
-            f"- Claude Code: {setup['claude_version']}",
-            f"- Old: `{setup['baseline']}` at `{setup['baseline_commit'][:12]}`",
-            f"- New: working tree at `{setup['new_commit'][:12]}`{dirty}",
-            f"- Vault: `{setup['vault']}/` as of `{setup['vault_commit'][:12]}`",
-            f"- Runs per prompt: {setup['runs_per_prompt']}",
-        ]),
-        "## Summary",
-        "\n".join("| " + " | ".join(row) + " |" for row in [rows[0], ("---",) * len(rows[0]), *rows[1:]]),
-        "\n".join(f"- {line}" for line in format_totals(cells, setup["runs_per_prompt"], complete, max_usd)),
-        "## Prompts",
-        f"```text\n{format_prompts(cells)}\n```",
-        "## Errors",
-        "\n".join(errors) or "None.",
-        "## Texts compared",
-    ]
-    for name in setup["descriptions"]["old"]:
-        parts.append(f"### {name}")
-        parts += [f"{version.capitalize()}:\n\n````text\n{setup['descriptions'][version][name]}\n````"
-                  for version in VERSIONS]
-    return scrub("\n\n".join(parts)) + "\n"
+def check_free(test: str, case: str) -> None:
+    """Stop if the results file cannot take ``test``: the name is used or the columns differ."""
+    if not RESULTS_FILE.exists():
+        return
+    with RESULTS_FILE.open(encoding="utf-8", newline="") as file:
+        reader = csv.DictReader(file)
+        if tuple(reader.fieldnames or ()) != RESULT_FIELDS:
+            raise SystemExit(f"error: {RESULTS_FILE.name} has other columns than this script writes")
+        if any((row["test"], row["case"]) == (test, case) for row in reader):
+            raise SystemExit(f"error: {test} is already saved for case {case}, choose another name")
+
+
+def append_rows(rows: list[dict[str, Any]]) -> None:
+    """Add ``rows`` to the results file, creating it with a header if it is missing."""
+    new = not RESULTS_FILE.exists()
+    with RESULTS_FILE.open("a", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, RESULT_FIELDS, lineterminator="\n")
+        if new:
+            writer.writeheader()
+        writer.writerows(rows)
 
 
 def _home_file() -> Path:
@@ -1055,20 +985,15 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--prompts", type=Path, default=PROMPTS_FILE, metavar="FILE", help="case file")
     parser.add_argument("--rehearse", action="store_true",
                         help="free check of the setup: the real CLI against a local stand-in model")
-    parser.add_argument("--save", metavar="NAME", help="write results/<UTC date>-NAME.json and .md")
+    parser.add_argument("--save", metavar="NAME", help=f"add one row per run to {RESULTS_FILE.name}")
     parser.add_argument("--baseline", default="origin/main", metavar="REF", help="git ref of the old wording")
     parser.add_argument("--runs", type=_positive, default=3, metavar="N", help="repeats per prompt")
     parser.add_argument("--workers", type=_positive, default=6, metavar="N", help="parallel runs")
     parser.add_argument("--model", default="sonnet", metavar="NAME")
-    parser.add_argument("--json", type=Path, metavar="PATH", help="also write per-prompt results")
-    parser.add_argument("--max-usd", type=float, default=6.0, metavar="USD",
-                        help=f"start no run that could pass this total; each run is capped at ${RUN_CAP_USD}")
+    parser.add_argument("--max-tokens", type=_positive, default=10_000_000, metavar="N",
+                        help="start no run once this many tokens are used, cached ones included")
     args = parser.parse_args(None if argv is None else list(argv))
-    if not args.max_usd >= RUN_CAP_USD:
-        parser.error(f"--max-usd must be at least {RUN_CAP_USD}, the cap of one run")
-    if args.json and not args.json.resolve().parent.is_dir():
-        parser.error(f"--json: no such directory: {args.json.resolve().parent}")
-    if args.rehearse and (args.save or args.json):
+    if args.rehearse and args.save:
         parser.error("a rehearsal has no results to save")
     if args.save and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.save):
         parser.error("--save: use letters, digits, dots, dashes, and underscores")
@@ -1088,10 +1013,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         print("error: the temporary directory is in the home directory, which the agent may not read; "
               "set TMPDIR to a folder outside it", file=sys.stderr)
         return 1
-    target = RESULTS_DIR / f"{datetime.now(UTC):%Y-%m-%d}-{args.save}.json" if args.save else None
-    if target and (target.exists() or target.with_suffix(".md").exists()):
-        print(f"error: {target.name} is already saved, choose another name", file=sys.stderr)
-        return 1
+    if args.save:
+        check_free(args.save, args.prompts.stem)
     case = Case.load(args.prompts)
     expected = expected_pages(case, vault_files(case))
     started = time.monotonic()
@@ -1102,22 +1025,18 @@ def main(argv: Iterable[str] | None = None) -> int:
             "old": build_side(tmp / "a", case, args.baseline),
             "new": build_side(tmp / "b", case, None),
         }
-        setup = describe_setup(args, claude, sides)
+        # Also finds a server that does not start, before any run is paid for.
+        texts = {version: descriptions(side) for version, side in sides.items()}
         if args.rehearse:
-            return rehearse(args, claude, sides, setup["descriptions"], expected)
+            return rehearse(args, claude, sides, texts, expected)
+        setup = describe_setup(args, claude)
         runner = AgentRunner(claude, args.model, RUN_TIMEOUT_S)
-        cells, complete = run_all(runner, sides, case.prompts, expected, args.runs, args.workers, args.max_usd)
-    print(f"\n{format_summary(cells, args.runs, complete, args.max_usd)}")
+        cells, complete = run_all(runner, sides, case.prompts, expected, args.runs, args.workers, args.max_tokens)
+    print(f"\n{format_summary(cells, args.runs, complete, args.max_tokens)}")
     print(f"took {time.monotonic() - started:.0f}s")
-    report = json.dumps(to_json(setup, case.prompts, cells, complete), indent=2, ensure_ascii=False) + "\n"
-    if args.json:
-        args.json.write_text(report, encoding="utf-8")
-    if target:
-        target.parent.mkdir(exist_ok=True)
-        target.write_text(report, encoding="utf-8")
-        target.with_suffix(".md").write_text(
-            to_markdown(setup, cells, complete, args.max_usd), encoding="utf-8")
-        print(f"saved {target.relative_to(target.parent.parent)} and .md")
+    if args.save:
+        append_rows(result_rows(setup, cells, complete))
+        print(f"saved as {args.save} in {RESULTS_FILE.name}")
     failed = any(r.error for c in cells.values() for r in c.results)
     return 1 if failed or not complete else 0
 
@@ -1129,9 +1048,9 @@ def rehearse(
     """Run everything against the stand-in model and check the isolation."""
     case = sides["old"].case
     with StandInModel(rehearsal_plans(case, expected)) as model:
-        print("Rehearsal: a local stand-in answers, nothing is paid. Costs shown are made up.")
+        print("Rehearsal: a local stand-in answers, nothing is paid.")
         runner = AgentRunner(claude, args.model, RUN_TIMEOUT_S, agent_env(model.url))
-        cells, complete = run_all(runner, sides, case.prompts, expected, args.runs, args.workers, args.max_usd)
+        cells, complete = run_all(runner, sides, case.prompts, expected, args.runs, args.workers, args.max_tokens)
         checks = rehearsal_checks(model, cells, sides, texts, expected)
     checks.append(("all runs were made", complete, ""))
     print()

@@ -11,16 +11,40 @@ It runs only when you start it. It is not in CI or the wheel.
 ## Use
 
 ```bash
-python3 scripts/agent_eval/run.py --rehearse --runs 1   # free, do this first
-python3 scripts/agent_eval/run.py --runs 1 --max-usd 2  # small paid run
-python3 scripts/agent_eval/run.py --save NAME           # full paid run, saved
+python3 scripts/agent_eval/run.py --rehearse --runs 1    # free, do this first
+python3 scripts/agent_eval/run.py --runs 1               # small paid run
+python3 scripts/agent_eval/run.py --save NAME            # full paid run, saved
 ```
 
 `--rehearse` runs the real CLI against a local stand-in model (`stand_in_model.py`). It proves the wiring and the isolation, not the wording. `--help` lists the other options.
 
-`--save NAME` writes `results/<UTC date>-NAME.json` and a readable `.md`. Paths, account names, host names, and session ids are removed. Read both files before you commit them. A run stopped by the budget is saved as partial. The commits named in a result can disappear when a branch is rebased or squashed; the compared texts are in the file.
+`--save NAME` adds one row per run to [`results.csv`](results.csv). A name can be used once per case. Read the new rows before you commit them.
 
 Finish wording edits before you start: the package is copied once, at the start.
+
+## Results
+
+An empty cell in `results.csv` means unknown or not applicable.
+
+| Column | Meaning |
+|---|---|
+| `test`, `case`, `partial` | Name given to `--save`, case file, and whether the token limit stopped the test. |
+| `version`, `ref` | `old` or `new`, and its commit. `+dirty` means uncommitted changes. A commit can disappear when a branch is squashed. |
+| `prompt`, `group`, `cue`, `run` | Prompt id, `recall` or `near-miss`, its cue, and the repeat. |
+| `looked`, `first` | Whether the agent looked, and what came first: `skill`, `tool`, or `file`. |
+| `searches` | Search words, split by a vertical bar. `*` marks a search that returned an expected page. A blank call shows its JSON input. |
+| `found`, `found_first_search` | For recall runs that looked. Blank calls do not count as the first search. |
+| `blank_searches` | Search calls that named nothing to search for. |
+| `ended`, `error` | Why the run ended. |
+| `*_tokens`, `cost_usd` | See [Tokens and cost](#tokens-and-cost). |
+
+Saved tests:
+
+- `recall-full`: the full comparison for [#394](https://github.com/AlexanderMakarov/llm-wiki/issues/394). Use this one.
+- `recall-first-pass`: one run per prompt. Agents were stopped after three other tool calls, now eight, so do not compare it with later tests.
+- `blank-check-*`: a one-off check of blank search calls with the new wording, not made by `run.py`. Tools were deferred, preloaded, or the prompt asked for a search directly (`direct`).
+
+Tokens were not saved for the first two.
 
 ## Add prompts or a case
 
@@ -44,9 +68,11 @@ A pattern that matches no page stops the test before any run. Read [Privacy of c
 - Reading the home directory is denied. Shell, edit, web, and sub-agent tools are off.
 - A run with a foreign plugin or MCP server, a timeout, or a failure is an error. Errors are listed and left out of the percentages.
 
-## Cost
+## Tokens and cost
 
-On Sonnet the first run of a prompt costs about $0.04 and a repeat about $0.02, because the repeat reads the prompt cache. The script finishes the first run of each prompt before it starts the repeats. Runs that search several times cost more. Each run is capped at $0.20, and no run starts that could pass `--max-usd` (default 6). Prices are in a table in `run.py`; check it when a new model comes out.
+The script counts tokens and keeps no prices. `cost_usd` is what Claude Code itself reports at the end of a run. A run that is stopped early reports neither its cost nor its output tokens, so both stay empty.
+
+No run starts once `--max-tokens` are used, cached tokens included (default 10 million; a full test uses about 60,000 per run). Claude Code also stops a single run at $0.20. The first run of each prompt finishes before its repeats start, so the repeats read the prompt cache. On 2026-12-28 a Sonnet run cost a few cents.
 
 ## Limits
 
@@ -56,7 +82,6 @@ On Sonnet the first run of a prompt costs about $0.04 and a repeat about $0.02, 
 - Twenty prompts show a large change, not a small one.
 - Only Claude Code is driven.
 - Runs stop once the outcome is clear, so the quality of the final answer is not measured.
-- The spend of a stopped run comes from token counts and can read slightly low.
 
 ## Privacy of committed cases
 

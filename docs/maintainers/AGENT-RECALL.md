@@ -8,7 +8,7 @@ Finding of the spike in [#394](https://github.com/AlexanderMakarov/llm-wiki/issu
 
 **Real use, one machine.** In 13% of interactive sessions the user's words suggested earlier work. The skill and the tools were on offer, and the agent searched the wiki in 10% of those sessions. It never loaded the recall skill.
 
-**Controlled test.** `scripts/agent_eval/` runs the same prompts with the old and the new wording on the demo vault. Sonnet, 20 prompts, three runs each ([results](../../scripts/agent_eval/results/2026-12-28-recall-full.md)):
+**Controlled test.** `scripts/agent_eval/` runs the same prompts with the old and the new wording on the demo vault. Sonnet, 20 prompts, three runs each ([results](../../scripts/agent_eval/results.csv), test `recall-full`):
 
 | Looked in the wiki | Old | New |
 |---|---|---|
@@ -57,7 +57,7 @@ Memex puts its effort into searching well after the agent decides to look. It ha
 
 ## Blank search calls
 
-In 31% of the test runs that looked, with either wording, a `wiki_search` call named nothing to search for. The agent calls the tool before Claude Code has loaded its parameters. In a [separate check](../../scripts/agent_eval/results/2026-12-28-blank-search-check.json) this happened in half of the runs with deferred tools, and in none with the tools loaded up front.
+In 31% of the test runs that looked, with either wording, a `wiki_search` call named nothing to search for. The agent calls the tool before Claude Code has loaded its parameters. In a [separate check](../../scripts/agent_eval/results.csv) (tests `blank-check-*`) this happened in half of the runs with deferred tools, and in none with the tools loaded up front.
 
 The server rejects the call, Claude Code answers with the parameters, and the next search worked every time. The cost is one wasted call. Loading the tools up front would add tokens to every session, so nothing was changed.
 
