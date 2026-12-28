@@ -52,7 +52,8 @@ FILE_TOOLS = {"Read": ("file_path",), "Grep": ("path",), "Glob": ("path", "patte
 # Loads deferred tool definitions. It is a step towards any tool, so it says
 # nothing about whether the agent will look in the wiki.
 NEUTRAL_TOOLS = {"ToolSearch"}
-OTHER_TOOL_LIMIT = 3
+# Agents often read the code first and look in the wiki after four or five calls.
+OTHER_TOOL_LIMIT = 8
 SEARCH_LIMIT = 3
 
 RUN_TIMEOUT_S = 240.0
@@ -164,6 +165,16 @@ class Search:
         text = self.input.get("term") or self.input.get("question")
         return str(text) if text else json.dumps(self.input, ensure_ascii=False)
 
+    @property
+    def blank(self) -> bool:
+        """Whether the call names nothing to search for.
+
+        Claude Code lets an agent call a deferred tool before its parameters are
+        loaded. The server rejects such a call, and the agent tries again.
+        """
+        return not (self.input.get("term") or self.input.get("question")
+                    or self.input.get("list_sources") or self.input.get("mode") == "filter")
+
 
 @dataclass
 class RunResult:
@@ -177,6 +188,7 @@ class RunResult:
     cost: float = 0.0
     models: set[str] = field(default_factory=set)
     skills: list[str] = field(default_factory=list)
+    ended: str | None = None
 
     @property
     def looked(self) -> bool:
@@ -185,8 +197,13 @@ class RunResult:
 
     @property
     def found_first(self) -> bool:
-        """Whether the first search already returned an expected page."""
-        return bool(self.searches and self.searches[0].hit)
+        """Whether the first search for something already returned an expected page."""
+        return next((bool(s.hit) for s in self.searches if not s.blank), False)
+
+    @property
+    def blank_searches(self) -> int:
+        """How many search calls named nothing to search for."""
+        return sum(s.blank for s in self.searches)
 
 
 @dataclass(frozen=True)
@@ -236,6 +253,10 @@ class StreamJudge:
 
     def _fail(self, reason: str) -> None:
         self._run.error = reason
+        self._stop("error")
+
+    def _stop(self, why: str) -> None:
+        self._run.ended = why
         self.decided = True
 
     def _check_init(self, event: dict[str, Any]) -> None:
@@ -261,7 +282,7 @@ class StreamJudge:
         # A message's calls run in parallel, so the limit applies only once the
         # whole message is known to hold no lookup.
         if message_id != self._message_id and self._others >= OTHER_TOOL_LIMIT:
-            self.decided = True
+            self._stop(f"stopped after {self._others} other tool calls")
             return
         self._message_id = message_id
         for block in message.get("content") or []:
@@ -310,7 +331,7 @@ class StreamJudge:
             self._run.first = how
             self._others = 0
         if not self._pages:
-            self.decided = True
+            self._stop("looked")
 
     def _tool_results(self, message: dict[str, Any]) -> None:
         content = message.get("content")
@@ -329,9 +350,11 @@ class StreamJudge:
             elif kind == "home" and not failed:
                 self._fail("not isolated: the agent read files in the home directory")
                 return
-        returned = sum(s.hit is not None for s in self._run.searches)
-        if self._run.found or (returned >= SEARCH_LIMIT and not self._pending):
-            self.decided = True
+        returned = sum(s.hit is not None and not s.blank for s in self._run.searches)
+        if self._run.found:
+            self._stop("found")
+        elif returned >= SEARCH_LIMIT and not self._pending:
+            self._stop(f"stopped after {returned} searches")
 
     def _result(self, event: dict[str, Any]) -> None:
         cost = event.get("total_cost_usd")
@@ -341,6 +364,7 @@ class StreamJudge:
             detail = str(event.get("result") or "").strip()[:200]
             self._run.error = f"agent error ({event.get('subtype')}) {detail}".strip()
         self._finished = True
+        self._run.ended = "answered"
 
     def result(self, failure: str | None = None) -> RunResult:
         """Return the outcome. ``failure`` describes how the process ended badly."""
@@ -748,7 +772,8 @@ def format_prompts(cells: Cells) -> str:
                 text += f", found {_percent(sum(r.found for r in lookups), len(lookups))}"
             if any(r.searches for r in lookups):
                 text += ": " + " | ".join(
-                    ", ".join(f'"{s.words}"' + ("*" if s.hit else "") for s in r.searches) or "no search"
+                    ", ".join("(blank call)" if s.blank else f'"{s.words}"' + ("*" if s.hit else "")
+                              for s in r.searches) or "no search"
                     for r in lookups)
             lines.append(text)
     return "\n".join(lines)
@@ -767,6 +792,8 @@ def format_totals(cells: Cells, runs: int, complete: bool, max_usd: float) -> li
         came = ", ".join(f"{how} {_percent(first.count(how), len(first))}" for how in ("skill", "tool", "file"))
         lines.append(
             f"{version}: came first: {came}; "
+            f"blank search calls in {sum(r.blank_searches > 0 for r in results)} runs; "
+            f"cut off before looking {sum(not r.looked and (r.ended or '').startswith('stopped') for r in results)}; "
             f"errors {sum(r.error is not None for r in results)}; "
             f"spend ${sum(r.cost for r in results):.2f}")
     everything = [r for c in cells.values() for r in c.results]
@@ -864,6 +891,7 @@ def to_json(setup: dict[str, Any], prompts: list[dict[str, Any]], cells: Cells, 
             "error": result.error, "looked": result.looked, "first": result.first,
             "found": result.found, "found_first_search": result.found_first,
             "searches": [{**s.input, "hit": s.hit} for s in result.searches],
+            "blank_searches": result.blank_searches, "ended": result.ended,
             "opened": result.opened, "cost_usd": round(result.cost, 6),
         }
 

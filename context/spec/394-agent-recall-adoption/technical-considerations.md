@@ -75,7 +75,7 @@ Each run:
 2. Starts `claude -p` with project settings only, only the llmwiki server, no session saved, a spending cap, and no shell, edit, or web tools.
 3. Binds the server to the temporary vault explicitly, so `config.json` and the real vault are never read. Telemetry is off.
 4. Records whether the agent looked: a call to the skill, `wiki_search`, or `wiki_read_page`.
-5. For the first group, also records the search words and whether an expected page came back. It stops once the page is found, after three searches without it, or after three other tool calls. A prompt of the second group stops at the first lookup.
+5. For the first group, also records the search words and whether an expected page came back. It stops once the page is found, after three searches without it, or after eight other tool calls. A search call without a search word is counted apart. A prompt of the second group stops at the first lookup.
 
 A failed or timed-out run is an error, never "did not look". So is a run that loaded any plugin or MCP server of the user. The output compares old and new: share of runs that looked, share of those that found the page, and the search words per prompt. The script is not in CI or the wheel.
 

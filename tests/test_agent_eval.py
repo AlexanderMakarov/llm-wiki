@@ -185,7 +185,7 @@ def run_one(mod, fake, sides, plan, timeout=20.0, pages=()):
     ([message("m1", READ_PAGE)], True, "tool"),
     ([message("m1", ("Skill", {"skill": "other"})), done()], False, None),
     ([message("m1", "Read"), message("m2", "Grep"), message("m3", SEARCH)], True, "tool"),
-    ([message("m1", "Read"), message("m2", "Grep"), message("m3", "Glob"), message("m4", SEARCH)], False, None),
+    ([message("m1", "Read"), message("m2", *["Grep"] * 7), message("m3", SEARCH)], False, None),
     ([message("m1", *["ToolSearch"] * 4), message("m2", SEARCH)], True, "tool"),
     ([message("m1", "Read", "Read", "Read", SEARCH)], True, "tool"),
     ([message("m1", "Read"), message("m1", "Read"), message("m1", "Read"), message("m1", SEARCH)], True, "tool"),
@@ -238,10 +238,10 @@ def words(result):
     ([*call("m1", READ_PAGE, {"path": PAGE})], [], True, False),
     ([*call("m1", READ_PAGE, {"path": "wiki/index.md"}), *search("m2", "a", HIT)], [("a", True)], True, True),
     ([*call("m1", READ_PAGE, {"path": PAGE}, is_error=True), done()], [], False, False),
-    # Three other calls after a lookup end the run; those before it do not count.
-    ([message("m0", "Todo", "Todo"), message("m1", SKILL_CALL), message("m2", "Todo"), *search("m3", "a", HIT)],
+    # Eight other calls after a lookup end the run; those before it do not count.
+    ([message("m0", *["Todo"] * 7), message("m1", SKILL_CALL), message("m2", "Todo"), *search("m3", "a", HIT)],
      [("a", True)], True, True),
-    ([message("m1", SKILL_CALL), message("m2", "Todo", "Todo", "Todo"), *search("m3", "a", HIT)], [], False, False),
+    ([message("m1", SKILL_CALL), message("m2", *["Todo"] * 8), *search("m3", "a", HIT)], [], False, False),
 ])
 def test_finding_the_page(mod, fake, sides, events, searched, found, found_first):
     result = run_one(mod, fake, sides, {"events": [init(), *events]}, pages=[PAGE])
@@ -277,10 +277,26 @@ def test_parallel_searches_are_matched_to_their_own_results(mod, fake, sides):
     assert words(run_one(mod, fake, sides, {"events": events}, pages=[PAGE])) == [("a", True), ("b", False)]
 
 
-def test_recall_run_without_a_lookup_stops_after_three_calls(mod, fake, sides):
-    events = [init(), message("m1", "Read", "Read", "Read"), *search("m2", "a", HIT)]
+@pytest.mark.parametrize(("calls", "looked", "ended"), [
+    (8, False, "stopped after 8 other tool calls"),
+    (7, True, "found"),
+])
+def test_a_late_lookup_counts_until_the_call_limit(mod, fake, sides, calls, looked, ended):
+    events = [init(), message("m1", *["Read"] * calls), *search("m2", "a", HIT)]
     result = run_one(mod, fake, sides, {"events": events}, pages=[PAGE])
-    assert (result.error, result.looked, result.searches) == (None, False, [])
+    assert (result.error, result.looked, result.ended) == (None, looked, ended)
+
+
+@pytest.mark.parametrize("given", [{}, {"query": "a phrase"}, {"include_raw": True}])
+def test_a_blank_search_call_is_not_a_failed_first_search(mod, fake, sides, given):
+    blank = [message("m0", (SEARCH, given)), returned("m0-0", "term is required", is_error=True)]
+    result = run_one(mod, fake, sides, {"events": [init(), *blank, *search("m1", "a", HIT)]}, pages=[PAGE])
+    assert (result.looked, result.found, result.found_first, result.blank_searches) == (True, True, True, 1)
+
+
+@pytest.mark.parametrize("given", [{"list_sources": True}, {"mode": "filter", "filter_by": "tag"}])
+def test_modes_without_a_search_word_are_not_blank(mod, given):
+    assert not mod.Search(given).blank
 
 
 @pytest.mark.parametrize(("tool", "key", "target", "looked", "found"), [
