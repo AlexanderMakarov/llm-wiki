@@ -1,0 +1,40 @@
+# Flow log — #394 Agent recall adoption
+
+- **Issue:** https://github.com/AlexanderMakarov/llm-wiki/issues/394
+- **Branch:** `feat/394-agent-recall-adoption`
+- **WT:** `.claude/worktrees/feat-394-agent-recall-adoption`
+- **TMP_VAULT:** `.claude/worktrees/feat-394-agent-recall-adoption/.worktree-vault`
+- **MAIN:** `<main checkout>`
+
+## fetch-ticket / resume-detection
+
+Issue open, enhancement, no comments. No prior spec, branch, or PR. Linked #390 and #392 are open and not blockers.
+
+## workspace
+
+Worktree created from `origin/main` with a throwaway vault.
+
+## specs
+
+Baseline measured read-only (aggregates only):
+
+- Non-repo interactive sessions: 13% recall-shaped; of those, 10% searched the wiki. `llmwiki-query` was never invoked.
+- Live MCP telemetry, `wiki_search` with zero hits: 1 word 35%, 2 words 58%, 3+ words 56%.
+- Vault pages (sources, entities, concepts): 94% sources, 6% entities and concepts. No syntheses.
+- In Claude Code the MCP tools can be deferred: the agent sees tool names only, not descriptions, so the skill description carries the trigger.
+- Memex reference: `nicosuave/memex`, `skills/memex-search/SKILL.md`.
+
+User accepted `functional-spec.md`. Decisions:
+
+- Published numbers are percentages only, no raw counts from a real machine.
+- Automatic lookups write nothing; only an explicit `/wiki-query` logs.
+- No server-level instructions (per-session token cost).
+
+`technical-considerations.md` drafted. A probe confirmed that a headless run can be isolated to one skill and a temporary vault. User review of the draft, applied:
+
+- The synonym and `extract` retries had no support in the usage data. Missed searches were replayed: phrases miss because matching is literal; a missed single word means stop. `functional-spec.md` 2.2 changed to match.
+- Tool and skill descriptions follow the two guides the user named. The trigger test gained near-misses, three runs, and a train/validation split.
+
+- Test cost: repeats share the prompt cache, runs stop early, one tuning round, $6 limit. More rounds need a new approval.
+
+User accepted `technical-considerations.md`, the changed retry rule, and the test on Sonnet with a $6 limit. `tasks.md`: four slices. The prompt set and the new wording have separate authors, so neither is fitted to the other. Next: implement.
