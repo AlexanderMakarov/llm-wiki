@@ -47,4 +47,6 @@ User review of the first drafts, applied:
 - The harness is reusable and committed in `scripts/agent_eval/`, with saved results.
 - No training/validation split. The test checks whether the agent looks, with which words, and whether it finds the page.
 - The skill description is the user's own text.
-- The paid test waits for the user's approval.
+- Paid runs, each approved by the user: first pass (40 runs), three checks of the blank search calls (18 runs), full test (120 runs). Results are in `scripts/agent_eval/results/`.
+- Full test on Sonnet: agents looked in the wiki in 50% of the recall runs with the old wording and 70% with the new. No lookups on near-misses with either.
+- Blank search calls: the agent calls `wiki_search` before Claude Code has loaded its parameters. Seen in 3 of 6 runs with deferred tools, in 0 of 6 with tools loaded up front, and in 0 of 6 with a direct request to search. The server rejects the call, and every agent then searched correctly. It happens with both wordings.

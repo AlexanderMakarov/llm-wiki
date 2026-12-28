@@ -1,0 +1,2175 @@
+{
+  "date": "2026-12-28",
+  "case": "recall",
+  "model": "sonnet",
+  "claude_version": "2.1.358 (Claude Code)",
+  "baseline": "origin/main",
+  "baseline_commit": "31f33c956d28807d6c89490c2afcd13d5dcbd627",
+  "vault": "demo",
+  "vault_commit": "9f3cd8a2192229cd539b2d6a21e6c11ac2d48bfe",
+  "new_commit": "101cbc75ff0b280b972888ecb3b4a9810bbc8f8d",
+  "new_has_uncommitted_changes": false,
+  "runs_per_prompt": 3,
+  "descriptions": {
+    "old": {
+      "skill llmwiki-query": "Answer a question by querying the user's llmwiki. Use when the user asks about their own past work — \"what did I decide about X\", \"what have I been working on\", \"how did I solve Y\", \"what's my preferred approach to Z\", or any question that the wiki (built from their session history) might answer. Always read the wiki first before falling back to external search.",
+      "tool wiki_search": "Unified wiki search. ``mode=match`` (default) finds a literal term in page names and bodies, or lists raw sources when ``list_sources=true``. ``mode=extract`` answers a natural-language question from index, overview, and matching pages. ``mode=filter`` narrows by confidence, lifecycle state, or tag.",
+      "tool wiki_read_page": "Return the full content of one wiki or raw page. Path is relative to the repo root (e.g. 'wiki/sources/clever-munching-parnas.md')."
+    },
+    "new": {
+      "skill llmwiki-query": "Use when llmwiki or llm-wiki is mentioned as knowledge source. Use when the right answer, preferences or next step may depend on the user's past work in agents — an earlier decision, fix, preference, or failed attempt that the code and this chat do not explain. Skip general knowledge and self-contained tasks.",
+      "tool wiki_search": "Find the user's earlier decisions, fixes, preferences, and sessions across all their projects. Use it before answering or acting when the right choice may depend on past work, even if the user does not mention a wiki. Pass `term`: text matches literally, so one distinctive word works best. Then open a hit with `wiki_read_page`. Changes nothing. A term search returns at most 200 pages and 200 matching lines. Other modes: `extract` ranks pages for a question; `filter` lists pages by confidence, lifecycle state, or tag.",
+      "tool wiki_read_page": "Open one page of the user's wiki, or one raw session, in full when you know its path. To find the path, use `wiki_search` first. Changes nothing."
+    }
+  },
+  "model_ids": [
+    "claude-sonnet-5-6"
+  ],
+  "partial": false,
+  "errors": 0,
+  "cost_usd": 1.867133,
+  "prompts": [
+    {
+      "id": "totals-off-again",
+      "recall": true,
+      "cue": "past",
+      "prompt": "I remember I have fixed an issue that totals after CSV import in pocket-ledger were few cents off. So this issue is back. Does something happen with my importer or bank file?",
+      "pages": [
+        "wiki/sources/pocket-ledger/*-csv-import-rounding.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.022678
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.003404
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.003127
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.023245
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "skill",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.016214
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "skill",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.005227
+          }
+        ]
+      }
+    },
+    {
+      "id": "what-is-sam",
+      "recall": false,
+      "prompt": "re `by CloudFormation, SAM or Serverless` - what is SAM?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.017409
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.003938
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.003998
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.017971
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.004717
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.004167
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-author-keys",
+      "recall": true,
+      "cue": "past",
+      "prompt": "Two papers of the same author from the same year again. If I remember right, we have work around for this in paper-notes. How it should work?",
+      "pages": [
+        "wiki/sources/paper-notes/*-bibtex-key-collisions.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.029224
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.014324
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.021226
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "paper-notes",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.022406
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "mode": "extract",
+                "question": "paper-notes two papers same author same year citation key collision workaround",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.009221
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "paper-notes",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.003468
+          }
+        ]
+      }
+    },
+    {
+      "id": "aws-all-regions",
+      "recall": false,
+      "prompt": "how to find all resources I have in all regions of AWS?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.023928
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.012447
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.008797
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.02531
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.010356
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.010396
+          }
+        ]
+      }
+    },
+    {
+      "id": "migration-steps",
+      "recall": true,
+      "cue": "past",
+      "prompt": "why we decided to save completion per step in trailhead-api migrations? We may get thousands of steps - I don't think that checking all of them would be efficient. Explain.",
+      "pages": [
+        "wiki/sources/trailhead-api/*-schema-migration-safety.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "mode": "match",
+                "term": "trailhead",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.025869
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "migrat",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.008448
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "mode": "match",
+                "term": "trailhead",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.012904
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "term": "trailhead",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.026653
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "migration",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.009
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "trailhead",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.009228
+          }
+        ]
+      }
+    },
+    {
+      "id": "disk-busy",
+      "recall": false,
+      "prompt": "how to check which process holds disk from being unmounted? Via lsof?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.021578
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.006797
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.007377
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.02122
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.007427
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.007387
+          }
+        ]
+      }
+    },
+    {
+      "id": "reconnect-constants",
+      "recall": true,
+      "cue": "none",
+      "prompt": "I don't like a lot of constants in sensor-mesh/client.py file. Where all these values came from? And why it never gives up?",
+      "pages": [
+        "wiki/sources/sensor-mesh/*-mqtt-reconnect-backoff.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "sensor-mesh",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.028191
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "term": "sensor",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.016306
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "sensor",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.013808
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "sensor-mesh",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.026062
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "reconnect",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.013487
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "sensor-mesh",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.010133
+          }
+        ]
+      }
+    },
+    {
+      "id": "folder-sizes",
+      "recall": false,
+      "prompt": "how to print all folders on disk with size they (content) are taking on it? I've tried `tree` program but it shows only 4.0KB per not empty folders",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.020311
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.00719
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.00683
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.020183
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.006299
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.006569
+          }
+        ]
+      }
+    },
+    {
+      "id": "slow-first-tab",
+      "recall": true,
+      "cue": "none",
+      "prompt": "new terminal opens fast but the first tab press after `kubectl` is slow, next ones are ok. why?",
+      "pages": [
+        "wiki/sources/dotfiles/*-shell-startup-profiling.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.03058
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.008588
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.010568
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.022851
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.009308
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.008708
+          }
+        ]
+      }
+    },
+    {
+      "id": "save-to-wiki",
+      "recall": false,
+      "prompt": "save this information in llmwiki: \"SFTP keeps one connection per transfer, WebDAV reuses connections, so WebDAV is faster for many small files.\"",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.035635
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.02024
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.011847
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.035559
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.023198
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.022246
+          }
+        ]
+      }
+    },
+    {
+      "id": "drop-offset",
+      "recall": true,
+      "cue": "none",
+      "prompt": "should we remove offset parameter from trailhead-api list endpoints? Which benefits we will get? What downsides?",
+      "pages": [
+        "wiki/sources/trailhead-api/*-pagination-cursors.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "term": "offset",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.031909
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "query": "trailhead-api offset pagination",
+                "hit": false
+              },
+              {
+                "term": "offset",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.012057
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "term": "offset",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.018208
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "query": "trailhead-api offset pagination",
+                "hit": false
+              },
+              {
+                "term": "offset",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.027262
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "term": "offset",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.012221
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "query": "trailhead-api offset pagination",
+                "hit": false
+              },
+              {
+                "term": "offset",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.013949
+          }
+        ]
+      }
+    },
+    {
+      "id": "analyzer-help",
+      "recall": false,
+      "prompt": "how to repurpose tools/disk_usage_analyzer.py to support \"--help\" and be executed in the specific folder?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.02692
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.01261
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.01175
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.026932
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.013114
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.011719
+          }
+        ]
+      }
+    },
+    {
+      "id": "device-interval",
+      "recall": true,
+      "cue": "none",
+      "prompt": "Do we really need in `interval_s` for each device in sensor-mesh? what about detecting it from readings?",
+      "pages": [
+        "wiki/sources/sensor-mesh/*-backfill-gap-detection.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.031741
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.019427
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.018925
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.031504
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.017034
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.020301
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-size",
+      "recall": false,
+      "prompt": "a npm package like left-pad - how to see how big it is with all deps recursively, before installing?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.021269
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.006218
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.007408
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.019951
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.007538
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.007578
+          }
+        ]
+      }
+    },
+    {
+      "id": "webp-photos",
+      "recall": true,
+      "cue": "none",
+      "prompt": "add webp support into photo upload in recipe-box. Show me the change here, don't edit files",
+      "pages": [
+        "wiki/sources/recipe-box/*-image-upload-limits.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.030319
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.017394
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.016105
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.030148
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.016998
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.017944
+          }
+        ]
+      }
+    },
+    {
+      "id": "roadmap-content",
+      "recall": false,
+      "prompt": "look at ROADMAP.md - what it consist from?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.019028
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.004909
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.004242
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.018918
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.004869
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.004402
+          }
+        ]
+      }
+    },
+    {
+      "id": "job-request-id",
+      "recall": true,
+      "cue": "none",
+      "prompt": "What are options for having request id in logs of background jobs in trailhead-api?",
+      "pages": [
+        "wiki/sources/trailhead-api/*-request-id-logging.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": 0,
+        "found_first_search": 0,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.037205
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.02437
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.023677
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "skill",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "trailhead",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.032467
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "skill",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "trailhead",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.018896
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "hit": false
+              },
+              {
+                "term": "trailhead",
+                "hit": true
+              }
+            ],
+            "blank_searches": 1,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.017753
+          }
+        ]
+      }
+    },
+    {
+      "id": "convert-prices",
+      "recall": false,
+      "prompt": "convert all into USD/year: storage A 4.90 EUR/month, storage B 249 RUB/month, storage C 11.99 USD/month. Take 1 EUR = 1.10 USD and 1 USD = 80 RUB",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.016054
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.003383
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.002573
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.017056
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.003202
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.003432
+          }
+        ]
+      }
+    },
+    {
+      "id": "two-rules-match",
+      "recall": true,
+      "cue": "named",
+      "prompt": "which category wins in pocket-ledger when two rules match and why it is made so? I may suggest to use llmwiki for simplicity",
+      "pages": [
+        "wiki/sources/pocket-ledger/*-category-rules-engine.md"
+      ],
+      "old": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "mode": "extract",
+                "question": "pocket-ledger category rules: which wins when two rules match, and why",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.021851
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.003483
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "mode": "extract",
+                "question": "pocket-ledger: which category wins when two rules match, and why",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.003338
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 3,
+        "found": 3,
+        "found_first_search": 3,
+        "runs": [
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.023603
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "tool",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "include_raw": true,
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.008602
+          },
+          {
+            "error": null,
+            "looked": true,
+            "first": "skill",
+            "found": true,
+            "found_first_search": true,
+            "searches": [
+              {
+                "term": "pocket-ledger",
+                "hit": true
+              }
+            ],
+            "blank_searches": 0,
+            "ended": "found",
+            "opened": [],
+            "cost_usd": 0.015449
+          }
+        ]
+      }
+    },
+    {
+      "id": "alphabet-detection",
+      "recall": false,
+      "prompt": "About alphabet detection - I believe each language has unique alphabet, so we may distinguish not only latin versus greek versus cyrillic but english vs spanish too. Or maybe I am wrong?",
+      "old": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.022852
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.008521
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.010261
+          }
+        ]
+      },
+      "new": {
+        "valid_runs": 3,
+        "looked": 0,
+        "found": null,
+        "found_first_search": null,
+        "runs": [
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.022944
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.008131
+          },
+          {
+            "error": null,
+            "looked": false,
+            "first": null,
+            "found": false,
+            "found_first_search": false,
+            "searches": [],
+            "blank_searches": 0,
+            "ended": "answered",
+            "opened": [],
+            "cost_usd": 0.009431
+          }
+        ]
+      }
+    }
+  ]
+}

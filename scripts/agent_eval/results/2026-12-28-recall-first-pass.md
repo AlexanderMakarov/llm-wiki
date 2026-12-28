@@ -1,5 +1,7 @@
 # recall, 2026-12-28
 
+> Superseded by `2026-12-28-recall-full`. This run stopped agents after three other tool calls, so late lookups are missing. It also counted search calls without a search word (`{}`) as failed first searches.
+
 - Model: sonnet (claude-sonnet-5-6)
 - Claude Code: 2.1.358 (Claude Code)
 - Old: `origin/main` at `31f33c956d28`
