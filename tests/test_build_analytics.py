@@ -1,5 +1,6 @@
 import html as html_lib
 import re
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
@@ -365,7 +366,8 @@ def _seed_token_days(vault: Path, *, day: str, amount: int, agent: str = "claude
     )
 
 
-def test_analytics_agents_tokens_heatmap_follows_agents_sessions(tmp_path: Path):
+# @spec: 468-weekly-tokens-per-agent
+def test_analytics_agents_tokens_heatmap_follows_agents_sessions(tmp_path: Path):  # @regression
     """Analytics shows Agents Tokens directly after Agents Sessions when a token day is positive."""
     vault = tmp_path / "vault"
     site = tmp_path / "site"
@@ -380,8 +382,9 @@ def test_analytics_agents_tokens_heatmap_follows_agents_sessions(tmp_path: Path)
     )
     pos_activity = html_out.index("Agents Sessions · last 18 months")
     pos_tokens = html_out.index("Agents Tokens · last 18 months")
+    pos_weekly = html_out.index("Agents Tokens weekly · last 18 months")
     pos_mcp = html_out.index("Wiki MCP calls · last 18 months")
-    assert pos_activity < pos_tokens < pos_mcp
+    assert pos_activity < pos_tokens < pos_weekly < pos_mcp
     assert "<title>Agents Tokens 2026-07-19 — 1.2M tokens</title>" in html_out
     assert '<p class="heatmap-totals muted">1.2M tokens · busiest 2026-07-19: 1.2M</p>' in html_out
     assert escape(
@@ -390,8 +393,35 @@ def test_analytics_agents_tokens_heatmap_follows_agents_sessions(tmp_path: Path)
     ) in html_out
 
 
-def test_analytics_omits_agents_tokens_heatmap_without_token_days(tmp_path: Path):
-    """Analytics omits the Agents Tokens heatmap when no token day total is positive."""
+def test_analytics_activity_charts_share_one_end_date(tmp_path: Path, monkeypatch):
+    """A build that crosses UTC midnight still ends every Activity chart on the same day."""
+    vault = tmp_path / "vault"
+    site = tmp_path / "site"
+    vault.mkdir()
+    site.mkdir()
+    _seed_token_days(vault, day="2026-07-19", amount=100)
+
+    class SplitClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 7, 25, 23, 59, tzinfo=tz)
+
+    # Only build.py sees the frozen clock, so a chart that picks its own day differs.
+    monkeypatch.setattr(build_mod, "datetime", SplitClock)
+    html_out = _render_analytics(
+        site,
+        content_root=vault,
+        wiki_value={"mcp_days": {
+            "2026-07-19": {"mcp_calls": 8, "session_reads": 1, "doc_reads": 1},
+        }},
+    )
+    ends = re.findall(r'role="img" aria-label="[^"]+, \S+ to (\S+)"', html_out)
+    assert ends == ["2026-07-25"] * 6
+
+
+# @spec: 468-weekly-tokens-per-agent
+def test_analytics_omits_agents_tokens_charts_without_token_days(tmp_path: Path):  # @regression
+    """Analytics omits the Agents Tokens heatmap and weekly chart when no token day total is positive."""
     vault = tmp_path / "vault"
     site = tmp_path / "site"
     vault.mkdir()
@@ -432,10 +462,22 @@ def test_ui_reference_doc_states_agents_tokens_and_last_activity_rule():  # @reg
     """docs/reference/ui.md names Agents Tokens and states the last-activity UTC day rule (R5 AC 2)."""
     ui_md = (REPO_ROOT / "docs" / "reference" / "ui.md").read_text(encoding="utf-8")
     analytics = ui_md.split("\n## Analytics\n", 1)[1].split("\n## ", 1)[0]
-    activity = next(line for line in analytics.splitlines() if line.startswith("1. **Activity**"))
+    activity = analytics.split("\n1. **Activity**", 1)[1].split("\n2. ", 1)[0]
     assert "Agents Tokens" in activity
     assert "UTC day of last activity" in activity
     assert "Agents Sessions" in activity
+
+
+# @spec: 468-weekly-tokens-per-agent
+def test_ui_reference_doc_describes_the_weekly_tokens_chart():  # @regression
+    """docs/reference/ui.md states the weekly chart's split, week boundaries, and when it is hidden."""
+    ui_md = (REPO_ROOT / "docs" / "reference" / "ui.md").read_text(encoding="utf-8")
+    analytics = ui_md.split("\n## Analytics\n", 1)[1].split("\n## ", 1)[0]
+    activity = analytics.split("\n1. **Activity**", 1)[1].split("\n2. ", 1)[0]
+    weekly = activity.split("- **Agents Tokens weekly**", 1)[1].split("\n", 1)[0]
+    assert "stacked by agent" in weekly
+    assert "Sunday to Saturday" in weekly
+    assert "hidden" in weekly
 
 
 def test_project_page_heatmap_is_named_agents_sessions(tmp_path: Path):  # @regression

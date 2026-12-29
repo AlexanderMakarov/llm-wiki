@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import html
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 
 from llmwiki.format_numbers import format_tokens
@@ -55,6 +55,7 @@ CELL_RADIUS = 2
 ROW_COUNT = 7  # Sunday (row 0) through Saturday (row 6)
 LEFT_PAD = 28  # room for weekday labels
 TOP_PAD = 18  # room for month labels
+EDGE_PAD = 4  # space right of the last column and below the plot
 
 # Inclusive day count for the rolling window (~18 months). Chosen so the SVG
 # width at CELL_SIZE=11 roughly fills a max-width 1080px content column
@@ -134,6 +135,64 @@ def week_column_count(start: date, end: date) -> int:
     """How many Sunday-start week columns cover ``start..end`` inclusive."""
     days = (end - start).days + 1
     return (days + ROW_COUNT - 1) // ROW_COUNT
+
+
+def week_column_x(col: int) -> int:
+    """Return the left x position of week column ``col``."""
+    return LEFT_PAD + col * (CELL_SIZE + CELL_GAP)
+
+
+def week_grid_width(week_cols: int) -> int:
+    """Return the outer SVG width of a chart with ``week_cols`` columns."""
+    return week_column_x(week_cols) - CELL_GAP + EDGE_PAD
+
+
+def month_label_parts(start: date, end: date) -> list[str]:
+    """Return the SVG month labels above the week columns of ``start..end``."""
+    parts: list[str] = []
+    seen_months: set[tuple[int, int]] = set()
+    for col in range(week_column_count(start, end)):
+        col_date = start + timedelta(days=col * 7)
+        key = (col_date.year, col_date.month)
+        if key in seen_months or col_date.day > 7:
+            continue
+        parts.append(
+            f'<text x="{week_column_x(col)}" y="{TOP_PAD - 6}">'
+            f'{_MONTH_NAMES[col_date.month - 1]}</text>'
+        )
+        seen_months.add(key)
+    return parts
+
+
+def week_chart_head(
+    css_class: str,
+    label: str,
+    start: date,
+    end: date,
+    *,
+    plot_bottom: int,
+    styles: Iterable[str] = (),
+) -> list[str]:
+    """Return the opening SVG parts shared by every chart on the week grid.
+
+    Covers the ``<svg>`` tag with its accessible label, the text style, any
+    extra ``styles`` rules, and the month labels.
+    """
+    width = week_grid_width(week_column_count(start, end))
+    height = plot_bottom + EDGE_PAD
+    aria_label = f"{label}, {start.isoformat()} to {end.isoformat()}"
+    return [
+        f'<svg class="{css_class}" xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" '
+        f'role="img" aria-label="{html.escape(aria_label)}">',
+        '<style>',
+        f'.{css_class} text {{ font: 9px system-ui, -apple-system, sans-serif; '
+        'fill: var(--text-muted, #64748b); }',
+        *styles,
+        '</style>',
+        *month_label_parts(start, end),
+    ]
 
 
 def compute_quantile_thresholds(counts: dict[date, int]) -> list[int]:
@@ -239,47 +298,17 @@ def render_heatmap(
 
     thresholds = compute_quantile_thresholds(counts)
 
-    # SVG outer dimensions
-    inner_w = week_cols * (CELL_SIZE + CELL_GAP) - CELL_GAP
-    inner_h = ROW_COUNT * (CELL_SIZE + CELL_GAP) - CELL_GAP
-    total_w = LEFT_PAD + inner_w + 4
-    total_h = TOP_PAD + inner_h + 4
-
-    label = (
-        f"{title_prefix} heatmap, "
-        f"{start.isoformat()} to {end.isoformat()}"
+    parts = week_chart_head(
+        "heatmap-svg",
+        f"{title_prefix} heatmap",
+        start,
+        end,
+        plot_bottom=TOP_PAD + ROW_COUNT * (CELL_SIZE + CELL_GAP) - CELL_GAP,
+        styles=[
+            f'.heatmap-svg .l{level} {{ fill: var(--heatmap-{level}, {color}); }}'
+            for level, color in enumerate(_PALETTE_LIGHT)
+        ],
     )
-
-    parts: list[str] = [
-        f'<svg class="heatmap-svg" xmlns="http://www.w3.org/2000/svg" '
-        f'viewBox="0 0 {total_w} {total_h}" '
-        f'width="{total_w}" height="{total_h}" '
-        f'role="img" aria-label="{html.escape(label)}">',
-        '<style>',
-        '.heatmap-svg text { font: 9px system-ui, -apple-system, sans-serif; fill: var(--text-muted, #64748b); }',
-        f'.heatmap-svg .l0 {{ fill: var(--heatmap-0, {_PALETTE_LIGHT[0]}); }}',
-        f'.heatmap-svg .l1 {{ fill: var(--heatmap-1, {_PALETTE_LIGHT[1]}); }}',
-        f'.heatmap-svg .l2 {{ fill: var(--heatmap-2, {_PALETTE_LIGHT[2]}); }}',
-        f'.heatmap-svg .l3 {{ fill: var(--heatmap-3, {_PALETTE_LIGHT[3]}); }}',
-        f'.heatmap-svg .l4 {{ fill: var(--heatmap-4, {_PALETTE_LIGHT[4]}); }}',
-        '</style>',
-    ]
-
-    seen_months: set[tuple[int, int]] = set()
-    for col in range(week_cols):
-        col_date = start + timedelta(days=col * 7)
-        if col_date > end:
-            break
-        key = (col_date.year, col_date.month)
-        if key in seen_months:
-            continue
-        if col_date.day <= 7:
-            x = LEFT_PAD + col * (CELL_SIZE + CELL_GAP)
-            parts.append(
-                f'<text x="{x}" y="{TOP_PAD - 6}">'
-                f'{_MONTH_NAMES[col_date.month - 1]}</text>'
-            )
-            seen_months.add(key)
 
     for row, label_text in enumerate(_WEEKDAY_LABELS):
         if not label_text:
@@ -297,7 +326,7 @@ def render_heatmap(
                 continue
             count = counts.get(d, 0)
             lvl = level_for(count, thresholds)
-            x = LEFT_PAD + col * (CELL_SIZE + CELL_GAP)
+            x = week_column_x(col)
             y = TOP_PAD + row * (CELL_SIZE + CELL_GAP)
             tip = (
                 f"{title_prefix} {d.isoformat()} — "
@@ -352,11 +381,12 @@ def day_int_counts(
     return {k: v for k, v in out.items() if v}
 
 
-def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
-    """Sum ``days[YYYY-MM-DD][agent].sum`` into daily token totals."""
-    out: dict[date, int] = {}
+def iter_agent_day_tokens(
+    days: Mapping[str, object] | None,
+) -> Iterator[tuple[date, str, int]]:
+    """Yield ``(day, agent, tokens)`` for every positive ``days[day][agent].sum``."""
     if not isinstance(days, Mapping):
-        return out
+        return
     for day, agents in days.items():
         try:
             parsed = date.fromisoformat(str(day)[:10])
@@ -364,17 +394,23 @@ def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
             continue
         if not isinstance(agents, Mapping):
             continue
-        total = 0
-        for row in agents.values():
+        for agent, row in agents.items():
             if not isinstance(row, Mapping):
                 continue
             try:
-                total += int(row.get("sum") or 0)
+                amount = int(row.get("sum") or 0)
             except (TypeError, ValueError):
                 continue
-        if total > 0:
-            out[parsed] = total
-    return out
+            if amount > 0:
+                yield parsed, str(agent), amount
+
+
+def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
+    """Sum ``days[YYYY-MM-DD][agent].sum`` into daily token totals."""
+    counts: Counter[date] = Counter()
+    for day, _agent, amount in iter_agent_day_tokens(days):
+        counts[day] += amount
+    return dict(counts)
 
 
 def mcp_day_has_signal(mcp_days: dict[str, dict] | None, field: str) -> bool:
@@ -385,16 +421,8 @@ def mcp_day_has_signal(mcp_days: dict[str, dict] | None, field: str) -> bool:
     return False
 
 
-def activity_heatmap_div(
-    label: str,
-    counts: dict[date, int],
-    *,
-    unit: str,
-    caption_note: str | None = None,
-) -> str:
-    """One Activity-section heatmap card (label + SVG + totals line)."""
-    svg = render_heatmap(counts, title_prefix=label, unit=unit)
-    totals = render_heatmap_totals(counts, unit=unit)
+def activity_card(label: str, svg: str, footer: str, caption_note: str | None = None) -> str:
+    """Return one Activity-section card: label, optional note, chart, footer."""
     note = ""
     if caption_note:
         note = (
@@ -407,9 +435,25 @@ def activity_heatmap_div(
         f'{html.escape(label)} · {WINDOW_LABEL}</div>\n'
         f'{note}'
         f'      {svg}\n'
-        f'      {totals}\n'
+        f'      {footer}\n'
         f'    </div>'
     )
+
+
+def activity_heatmap_div(
+    label: str,
+    counts: dict[date, int],
+    *,
+    unit: str,
+    caption_note: str | None = None,
+    end_date: date | None = None,
+) -> str:
+    """One Activity-section heatmap card (label + SVG + totals line).
+
+    ``end_date`` defaults to today (UTC).
+    """
+    svg = render_heatmap(counts, end_date=end_date, title_prefix=label, unit=unit)
+    return activity_card(label, svg, render_heatmap_totals(counts, unit=unit), caption_note)
 
 
 def cell_count_for_window(end_date: date) -> int:

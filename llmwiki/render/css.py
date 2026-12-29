@@ -816,6 +816,48 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
   --heatmap-3: #26a641;
   --heatmap-4: #39d353;
 }
+/* Agent fills of the weekly tokens chart (llmwiki/viz_weekly_tokens.py). */
+:root {
+  --agent-claude-code: #257de0;
+  --agent-codex-cli: #e0561a;
+  --agent-cursor-cli: #009a7d;
+  --agent-cursor-ide: #b07c00;
+  --agent-gemini-cli: #e0609a;
+  --agent-opencode: #008a17;
+  --agent-openclaw: #6a4ce2;
+  --agent-copilot-chat: #ec4647;
+  --agent-copilot-cli: #882266;
+  --agent-chatgpt: #666600;
+  --agent-other: #7b8494;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --agent-claude-code: #338ced;
+    --agent-codex-cli: #e76624;
+    --agent-cursor-cli: #00a888;
+    --agent-cursor-ide: #d28e05;
+    --agent-gemini-cli: #e24d8b;
+    --agent-opencode: #0aac23;
+    --agent-openclaw: #9887ef;
+    --agent-copilot-chat: #eb6263;
+    --agent-copilot-cli: #aa11cc;
+    --agent-chatgpt: #776600;
+    --agent-other: #8b94a5;
+  }
+}
+:root[data-theme="dark"] {
+  --agent-claude-code: #338ced;
+  --agent-codex-cli: #e76624;
+  --agent-cursor-cli: #00a888;
+  --agent-cursor-ide: #d28e05;
+  --agent-gemini-cli: #e24d8b;
+  --agent-opencode: #0aac23;
+  --agent-openclaw: #9887ef;
+  --agent-copilot-chat: #eb6263;
+  --agent-copilot-cli: #aa11cc;
+  --agent-chatgpt: #776600;
+  --agent-other: #8b94a5;
+}
 .heatmap-section { padding-top: 16px; padding-bottom: 16px; }
 .activity-heatmap {
   display: flex; flex-direction: column; align-items: center;
@@ -826,9 +868,13 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
 }
 .heatmap-label { font-size: 0.78rem; margin-bottom: 8px; text-align: center; width: 100%; }
 .heatmap-totals { font-size: 0.78rem; margin: 8px 0 0; text-align: center; width: 100%; }
-.heatmap-svg { display: block; max-width: 100%; margin-inline: auto; }
+.heatmap-svg, .weekly-tokens-svg { display: block; max-width: 100%; margin-inline: auto; }
 .heatmap-svg rect { transition: stroke 0.1s; }
 .heatmap-svg rect:hover { stroke: var(--accent); stroke-width: 1; }
+.weekly-tokens-svg .week-hit:hover { stroke: var(--accent); stroke-width: 1; }
+.weekly-tokens-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 8px 0 0; width: 100%; list-style: none; font-size: 0.78rem; color: var(--text-secondary); }
+.weekly-tokens-legend li { display: flex; align-items: center; gap: 6px; }
+.weekly-tokens-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 
 /* v0.8 (#65): Tool-call bar chart — rendered as pure SVG by
    llmwiki/viz_tools.py. CSS custom properties drive the category
