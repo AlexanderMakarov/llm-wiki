@@ -23,6 +23,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 - **Agents check your past work more often (#394)** — the `llmwiki-query` skill and the `wiki_search` / `wiki_read_page` descriptions now tell an agent to look when the right answer may depend on an earlier decision, fix, or preference, even if you do not name the wiki. In a test on the demo vault agents looked in 70% of the runs where they should, up from 50%, and never when they should not. The skill now uses the MCP tools instead of reading vault files, and it no longer adds a line to `wiki/log.md`; `/wiki-query` still does. When a phrase finds nothing, `wiki_search` suggests one distinctive word. Both tools are marked read-only. Finding: [`docs/maintainers/AGENT-RECALL.md`](docs/maintainers/AGENT-RECALL.md). Maintainers can compare two wordings with [`scripts/agent_eval/`](scripts/agent_eval/README.md).
   - *Release note:* Agents now look in your wiki more often without being told to. Re-run `llmwiki install-agent-kit --dest PATH` to get the new skill (#394).
 
+- **Every release page opens with a plain summary (#457)** — the release tag's message holds the theme and a 1–3 sentence summary, and the GitHub Release shows them with an upgrade link above the generated change list. A tag without a summary stops `release.yml`, `docker-publish.yml` and `pages.yml` before anything is published. `scripts/release_contents.py --notes vX.Y.Z` previews the text from the local tag, and the script's default output adds a draft summary. Docs: [`docs/maintainers/RELEASE_PROCESS.md`](docs/maintainers/RELEASE_PROCESS.md).
+  - *Release note:* Maintainers only: release tags need a message with a theme and a summary, which opens the release page (#457).
+
 ### Fixed
 
 - **Ollama's reported backend name matches its config key (#379)** — CLI output, doctor diagnostics, synth summaries and Home failure messages use `ollama` instead of the Python class name.

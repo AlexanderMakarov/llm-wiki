@@ -1,7 +1,7 @@
 # Technical Specification: Every release page opens with a plain summary
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---
@@ -23,7 +23,7 @@ The release tag becomes annotated: its subject is the theme, its body is the sum
   - Reads the tag's object type, subject and body from git.
   - The subject becomes the bold lead `**llmwiki X.Y.Z: <theme>.**`. A final period is not doubled. The body follows on the same line.
   - Then an `**Upgrading:**` paragraph linking to `docs/UPGRADING.md` at the tag. The link is absolute, because relative links do not resolve on a release page. The repository comes from `GITHUB_REPOSITORY` when set, else `AlexanderMakarov/llm-wiki`.
-  - Unknown tag, lightweight tag or empty body → error on stderr naming the problem and the fix, exit 1, nothing on stdout. Git itself refuses an annotated tag with an empty message, so a missing theme cannot occur separately.
+  - Unknown tag, lightweight tag or empty body → error on stderr naming the problem and the fix, exit 1, nothing on stdout. A tag with an empty message fails as having no summary, so a missing theme needs no error of its own.
 
 ### Workflows
 
@@ -42,7 +42,7 @@ Every other job in `release.yml` needs a successful `build`, so a failed check s
 `.claude/skills/release/SKILL.md`, `docs/maintainers/RELEASE_PROCESS.md` and `.claude/commands/release.md`:
 
 - Propose the summary with the version and theme, starting from the draft; confirm all three together before any edit.
-- Tag with `git tag -a vX.Y.Z -m "<theme>" -m "<summary>"`.
+- Tag with `git tag -a vX.Y.Z -F -` and a quoted heredoc: theme, blank line, summary. With `-m "…"` the shell would run backticked commands in the summary.
 - Run `--notes vX.Y.Z` on the local tag; show its output at the human gate. Until the push, a wording fix is a local re-tag.
 - The manual fallback command uses the same notes file.
 - After the push, check that the page opens with the summary.
