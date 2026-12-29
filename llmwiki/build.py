@@ -182,6 +182,7 @@ from llmwiki.viz_tools import (
     render_project_tool_chart,
     render_session_tool_chart,
 )
+from llmwiki.viz_weekly_tokens import weekly_tokens_card
 from llmwiki.viz_wiki_value import (  # noqa: F401
     render_candidates_review_section,
     render_home_metrics_strip,
@@ -2089,11 +2090,16 @@ def render_analytics(
     heatmap_counts = collect_session_counts(heatmap_entries)
     wv = wiki_value or {}
     mcp_days = wv.get("mcp_days") or {}
-    token_days = token_day_counts(
+    token_usage_days = (
         session_tokens_usage.get("days") if session_tokens_usage is not None else None
     )
+    token_days = token_day_counts(token_usage_days)
+    # Every Activity chart ends on this day, so their week columns line up.
+    activity_end = datetime.now(UTC).date()
     activity_heatmaps = [
-        activity_heatmap_div("Agents Sessions", heatmap_counts, unit="sessions"),
+        activity_heatmap_div(
+            "Agents Sessions", heatmap_counts, unit="sessions", end_date=activity_end,
+        ),
     ]
     if any(total > 0 for total in token_days.values()):
         activity_heatmaps.append(activity_heatmap_div(
@@ -2104,21 +2110,26 @@ def render_analytics(
                 "tokens land on the session's last-activity UTC day, which can differ "
                 "from the session date used by Agents Sessions"
             ),
+            end_date=activity_end,
         ))
+        activity_heatmaps.append(weekly_tokens_card(token_usage_days, end_date=activity_end))
     activity_heatmaps.append(activity_heatmap_div(
         "Wiki MCP calls", day_int_counts(mcp_days, "mcp_calls"), unit="calls",
+        end_date=activity_end,
     ))
     if mcp_day_has_signal(mcp_days, "session_reads"):
         activity_heatmaps.append(activity_heatmap_div(
             "Session-page reads",
             day_int_counts(mcp_days, "session_reads"),
             unit="reads",
+            end_date=activity_end,
         ))
     if mcp_day_has_signal(mcp_days, "doc_reads"):
         activity_heatmaps.append(activity_heatmap_div(
             "Doc-page reads",
             day_int_counts(mcp_days, "doc_reads"),
             unit="reads",
+            end_date=activity_end,
         ))
     heatmap_block = (
         '<section class="section heatmap-section">\n'

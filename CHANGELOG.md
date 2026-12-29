@@ -10,6 +10,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Added
 
+- **Weekly tokens per agent on Activity (#468)** — Analytics shows **Agents Tokens weekly** directly after **Agents Tokens**: one bar per Sunday-to-Saturday week (UTC), stacked by agent and lined up with the heatmap columns. The legend lists each agent’s total for the last 18 months, and hovering a week shows its dates, total, and per-agent amounts. The chart is hidden when no day has tokens. Each agent has a fixed color from the new `--agent-*` tokens. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#analytics), [`docs/maintainers/brand-system.md`](docs/maintainers/brand-system.md#agent-chart-colors).
+  - *Release note:* Analytics now charts tokens per week split by agent, so you can see which agent caused a spike (#468).
+
 - **Download .md on document, topic, and project pages (#433)** — the button links to the original file in the vault; the build adds no copies. A document stored as numbered files gets one button per file. A project whose wiki page body still holds only the auto-generated note gets no button. Right-click "Copy link address" gives the original's address. It works only when the site is opened from disk: there is no button on a web server or for a site built outside the vault. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#raw).
   - *Release note:* Document, topic, and project pages opened from disk now have a Download .md button that leads to the original file in your vault (#433).
 

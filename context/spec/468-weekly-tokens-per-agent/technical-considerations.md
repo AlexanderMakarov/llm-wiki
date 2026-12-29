@@ -1,7 +1,7 @@
 # Technical Specification: Weekly tokens per agent on Activity
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---

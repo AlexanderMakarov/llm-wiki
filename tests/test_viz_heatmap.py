@@ -343,7 +343,7 @@ def test_activity_heatmap_div_token_caption_note():
 
 
 def test_token_day_counts_sums_agent_sums():
-    """Token day counts sum each agent's sum on that UTC day into one combined total."""
+    """Token day counts add up each agent's positive sum on that UTC day."""
     days = {
         "2026-07-19": {
             "claude_code": {"sum": 800_000},
@@ -351,6 +351,7 @@ def test_token_day_counts_sums_agent_sums():
         },
         "not-a-date": {"claude_code": {"sum": 99}},
         "2026-07-18": {"claude_code": {"sum": 0}},
+        "2026-07-17": {"claude_code": {"sum": 500}, "cursor_cli": {"sum": -200}},
     }
     counts = token_day_counts(days)
-    assert counts == {date(2026, 7, 19): 1_234_567}
+    assert counts == {date(2026, 7, 19): 1_234_567, date(2026, 7, 17): 500}

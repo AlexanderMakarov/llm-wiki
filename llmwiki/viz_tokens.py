@@ -379,7 +379,8 @@ _AGENT_DISPLAY_NAMES: dict[str, str] = {
 }
 
 
-def _agent_display_name(agent: str) -> str:
+def agent_display_name(agent: str) -> str:
+    """Return the reader-facing name for an agent id."""
     if agent in _AGENT_DISPLAY_NAMES:
         return _AGENT_DISPLAY_NAMES[agent]
     return agent.replace("_", " ").replace("-", " ").title()
@@ -438,7 +439,7 @@ def format_token_coverage_measured_known(
         if known < measured:
             known = measured
         amount = _agent_token_sum(row)
-        label = _agent_display_name(agent)
+        label = agent_display_name(agent)
         share = _share_percent(amount, denominator)
         if share is None:
             line = f"- {label}: {format_tokens(amount)} tokens, {measured}/{known} sessions"

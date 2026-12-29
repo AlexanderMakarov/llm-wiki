@@ -316,12 +316,17 @@ URL: `/analytics.html`
 
 Session analytics plus usage-led wiki value (#52). The page opens with a hero line (main sessions · sub-agent runs · projects), then the same **four-card primary row as Home**, then a **second row** of token/MCP cards. The **Tokens** **i** hint matches Home: per-agent compact amounts, integer shares of the headline, and session coverage. Below that, sections appear in this order:
 
-1. **Activity** — ~18-month GitHub-style heatmaps: **Agents Sessions** (session counts), **Agents Tokens** (combined daily token totals; omitted when no token day is positive), **Wiki MCP calls**, and — when telemetry carries signal — **Session-page reads** and **Doc-page reads** split from `wiki_read_page` hits. Heatmap tooltips name the chart unit (`sessions`, `tokens`, `calls`, `reads`). Token tooltips and the totals line use compact numbers. A session’s tokens land on the UTC day of last activity, which can differ from the session date used by **Agents Sessions**. A token-day tooltip shows the date and compact total, not a per-agent split.
+1. **Activity** — charts of the last ~18 months. Days and Sunday-to-Saturday weeks are in UTC. Heatmap tooltips name the chart unit (`sessions`, `tokens`, `calls`, `reads`).
+   - **Agents Sessions** — heatmap of session counts by session date.
+   - **Agents Tokens** — heatmap of combined daily tokens, in compact numbers. A session’s tokens land on the UTC day of last activity, which can differ from the date used by **Agents Sessions**. Hidden when no day has tokens.
+   - **Agents Tokens weekly** — one bar per week, stacked by agent, under the same week column as in the heatmaps. Weeks run Sunday to Saturday; the current week holds the days so far. The label at the top is the tallest week. The legend gives each agent’s color and total for the period. Hovering a week shows its dates, total, and per-agent amounts. It is hidden together with **Agents Tokens**.
+   - **Wiki MCP calls** — heatmap of MCP tool calls.
+   - **Session-page reads** and **Doc-page reads** — heatmaps split from `wiki_read_page` hits. Each is hidden when telemetry has no such reads.
 2. **Recent activity** — last entries from `wiki/log.md` (including producer breakdown lines such as `Processed: 2 Claude · 1 Cursor`).
 3. **Projects** — filterable card grid (session counts, date range, topic chips) linking to per-project detail pages.
 4. **LLM-Wiki MCP usage** — merged value block and MCP table in one section (MCP telemetry only, not `file://` browsing): retrievals · writes · answer rate · payoff-per-page · distinct attributed projects; optional synthesis cost line; sessions vs documents corpus/read mix; top-earning pages; **Dead stock** as a shared count-badge collapsible listing every unread synthesized source (`collapse_section`); per-tool calls, items returned, and zero-hit rate. The live surface is six tools (#196); retired names in historical logs are folded into canonical rows at aggregation time — see [mcp.md](mcp.md).
 
-There is no daily bar chart — trends are read from the heatmaps. Durable counts and series are described in [`reference/state-persistence.md`](state-persistence.md).
+There is no daily bar chart — daily trends are read from the heatmaps. Durable counts and series are described in [`reference/state-persistence.md`](state-persistence.md).
 
 ---
 

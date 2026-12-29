@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import html
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 
 from llmwiki.format_numbers import format_tokens
@@ -134,6 +134,33 @@ def week_column_count(start: date, end: date) -> int:
     """How many Sunday-start week columns cover ``start..end`` inclusive."""
     days = (end - start).days + 1
     return (days + ROW_COUNT - 1) // ROW_COUNT
+
+
+def week_column_x(col: int) -> int:
+    """Return the left x position of week column ``col``."""
+    return LEFT_PAD + col * (CELL_SIZE + CELL_GAP)
+
+
+def week_grid_width(week_cols: int) -> int:
+    """Return the outer SVG width of a chart with ``week_cols`` columns."""
+    return week_column_x(week_cols) - CELL_GAP + 4
+
+
+def month_label_parts(start: date, end: date) -> list[str]:
+    """Return the SVG month labels above the week columns of ``start..end``."""
+    parts: list[str] = []
+    seen_months: set[tuple[int, int]] = set()
+    for col in range(week_column_count(start, end)):
+        col_date = start + timedelta(days=col * 7)
+        key = (col_date.year, col_date.month)
+        if key in seen_months or col_date.day > 7:
+            continue
+        parts.append(
+            f'<text x="{week_column_x(col)}" y="{TOP_PAD - 6}">'
+            f'{_MONTH_NAMES[col_date.month - 1]}</text>'
+        )
+        seen_months.add(key)
+    return parts
 
 
 def compute_quantile_thresholds(counts: dict[date, int]) -> list[int]:
@@ -240,9 +267,8 @@ def render_heatmap(
     thresholds = compute_quantile_thresholds(counts)
 
     # SVG outer dimensions
-    inner_w = week_cols * (CELL_SIZE + CELL_GAP) - CELL_GAP
     inner_h = ROW_COUNT * (CELL_SIZE + CELL_GAP) - CELL_GAP
-    total_w = LEFT_PAD + inner_w + 4
+    total_w = week_grid_width(week_cols)
     total_h = TOP_PAD + inner_h + 4
 
     label = (
@@ -265,21 +291,7 @@ def render_heatmap(
         '</style>',
     ]
 
-    seen_months: set[tuple[int, int]] = set()
-    for col in range(week_cols):
-        col_date = start + timedelta(days=col * 7)
-        if col_date > end:
-            break
-        key = (col_date.year, col_date.month)
-        if key in seen_months:
-            continue
-        if col_date.day <= 7:
-            x = LEFT_PAD + col * (CELL_SIZE + CELL_GAP)
-            parts.append(
-                f'<text x="{x}" y="{TOP_PAD - 6}">'
-                f'{_MONTH_NAMES[col_date.month - 1]}</text>'
-            )
-            seen_months.add(key)
+    parts.extend(month_label_parts(start, end))
 
     for row, label_text in enumerate(_WEEKDAY_LABELS):
         if not label_text:
@@ -297,7 +309,7 @@ def render_heatmap(
                 continue
             count = counts.get(d, 0)
             lvl = level_for(count, thresholds)
-            x = LEFT_PAD + col * (CELL_SIZE + CELL_GAP)
+            x = week_column_x(col)
             y = TOP_PAD + row * (CELL_SIZE + CELL_GAP)
             tip = (
                 f"{title_prefix} {d.isoformat()} — "
@@ -352,11 +364,12 @@ def day_int_counts(
     return {k: v for k, v in out.items() if v}
 
 
-def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
-    """Sum ``days[YYYY-MM-DD][agent].sum`` into daily token totals."""
-    out: dict[date, int] = {}
+def iter_agent_day_tokens(
+    days: Mapping[str, object] | None,
+) -> Iterator[tuple[date, str, int]]:
+    """Yield ``(day, agent, tokens)`` for every positive ``days[day][agent].sum``."""
     if not isinstance(days, Mapping):
-        return out
+        return
     for day, agents in days.items():
         try:
             parsed = date.fromisoformat(str(day)[:10])
@@ -364,17 +377,23 @@ def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
             continue
         if not isinstance(agents, Mapping):
             continue
-        total = 0
-        for row in agents.values():
+        for agent, row in agents.items():
             if not isinstance(row, Mapping):
                 continue
             try:
-                total += int(row.get("sum") or 0)
+                amount = int(row.get("sum") or 0)
             except (TypeError, ValueError):
                 continue
-        if total > 0:
-            out[parsed] = total
-    return out
+            if amount > 0:
+                yield parsed, str(agent), amount
+
+
+def token_day_counts(days: Mapping[str, object] | None) -> dict[date, int]:
+    """Sum ``days[YYYY-MM-DD][agent].sum`` into daily token totals."""
+    counts: Counter[date] = Counter()
+    for day, _agent, amount in iter_agent_day_tokens(days):
+        counts[day] += amount
+    return dict(counts)
 
 
 def mcp_day_has_signal(mcp_days: dict[str, dict] | None, field: str) -> bool:
@@ -391,9 +410,13 @@ def activity_heatmap_div(
     *,
     unit: str,
     caption_note: str | None = None,
+    end_date: date | None = None,
 ) -> str:
-    """One Activity-section heatmap card (label + SVG + totals line)."""
-    svg = render_heatmap(counts, title_prefix=label, unit=unit)
+    """One Activity-section heatmap card (label + SVG + totals line).
+
+    ``end_date`` defaults to today (UTC).
+    """
+    svg = render_heatmap(counts, end_date=end_date, title_prefix=label, unit=unit)
     totals = render_heatmap_totals(counts, unit=unit)
     note = ""
     if caption_note:

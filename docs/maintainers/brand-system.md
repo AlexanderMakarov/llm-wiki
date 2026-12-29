@@ -89,6 +89,22 @@ Applied via either `@media (prefers-color-scheme: dark)` or explicit
 Accent `#7C3AED` stays the same in both themes — it's the through-line that
 makes a screenshot recognizable even without the rest of the palette.
 
+### Agent chart colors
+
+Fills that identify an agent in charts. An agent keeps its color whatever its rank. Agent badges have their own colors, because several of those are too close to tell apart as fills. Never use these for text.
+
+| Token | Agent | Light | Dark |
+|---|---|---|---|
+| `--agent-claude-code` | Claude Code | `#257de0` | `#338ced` |
+| `--agent-codex-cli` | Codex CLI | `#e0561a` | `#e76624` |
+| `--agent-cursor-cli` | Cursor CLI | `#009a7d` | `#00a888` |
+| `--agent-cursor-ide` | Cursor IDE | `#b07c00` | `#d28e05` |
+| `--agent-gemini-cli` | Gemini CLI | `#e0609a` | `#e24d8b` |
+| `--agent-opencode` | OpenCode | `#008a17` | `#0aac23` |
+| `--agent-openclaw` | OpenClaw | `#6a4ce2` | `#9887ef` |
+| `--agent-copilot-chat` | Copilot Chat | `#ec4647` | `#eb6263` |
+| `--agent-other` | Any other agent | `#7b8494` | `#8b94a5` |
+
 ### Rules
 
 - **WCAG 2.1 AA minimum** for every text/bg pair. Muted text in dark mode is
