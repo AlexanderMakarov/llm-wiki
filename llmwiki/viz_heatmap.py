@@ -55,6 +55,7 @@ CELL_RADIUS = 2
 ROW_COUNT = 7  # Sunday (row 0) through Saturday (row 6)
 LEFT_PAD = 28  # room for weekday labels
 TOP_PAD = 18  # room for month labels
+EDGE_PAD = 4  # space right of the last column and below the plot
 
 # Inclusive day count for the rolling window (~18 months). Chosen so the SVG
 # width at CELL_SIZE=11 roughly fills a max-width 1080px content column
@@ -143,7 +144,7 @@ def week_column_x(col: int) -> int:
 
 def week_grid_width(week_cols: int) -> int:
     """Return the outer SVG width of a chart with ``week_cols`` columns."""
-    return week_column_x(week_cols) - CELL_GAP + 4
+    return week_column_x(week_cols) - CELL_GAP + EDGE_PAD
 
 
 def month_label_parts(start: date, end: date) -> list[str]:
@@ -161,6 +162,37 @@ def month_label_parts(start: date, end: date) -> list[str]:
         )
         seen_months.add(key)
     return parts
+
+
+def week_chart_head(
+    css_class: str,
+    label: str,
+    start: date,
+    end: date,
+    *,
+    plot_bottom: int,
+    styles: Iterable[str] = (),
+) -> list[str]:
+    """Return the opening SVG parts shared by every chart on the week grid.
+
+    Covers the ``<svg>`` tag with its accessible label, the text style, any
+    extra ``styles`` rules, and the month labels.
+    """
+    width = week_grid_width(week_column_count(start, end))
+    height = plot_bottom + EDGE_PAD
+    aria_label = f"{label}, {start.isoformat()} to {end.isoformat()}"
+    return [
+        f'<svg class="{css_class}" xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" '
+        f'role="img" aria-label="{html.escape(aria_label)}">',
+        '<style>',
+        f'.{css_class} text {{ font: 9px system-ui, -apple-system, sans-serif; '
+        'fill: var(--text-muted, #64748b); }',
+        *styles,
+        '</style>',
+        *month_label_parts(start, end),
+    ]
 
 
 def compute_quantile_thresholds(counts: dict[date, int]) -> list[int]:
@@ -266,32 +298,17 @@ def render_heatmap(
 
     thresholds = compute_quantile_thresholds(counts)
 
-    # SVG outer dimensions
-    inner_h = ROW_COUNT * (CELL_SIZE + CELL_GAP) - CELL_GAP
-    total_w = week_grid_width(week_cols)
-    total_h = TOP_PAD + inner_h + 4
-
-    label = (
-        f"{title_prefix} heatmap, "
-        f"{start.isoformat()} to {end.isoformat()}"
+    parts = week_chart_head(
+        "heatmap-svg",
+        f"{title_prefix} heatmap",
+        start,
+        end,
+        plot_bottom=TOP_PAD + ROW_COUNT * (CELL_SIZE + CELL_GAP) - CELL_GAP,
+        styles=[
+            f'.heatmap-svg .l{level} {{ fill: var(--heatmap-{level}, {color}); }}'
+            for level, color in enumerate(_PALETTE_LIGHT)
+        ],
     )
-
-    parts: list[str] = [
-        f'<svg class="heatmap-svg" xmlns="http://www.w3.org/2000/svg" '
-        f'viewBox="0 0 {total_w} {total_h}" '
-        f'width="{total_w}" height="{total_h}" '
-        f'role="img" aria-label="{html.escape(label)}">',
-        '<style>',
-        '.heatmap-svg text { font: 9px system-ui, -apple-system, sans-serif; fill: var(--text-muted, #64748b); }',
-        f'.heatmap-svg .l0 {{ fill: var(--heatmap-0, {_PALETTE_LIGHT[0]}); }}',
-        f'.heatmap-svg .l1 {{ fill: var(--heatmap-1, {_PALETTE_LIGHT[1]}); }}',
-        f'.heatmap-svg .l2 {{ fill: var(--heatmap-2, {_PALETTE_LIGHT[2]}); }}',
-        f'.heatmap-svg .l3 {{ fill: var(--heatmap-3, {_PALETTE_LIGHT[3]}); }}',
-        f'.heatmap-svg .l4 {{ fill: var(--heatmap-4, {_PALETTE_LIGHT[4]}); }}',
-        '</style>',
-    ]
-
-    parts.extend(month_label_parts(start, end))
 
     for row, label_text in enumerate(_WEEKDAY_LABELS):
         if not label_text:
@@ -404,6 +421,25 @@ def mcp_day_has_signal(mcp_days: dict[str, dict] | None, field: str) -> bool:
     return False
 
 
+def activity_card(label: str, svg: str, footer: str, caption_note: str | None = None) -> str:
+    """Return one Activity-section card: label, optional note, chart, footer."""
+    note = ""
+    if caption_note:
+        note = (
+            f'      <div class="heatmap-label muted">'
+            f'{html.escape(caption_note)}</div>\n'
+        )
+    return (
+        f'    <div class="activity-heatmap">\n'
+        f'      <div class="heatmap-label muted">'
+        f'{html.escape(label)} · {WINDOW_LABEL}</div>\n'
+        f'{note}'
+        f'      {svg}\n'
+        f'      {footer}\n'
+        f'    </div>'
+    )
+
+
 def activity_heatmap_div(
     label: str,
     counts: dict[date, int],
@@ -417,22 +453,7 @@ def activity_heatmap_div(
     ``end_date`` defaults to today (UTC).
     """
     svg = render_heatmap(counts, end_date=end_date, title_prefix=label, unit=unit)
-    totals = render_heatmap_totals(counts, unit=unit)
-    note = ""
-    if caption_note:
-        note = (
-            f'      <div class="heatmap-label muted">'
-            f'{html.escape(caption_note)}</div>\n'
-        )
-    return (
-        f'    <div class="activity-heatmap">\n'
-        f'      <div class="heatmap-label muted">'
-        f'{html.escape(label)} · {WINDOW_LABEL}</div>\n'
-        f'{note}'
-        f'      {svg}\n'
-        f'      {totals}\n'
-        f'    </div>'
-    )
+    return activity_card(label, svg, render_heatmap_totals(counts, unit=unit), caption_note)
 
 
 def cell_count_for_window(end_date: date) -> int:

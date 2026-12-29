@@ -16,10 +16,13 @@ This is L2 display work on `days[YYYY-MM-DD][agent].sum` in `usage/session-token
 
 ### Shared grid
 
-`llmwiki/viz_heatmap.py` stays the owner of the time axis. The new chart reuses `window_bounds`, `week_column_count`, `LEFT_PAD`, `CELL_SIZE`, and `CELL_GAP`. Two pieces move out of `render_heatmap` so both charts call them:
+`llmwiki/viz_heatmap.py` stays the owner of the time axis. The new chart reuses its window, column count, and layout constants. These pieces move out of the heatmap code so both charts call them:
 
 - the x position of a week column
 - the month labels
+- the SVG frame: outer size, accessible label, and text style
+- the Activity card markup
+- the token-day parser
 
 Heatmap output does not change. #470 can then change the week start in one module.
 
@@ -60,7 +63,9 @@ Each agent has a fixed color, so a color never changes when another agent overta
 | OpenCode | `#008a17` | `#0aac23` |
 | OpenClaw | `#6a4ce2` | `#9887ef` |
 | Copilot Chat | `#ec4647` | `#eb6263` |
-| Any other agent | muted gray | muted gray |
+| Copilot CLI | `#882266` | `#aa11cc` |
+| ChatGPT | `#666600` | `#776600` |
+| Agent without a built-in adapter | muted gray | muted gray |
 
 The colors are CSS custom properties in `llmwiki/render/css.py`, defined for light, dark, and system-dark, next to `--heatmap-0..4`. In table order they pass the contrast and color-blindness checks on the site's card backgrounds. The first three also pass in any stacking order.
 
@@ -91,7 +96,7 @@ The chart is appended in the same `if` branch as the Agents Tokens heatmap, dire
   - Charts drift apart: one grid owner, one end date, and a test that compares column positions in both SVGs.
   - Refactoring changes the heatmaps: existing heatmap tests must pass unchanged.
   - One huge week flattens the rest: accepted with a linear scale, because stacked bars on a log scale misstate the split. Tooltips give exact amounts.
-  - Two agents outside the color table look alike: they keep separate names in the legend and tooltip. Neither Copilot CLI nor any unlisted agent reports tokens today.
+  - Two agents outside the color table look alike: they keep separate names in the legend and tooltip. Only agents without a built-in adapter are outside the table.
   - Printing is grayscale, so agents can look alike on paper: the legend still lists their totals.
 
 ---

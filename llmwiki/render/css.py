@@ -826,6 +826,8 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
   --agent-opencode: #008a17;
   --agent-openclaw: #6a4ce2;
   --agent-copilot-chat: #ec4647;
+  --agent-copilot-cli: #882266;
+  --agent-chatgpt: #666600;
   --agent-other: #7b8494;
 }
 @media (prefers-color-scheme: dark) {
@@ -838,6 +840,8 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
     --agent-opencode: #0aac23;
     --agent-openclaw: #9887ef;
     --agent-copilot-chat: #eb6263;
+    --agent-copilot-cli: #aa11cc;
+    --agent-chatgpt: #776600;
     --agent-other: #8b94a5;
   }
 }
@@ -850,6 +854,8 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
   --agent-opencode: #0aac23;
   --agent-openclaw: #9887ef;
   --agent-copilot-chat: #eb6263;
+  --agent-copilot-cli: #aa11cc;
+  --agent-chatgpt: #776600;
   --agent-other: #8b94a5;
 }
 .heatmap-section { padding-top: 16px; padding-bottom: 16px; }

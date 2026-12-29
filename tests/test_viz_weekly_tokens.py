@@ -12,6 +12,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from llmwiki.adapters import REGISTRY, discover_all
 from llmwiki.render.css import CSS
 from llmwiki.viz_heatmap import CELL_SIZE, render_heatmap, window_bounds
 from llmwiki.viz_weekly_tokens import weekly_tokens_card
@@ -244,15 +245,18 @@ def test_agent_keeps_its_color_when_the_ranking_changes():  # @regression
     assert seen[0]["claude_code"] != seen[0]["codex_cli"]
 
 
-def test_agent_colors_are_defined_in_every_theme():  # @regression
-    """Each color on the chart has a light, a dark, and a system-dark value, and light matches the fallback."""
+def test_every_built_in_agent_has_its_own_color_in_every_theme():  # @regression
+    """Built-in session adapters never share a color, and each color has a value per theme."""
+    discover_all()
     agents = [
-        "claude_code", "codex_cli", "cursor_cli", "cursor_ide", "gemini_cli",
-        "opencode", "openclaw", "copilot_chat", "some_new_agent",
-    ]
+        name for name, adapter in REGISTRY.items()
+        if adapter.is_ai_session and adapter.__module__.startswith("llmwiki.adapters.")
+    ] + ["some_new_agent"]
+    assert "claude_code" in agents
     markup = _card({"2026-07-20": dict.fromkeys(agents, 100)})
     colors = {re.fullmatch(r"var\((--[\w-]+), (#\w{6})\)", c).groups() for c, _ in _legend(markup)}
     assert len(colors) == len(agents)
+    assert len({fallback for _, fallback in colors}) == len(agents)
     for prop, fallback in colors:
         light, system_dark, dark = re.findall(rf"{prop}: (#\w{{6}});", CSS)
         assert light == fallback

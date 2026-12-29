@@ -91,7 +91,7 @@ makes a screenshot recognizable even without the rest of the palette.
 
 ### Agent chart colors
 
-Fills that identify an agent in charts. An agent keeps its color whatever its rank. Agent badges have their own colors, because several of those are too close to tell apart as fills. Never use these for text.
+Fills that identify an agent in charts. Every built-in agent adapter has its own color; a new adapter needs a new row. An agent keeps its color whatever its rank. Agent badges have their own colors, because several of those are too close to tell apart as fills. Never use these for text.
 
 | Token | Agent | Light | Dark |
 |---|---|---|---|
@@ -103,7 +103,9 @@ Fills that identify an agent in charts. An agent keeps its color whatever its ra
 | `--agent-opencode` | OpenCode | `#008a17` | `#0aac23` |
 | `--agent-openclaw` | OpenClaw | `#6a4ce2` | `#9887ef` |
 | `--agent-copilot-chat` | Copilot Chat | `#ec4647` | `#eb6263` |
-| `--agent-other` | Any other agent | `#7b8494` | `#8b94a5` |
+| `--agent-copilot-cli` | Copilot CLI | `#882266` | `#aa11cc` |
+| `--agent-chatgpt` | ChatGPT | `#666600` | `#776600` |
+| `--agent-other` | Agents without a built-in adapter | `#7b8494` | `#8b94a5` |
 
 ### Rules
 
