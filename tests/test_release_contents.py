@@ -1,8 +1,9 @@
-"""``scripts/release_contents.py`` — what the next release ships (#302)."""
+"""``scripts/release_contents.py`` — what the next release ships (#302) and how its page opens (#457)."""
 
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -134,3 +135,135 @@ def test_real_changelog_parses(contents):
     assert any(contents._ENTRY.match(line) for line in body.splitlines()), (
         f"{heading} has no parseable release entries"
     )
+
+
+# ─── Draft summary (#457) ─────────────────────────────────────────────
+
+
+def test_draft_summary_joins_public_added_and_changed_notes_breaking_first(contents):
+    """The draft reads as sentences, without issue references, maintainer-only or removed entries."""
+    text = contents.render(contents.parse_unreleased(CHANGELOG), contents.last_version(CHANGELOG))
+    _, _, after = text.partition("**Draft summary**")
+    label, draft = after.splitlines()[:2]
+    assert "rewrite it into 1–3 sentences" in label
+    assert draft == "Pass --synthesize. TAB completes commands. Faster search."
+    assert text.index("**Removed**") < text.index("**Draft summary**") < text.index("**Version:**")
+
+
+def test_no_draft_summary_when_the_release_has_only_fixes(contents):
+    """A fixes-only release prints its groups and no draft."""
+    changelog = "## [Unreleased]\n\n### Fixed\n\n- **A crash (#6)** — details.\n  - *Release note:* No crash (#6).\n"
+    text = contents.render(contents.parse_unreleased(changelog), (2, 3, 0))
+    assert "- A crash (#6)" in text
+    assert "Draft summary" not in text
+
+
+# ─── Release page opening text from a tag message (#457) ──────────────
+
+SIGNATURE = "-----BEGIN PGP SIGNATURE-----\n\nc2lnbmF0dXJl\n-----END PGP SIGNATURE-----\n"
+
+
+def _git(repo: Path, *args: str, stdin: str | None = None) -> str:
+    """Run git in ``repo`` with a fixed identity and no user or system config."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    return subprocess.run(
+        ["git", *args], cwd=repo, env=env, input=stdin, capture_output=True, encoding="utf-8", check=True
+    ).stdout.strip()
+
+
+@pytest.fixture(scope="module")
+def tagged_repo(tmp_path_factory) -> Path:
+    """A repository with one tag per message shape the script has to handle."""
+    repo = tmp_path_factory.mktemp("tagged")
+    _git(repo, "init", "-q")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "commit subject", "-m", "commit body")
+    _git(repo, "tag", "-a", "v1.0.0", "-m", "Self-healing installs", "-m", "Doctor repairs installs.")
+    _git(repo, "tag", "-a", "v1.0.1", "-m", "Ends with a period.", "-m", "First line\nwrapped here.\n\nSecond part.")
+    _git(repo, "tag", "v1.1.0")
+    _git(repo, "tag", "-a", "v1.2.0", "-m", "Theme only")
+    _git(repo, "tag", "-a", "v1.2.1", "-m", "")
+    head = _git(repo, "rev-parse", "HEAD")
+    for tag, message in (("v1.3.0", "Signed theme\n\nSigned summary.\n"), ("v1.3.1", "Signed theme only\n")):
+        header = f"object {head}\ntype commit\ntag {tag}\ntagger Test <test@example.com> 1700000000 +0000\n\n"
+        signed = _git(repo, "mktag", stdin=header + message + SIGNATURE)
+        _git(repo, "update-ref", f"refs/tags/{tag}", signed)
+    return repo
+
+
+def _notes(repo: Path, tag: str, repository: str | None = None) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT")}
+    if repository:
+        env["GITHUB_REPOSITORY"] = repository
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--notes", tag],
+        cwd=repo, env=env, capture_output=True, encoding="utf-8", check=False,
+    )
+
+
+def test_notes_open_with_theme_and_summary_then_link_the_upgrade_guide_at_the_tag(tagged_repo):
+    """The page opens with the tag's theme and summary, then links that release's upgrade guide."""
+    result = _notes(tagged_repo, "v1.0.0")
+    assert result.returncode == 0, result.stderr
+    lead, upgrading = result.stdout.strip().split("\n\n")
+    assert lead == "**llmwiki 1.0.0: Self-healing installs.** Doctor repairs installs."
+    assert upgrading.startswith("**Upgrading:**")
+    assert "(https://github.com/AlexanderMakarov/llm-wiki/blob/v1.0.0/docs/UPGRADING.md)" in upgrading
+
+
+def test_notes_link_the_repository_the_workflow_runs_in(tagged_repo):
+    """A fork's release page links the fork's own upgrade guide."""
+    result = _notes(tagged_repo, "v1.0.0", repository="someone/fork")
+    assert "(https://github.com/someone/fork/blob/v1.0.0/docs/UPGRADING.md)" in result.stdout
+
+
+def test_notes_unwrap_lines_keep_paragraphs_and_do_not_double_the_period(tagged_repo):
+    """A hard-wrapped summary becomes one line per paragraph; the theme's own period is kept as is."""
+    result = _notes(tagged_repo, "v1.0.1")
+    assert result.stdout.startswith(
+        "**llmwiki 1.0.1: Ends with a period.** First line wrapped here.\n\nSecond part.\n\n**Upgrading:**"
+    )
+
+
+def test_notes_leave_a_tag_signature_out(tagged_repo):
+    """A signed tag publishes its message, never its signature block."""
+    result = _notes(tagged_repo, "v1.3.0")
+    assert result.stdout.startswith("**llmwiki 1.3.0: Signed theme.** Signed summary.\n\n**Upgrading:**")
+    assert "SIGNATURE" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("tag", "problem", "fix"),
+    [
+        ("v9.9.9", "does not exist", "git tag -a v9.9.9"),
+        ("v1.1.0", "lightweight", "git tag -f -a v1.1.0"),
+        ("v1.2.0", "no summary", "git tag -f -a v1.2.0"),
+        ("v1.2.1", "no summary", "git tag -f -a v1.2.1"),
+        ("v1.3.1", "no summary", "git tag -f -a v1.3.1"),
+        ("1.0.0", "not a release tag", "vMAJOR.MINOR.PATCH"),
+        ("v1.0.*", "not a release tag", "vMAJOR.MINOR.PATCH"),
+    ],
+    ids=["unknown", "lightweight", "theme only", "empty message", "signed theme only", "no v", "pattern"],
+)
+def test_notes_fail_without_a_usable_tag_message(tagged_repo, tag, problem, fix):
+    """A tag that cannot open the page exits 1, names the problem and the fix, and prints no text."""
+    result = _notes(tagged_repo, tag)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert problem in result.stderr
+    assert fix in result.stderr
+
+
+def test_notes_report_a_git_failure(tmp_path):
+    """Outside a git repository the error says git failed, not that the tag is missing."""
+    result = _notes(tmp_path, "v1.0.0")
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "git could not read tag v1.0.0" in result.stderr

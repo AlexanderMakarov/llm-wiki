@@ -604,3 +604,23 @@ def test_dispatch_override_does_not_clobber_latest():
     assert "latest" not in _published_tags(ctx), (
         "a dispatch that names an explicit tag also republished `latest`"
     )
+
+
+def test_tag_push_checks_the_release_summary_before_publishing():
+    """A pushed tag without a summary stops before the registry login (#457).
+    A manual rebuild skips the check, because old tags carry no message."""
+    job = _job_text("build-and-push")
+    steps = [s for s in re.split(r"^      - ", job, flags=re.MULTILINE) if "release_contents.py --notes" in s]
+    assert len(steps) == 1, "build-and-push must check the tag's summary exactly once"
+    step = steps[0]
+    assert job.index("release_contents.py --notes") < job.index("uses: docker/login-action@")
+    assert "TAG: ${{ github.ref_name }}" in step
+    assert '--notes "$TAG"' in step
+    assert "continue-on-error" not in step
+    fetch = 'git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"'
+    assert fetch in step and step.index(fetch) < step.index("--notes")
+
+    condition = re.search(r"^\s+if: (.+)$", step, re.MULTILINE)
+    assert condition, "the summary check runs on every event, so old tags cannot be rebuilt"
+    assert _gha_eval(condition[1], _run_ctx("tag push"))
+    assert not _gha_eval(condition[1], _run_ctx("dispatch with a tag override"))

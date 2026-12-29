@@ -24,6 +24,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -80,6 +81,26 @@ def test_pages_workflow_does_not_deploy_on_every_main_push(pages_yml: str):
     assert "branches:" not in trigger_block, (
         "pages.yml deploys on branch pushes — #69 keeps the demo on releases only; tags are the trigger"
     )
+
+
+# ─── pages.yml: release summary check (#457) ──────────────────────────
+
+
+def test_pages_checks_the_release_summary_before_building_on_tag_pushes_only(pages_yml: str):
+    """A pushed tag without a summary never reaches the live site; a dispatch has no tag to check."""
+    build = pages_yml.split("\n  build:\n", 1)[1].split("\n  deploy:\n", 1)[0]
+    steps = [s for s in re.split(r"^      - ", build, flags=re.MULTILINE) if "release_contents.py --notes" in s]
+    assert len(steps) == 1, "the build job must check the tag's summary exactly once"
+    step = steps[0]
+    assert build.index("release_contents.py --notes") < build.index("python -m llmwiki build")
+    assert re.search(r"^\s+if: github\.event_name == 'push'$", step, re.MULTILINE)
+    assert "TAG: ${{ github.ref_name }}" in step
+    assert '--notes "$TAG"' in step
+    assert "continue-on-error" not in step
+    fetch = 'git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"'
+    assert fetch in step and step.index(fetch) < step.index("--notes")
+    deploy = pages_yml.split("\n  deploy:\n", 1)[1]
+    assert re.search(r"^    needs: build$", deploy, re.MULTILINE), "deploy does not wait for the check"
 
 
 # ─── pages.yml: post-deploy assertion ─────────────────────────────────

@@ -8,7 +8,7 @@
 
 Every time a version tag (`v*.*.*`) is pushed:
 
-1. **`build`** — builds sdist + wheel with `python -m build` on Python 3.12.
+1. **`build`** — reads the release summary from the tag message, then builds sdist + wheel with `python -m build` on Python 3.12. A tag without a summary fails here, before anything is published.
 2. **`publish`** — uploads to PyPI via OIDC trusted publisher. **Gated on
    `vars.PYPI_PUBLISHING == 'true'`**. That gate is an escape hatch for a
    fork with no trusted publisher, not a normal state here: the variable is
@@ -21,7 +21,7 @@ Every time a version tag (`v*.*.*`) is pushed:
    instead of passing quietly (#210). No `continue-on-error`.
 4. **`sign`** — signs artifacts with Sigstore (`gh-action-sigstore-python`).
 5. **`github-release`** — creates (or updates) the matching GitHub Release
-   with `--generate-notes`, attaches all artifacts + signatures. Runs even
+   with the tag's summary and `--generate-notes`, attaches all artifacts + signatures. Runs even
    if publish/sign fail so Releases always keep tracking tags.
 
 ## Why the distribution is called `llm-wiki-plus`
@@ -91,8 +91,14 @@ git checkout main && git pull
 
 # Bump version if needed, update CHANGELOG, commit...
 
-# Create a signed tag
-git tag -s v2.1.1 -m "v2.1.1 release"
+# Create a signed tag: the theme, then a 1-3 sentence summary
+git tag -s v2.1.1 -F - <<'MSG'
+<theme>
+
+<summary>
+MSG
+# Preview the opening text of the release page
+python3 scripts/release_contents.py --notes v2.1.1
 git push origin v2.1.1
 ```
 

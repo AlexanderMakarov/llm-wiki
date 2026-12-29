@@ -35,9 +35,11 @@ Stop and fix before bumping if any fail:
 3. `ruff check llmwiki tests scripts` and `python3 -m pytest tests/ -q`.
 4. Root `wiki/` pitfall: a gitignored leftover `wiki/` at the repo root breaks demo self-containment checks. Warn; move it aside only with approval — never delete it.
 
-### 2. Propose version and Theme
+### 2. Propose version, Theme and summary
 
-Run `python3 scripts/release_contents.py` and send its output — Breaking first, then Added / Changed / Fixed / Removed, maintainer-only entries on one line, and what semver implies. Add the two concrete version choices (semver, and this repo's precedent: 2.1.0 shipped Breaking entries as a minor) and a one-line Theme. Wait for the human to pick and confirm before editing any file.
+Run `python3 scripts/release_contents.py` and send its output — Breaking first, then Added / Changed / Fixed / Removed, maintainer-only entries on one line, a draft summary, and what semver implies. Add the two concrete version choices (semver, and this repo's precedent: 2.1.0 shipped Breaking entries as a minor), a one-line Theme and a summary. Wait for the human to confirm all three together before editing any file.
+
+The Theme and summary open the public release page. Write the summary in 1–3 plain sentences on what changed for the user, not as PR titles. The printed draft is only a starting point; never use it as is.
 
 Then rename this cut's `docs/UPGRADING.md` Unreleased headings to the confirmed version and commit them on their own (`docs(release): UPGRADING headings for vX.Y.Z`). Do this even when the demo refresh is opted out: it is the cut's only `docs/` change, and it must land before the refresh pins the docs.
 
@@ -75,8 +77,15 @@ Emptying Unreleased must not break acceptance tests that search shipping notes: 
 ```bash
 git add llmwiki/__init__.py pyproject.toml README.md CHANGELOG.md
 git commit -m "release(vX.Y.Z): bump version + CHANGELOG"
-git tag vX.Y.Z
+git tag -a vX.Y.Z -F - <<'MSG'
+<theme>
+
+<summary>
+MSG
+python3 scripts/release_contents.py --notes vX.Y.Z
 ```
+
+The tag message is the confirmed Theme, a blank line, then the confirmed summary. Keep the quoted `'MSG'` heredoc: with `-m "…"` the shell runs any backticked command in the summary. `--notes` prints the opening text of the release page, or fails when the tag has no summary. To fix the wording before the push, re-tag locally with the same command plus `-f` (`git tag -f -a …`) and run `--notes` again.
 
 The `release(vX.Y.Z):` commit is the last commit before the tag. `test_real_changelog_parses` accepts an empty Unreleased only when HEAD has that subject, so any later commit, a demo re-synth included, turns `main` red. Do not push yet.
 
@@ -84,6 +93,7 @@ The `release(vX.Y.Z):` commit is the last commit before the tag. `test_real_chan
 
 Show `git show --stat HEAD`, the confirmed version and Theme, and:
 
+- **Release page opening:** the output of `python3 scripts/release_contents.py --notes vX.Y.Z`, verbatim.
 - **Demo synth status:** `complete` (plan slugs, `--verify-slugs` exit 0, session coverage), `explicitly opted out` (quote the phrase), or `blocked` (gaps — do not offer the push).
 - **Demo local-review status:** `complete` (human OK'd the gate's site), `explicitly opted out`, or `blocked`.
 - The intended push: `git push origin main vX.Y.Z`.
@@ -92,9 +102,10 @@ Push only on explicit approval. The direct push to `main` is the maintainer path
 
 ### 8. After the push
 
-1. Watch `release.yml` for the tag (`gh run list --workflow=release.yml --limit 3`): it builds, signs, creates the GitHub Release, and publishes to PyPI when `PYPI_PUBLISHING` is on. Report the GitHub Release URL. `gh release create` is a fallback only when the workflow is broken.
+1. Watch `release.yml` for the tag (`gh run list --workflow=release.yml --limit 3`): it builds, signs, creates the GitHub Release, and publishes to PyPI when `PYPI_PUBLISHING` is on. Check that the release page opens with the summary, then report the GitHub Release URL. `gh release create` is a fallback only when the workflow is broken; use the command in `RELEASE_PROCESS.md`, which adds the same opening text.
 2. Watch CI on the release commit and `pages.yml` for the tag; its post-deploy assert checks `manifest.json` against that tag’s `__version__`. Wait for every run to reach a terminal state — a silent watcher is not green. (Between releases, `demo-session-freshness.yml` keeps session dates fresh on Pages from `main` without a new cut.)
 3. Unless the demo refresh was opted out, spot-check the live demo's session dates.
+4. If the summary check fails on the pushed tag, nothing was published. Do not move the tag: cut a forward patch version.
 
 ## Rollback
 

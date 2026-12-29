@@ -227,6 +227,54 @@ def test_tag_guard_runs_before_anything_is_built_or_published(release_yml: str):
         )
 
 
+# ─── Release page opening from the tag message (#457) ─────────────────
+
+
+def _step(job: str, needle: str) -> str:
+    """Return the one step of a job block that contains ``needle``."""
+    steps = [s for s in re.split(r"^      - ", job, flags=re.MULTILINE)[1:] if needle in s]
+    assert len(steps) == 1, f"expected one step with {needle!r}, found {len(steps)}"
+    return steps[0]
+
+
+def test_tag_summary_is_checked_before_anything_is_built(release_yml: str):
+    """A tag without a summary fails `build`, the job every other job needs, before the build."""
+    build = _job_block(release_yml, "build")
+    step = _step(build, "release_contents.py --notes")
+    assert build.index("release_contents.py --notes") < build.index("python -m build")
+    assert "TAG: ${{ github.ref_name }}" in step
+    assert '--notes "$TAG"' in step
+    assert "continue-on-error" not in step
+    # Without the tag object the check would see a lightweight tag and fail every release.
+    fetch = 'git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"'
+    assert fetch in step and step.index(fetch) < step.index("--notes")
+
+
+def test_release_page_gets_the_checked_text_above_the_generated_list(release_yml: str):
+    """The file `build` checked is the one the new release page opens with."""
+    build = _job_block(release_yml, "build")
+    written = re.search(r'--notes "\$TAG" > "\$RUNNER_TEMP/(\S+)"', build)
+    assert written, "`build` does not write the opening text to a file"
+    upload = _step(build, "name: release-notes")
+    assert "actions/upload-artifact@" in upload
+    assert f"path: ${{{{ runner.temp }}}}/{written[1]}\n" in upload
+
+    release = _job_block(release_yml, "github-release")
+    create = release[release.index("gh release create"):]
+    assert f"--notes-file artifacts/release-notes/{written[1]} " in create
+    assert "--generate-notes" in create
+
+
+def test_release_page_text_is_not_an_asset_and_an_existing_page_keeps_its_text(release_yml: str):
+    """The opening text is never attached as a file, and never overwrites an existing page."""
+    release = _job_block(release_yml, "github-release")
+    collected = re.search(r"for f in (.+); do", release)
+    assert collected and "release-notes" not in collected[1]
+    existing = release[release.index("gh release view"):release.index("gh release create")]
+    assert "gh release upload" in existing
+    assert "notes" not in existing
+
+
 # ─── pyproject.toml must be publishable ───────────────────────────────
 
 

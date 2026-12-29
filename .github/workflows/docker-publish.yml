@@ -59,6 +59,20 @@ jobs:
           # between the push event and this step would now be re-resolved.
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
+      # Same check as in `release.yml`: this workflow starts on its own, so
+      # without it a tag that `release.yml` rejects would still publish here.
+      # The tag object is fetched explicitly because the checkout can leave
+      # the local tag pointing at the commit. A dispatch skips the check, so
+      # a tag without a message can still be rebuilt.
+      - name: Check that the tag message has a release summary
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          python3 scripts/release_contents.py --notes "$TAG"
+
       - name: Set up QEMU (for arm64 emulation on amd64 runner)
         uses: docker/setup-qemu-action@v4
 

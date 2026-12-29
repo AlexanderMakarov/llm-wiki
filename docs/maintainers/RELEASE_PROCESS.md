@@ -16,7 +16,8 @@ Minor bumps (`X.Y.0`) ship when a coherent feature batch lands. Patch bumps (`X.
 - [ ] No open `priority:critical` bugs (`gh issue list --label priority:critical --state open`)
 - [ ] If a leftover gitignored `wiki/` exists at the repo root, warn / move it aside before relying on demo self-containment checks — do not delete user data without asking
 - [ ] Optional when the site changed: `python3 -m llmwiki build` and a quick local click-through for new warnings or broken nav
-- [ ] Confirm version + Theme with the human before the demo refresh or any file edit — send `python3 scripts/release_contents.py`'s output (Breaking first, then Added / Changed / Fixed / Removed, and what semver implies) with the semver and the repo-precedent version as two choices
+- [ ] Confirm version, Theme and summary together with the human before the demo refresh or any file edit — send `python3 scripts/release_contents.py`'s output (Breaking first, then Added / Changed / Fixed / Removed, a draft summary, and what semver implies) with the semver and the repo-precedent version as two choices
+- [ ] Write the summary in 1–3 plain sentences on what changed for the user, not as PR titles. The printed draft is only a starting point. The Theme and summary open the public release page.
 - [ ] Rename this cut's `docs/UPGRADING.md` Unreleased headings to the confirmed version and commit them on their own (`docs(release): UPGRADING headings for vX.Y.Z`), even when the demo refresh is opted out. It is the cut's only `docs/` change and must land before the refresh pins the docs.
 - [ ] **Demo corpus before the cut (#225) — default ON:** refresh locally and commit **before** tagging unless the human **explicitly** opts out this session. Silence means refresh; do not treat “optional” as the default. Incomplete / rate-limited synth is a **hard stop** — lint/build green and “proceed with delivery” do not waive it; only an explicit opt-out (`skip demo refresh`, `version-only`, `ship with unfinished synth`) does. Opting out of this **committed** full regen is separate from the every-six-days Pages-only session freshness job (`.github/workflows/demo-session-freshness.yml`), which never writes git and never runs synth.
   - Order: the demo refresh is the last content change before the cut — merge every feature and docs PR first. The session regen records its `--today` in `demo/.demo-sessions-date`; the demo gate defaults to that date and refuses a different one, so a cut that crosses midnight keeps one release day.
@@ -41,7 +42,7 @@ The package version in `llmwiki/__init__.py` and `pyproject.toml` must match (`t
 - [ ] Update the version badge in `README.md` (keep current badge color/URL style)
 - [ ] Update the tests badge in `README.md` only if the passing count changed
 - [ ] Run `python3 -m llmwiki --version` and confirm it prints the new version
-- [ ] Version + Theme confirmed in Pre-flight
+- [ ] Version, Theme and summary confirmed in Pre-flight
 
 ## Update CHANGELOG and UPGRADING
 
@@ -58,9 +59,18 @@ The package version in `llmwiki/__init__.py` and `pyproject.toml` must match (`t
 ```bash
 git add llmwiki/__init__.py pyproject.toml README.md CHANGELOG.md
 git commit -m "release(vX.Y.Z): bump version + CHANGELOG"
-git tag vX.Y.Z
+git tag -a vX.Y.Z -F - <<'MSG'
+<theme>
+
+<summary>
+MSG
+python3 scripts/release_contents.py --notes vX.Y.Z
 ```
 
+- [ ] The tag message is the confirmed Theme, a blank line, then the confirmed summary
+- [ ] Keep the quoted `'MSG'` heredoc: with `-m "…"` the shell runs any backticked command in the summary
+- [ ] `--notes` prints the opening text of the release page; it fails when the tag has no summary
+- [ ] To fix the wording before the push, re-tag locally with the same command plus `-f` (`git tag -f -a …`) and run `--notes` again
 - [ ] Do **not** push yet — human gate next
 - [ ] Do **not** force-push `main`
 - [ ] Do **not** amend the release commit after tagging
@@ -70,28 +80,31 @@ git tag vX.Y.Z
 
 Direct push of the release commit to `main` is the maintainer path for a cut (distinct from normal PR flow). Still requires an explicit OK in the session.
 
-- [ ] Show `git show` / version / Theme; wait for explicit approval
+- [ ] Show `git show` / version / Theme and the `--notes vX.Y.Z` output; wait for explicit approval
 - [ ] Only then: `git push origin main` and `git push origin vX.Y.Z` (or both in one push)
 
 ## GitHub Release + PyPI (automation)
 
 Pushing the `v*.*.*` tag triggers [`.github/workflows/release.yml`](../../.github/workflows/release.yml), which:
 
-1. Builds sdist + wheel
+1. Reads the summary from the tag message, then builds sdist + wheel. A tag without a summary fails here, before anything is published; `docker-publish.yml` and `pages.yml` run the same check
 2. Signs artifacts with Sigstore
-3. Creates (or updates) the GitHub Release with notes + artifacts — **this is the happy path**; do not run a second `gh release create` unless automation is broken
+3. Creates (or updates) the GitHub Release with the summary, the generated change list and artifacts — **this is the happy path**; do not run a second `gh release create` unless automation is broken
 4. Publishes to PyPI via OIDC **only when** repository variable `PYPI_PUBLISHING` is `true` (otherwise the publish job is skipped; the GitHub Release still ships)
 5. Runs a post-publish `smoke` job that installs `llm-wiki-plus==X.Y.Z` from real PyPI and asserts `llmwiki --version` matches the tag — it also fails the run outright when `publish` was skipped, so a gate-off tag can't pass quietly
 
 - [ ] Confirm the workflow: `gh run list --workflow=release.yml --limit=3` (watch the run for this tag)
-- [ ] Open the GitHub Release for this repo and confirm title, notes, and assets
+- [ ] Open the GitHub Release for this repo and confirm it opens with the summary and has the right title, change list and assets
+- [ ] If the summary check failed on the pushed tag, cut a forward patch version; never move the tag
 - [ ] Confirm the `smoke` job went green — it is the check that the tag actually reached users as `pip install llm-wiki-plus==X.Y.Z`. `PYPI_PUBLISHING` is enabled on this repo, so a **skipped** `publish` is no longer normal: it means releases were turned off and the tag shipped nothing to PyPI, which `smoke` now fails on rather than skipping alongside it (see `docs/deploy/pypi-publishing.md`)
 - [ ] Watch CI on the release commit SHA on `main`
 
 **Manual fallback** (only if `release.yml` is broken):
 
 ```bash
-gh release create vX.Y.Z --title "vX.Y.Z" --generate-notes
+notes="$(mktemp)"
+python3 scripts/release_contents.py --notes vX.Y.Z > "$notes" &&
+  gh release create vX.Y.Z --title "vX.Y.Z" --notes-file "$notes" --generate-notes
 ```
 
 ## Verify Pages deploy (expected, not optional)
@@ -134,4 +147,5 @@ If a release is broken, do not delete the tag. Do:
 | Emptying Unreleased | Keep shipping bullets under the new version section; rely on `shipping_section_text` scanning versioned sections |
 | Double-creating the GitHub Release | Trust `release.yml` after the tag push |
 | Inventing a tag shape | `vMAJOR.MINOR.PATCH` only — a suffixed tag is rejected by `release.yml` and `docker-publish.yml` |
+| Tagging without a summary | Use `git tag -a` with the Theme and the summary, and run `--notes` before the push; a tag without a summary publishes nothing |
 | Pushing without approval | Human gate is mandatory; no unattended publish |

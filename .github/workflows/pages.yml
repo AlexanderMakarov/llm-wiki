@@ -39,6 +39,20 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Same check as in `release.yml`: this workflow starts on its own, so
+      # without it a tag that `release.yml` rejects would still publish here.
+      # The tag object is fetched explicitly because the checkout can leave
+      # the local tag pointing at the commit. A dispatch has no tag to
+      # check.
+      - name: Check that the tag message has a release summary
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          python3 scripts/release_contents.py --notes "$TAG"
+
       - name: Install deps
         run: python -m pip install markdown
 

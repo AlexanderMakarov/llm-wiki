@@ -39,7 +39,8 @@ echo "  wheel: $(ls dist/*.whl)"
 echo ""
 echo "Next steps:"
 echo "  • Follow docs/deploy/pypi-publishing.md to configure PyPI"
-echo "  • Then: git tag -s vX.Y.Z -m '...' && git push origin vX.Y.Z"
+echo "  • Put the theme, a blank line and the summary in a file"
+echo "  • Then: git tag -s vX.Y.Z -F <file> && git push origin vX.Y.Z"
 
 deactivate
 rm -rf .release-smoke
