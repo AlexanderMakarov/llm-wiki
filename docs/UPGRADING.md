@@ -12,7 +12,7 @@ The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderM
 
 ## Unreleased — Claude Code tokens are counted once per API call (#472)
 
-Claude Code token totals drop, often to about half. Claude Code repeats a call's usage on every content block, and each call now counts once.
+Claude Code token totals drop, often to about half, for sessions whose original `.jsonl` still exists. Claude Code repeats a call's usage on every content block, and each call now counts once.
 
 `sync` alone corrects only new or changed sessions. To correct the rest, run once:
 
@@ -22,7 +22,9 @@ llmwiki migrate session-tokens --vault /path/to/vault
 llmwiki build --vault /path/to/vault
 ```
 
-Sessions whose original `.jsonl` is gone keep their old numbers. So do pages the report counts as an ambiguous transcript match; see the [CLI reference](reference/cli.md#session-tokens--backfill-analytics-session-tokens-325). Corrected Claude Code pages keep their raw file mtime, so `synth` does not redo them.
+Pages whose original `.jsonl` is gone keep their old numbers. So do pages the report counts as an ambiguous transcript match; see the [CLI reference](reference/cli.md#session-tokens--backfill-analytics-session-tokens-325). Corrected Claude Code pages keep their raw file mtime, so `synth` does not redo them.
+
+The Analytics total can rise instead. If a session's main `.jsonl` is gone and it had subagents, Analytics may have stored one subagent's total for the whole session. The migration stores the main page's total, which still uses the old counting.
 
 ## 2.5.0 — native-script path and URL segments (#383)
 
