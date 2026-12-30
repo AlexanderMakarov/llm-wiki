@@ -96,6 +96,14 @@ File naming for sub-agents:
 raw/sessions/<project>/<date>-<parent-slug>-subagent-<agent-id-8>.md
 ```
 
+## Tokens
+
+Claude Code writes one `assistant` line per content block (thinking, text, tool call). All lines of one API call share a `requestId` and a `message.id`, and each repeats the call's `message.usage`. Some copies can be all zeros.
+
+llmwiki counts each API call once. Lines with the same `requestId` are one call; without it, lines with the same `message.id` are; a line with neither counts on its own. The copy with the largest sum of input, cache creation, cache read, and output is used.
+
+Session `token_totals` are therefore the sum over API calls, not over JSONL lines. To correct sessions synced before this rule, see [UPGRADING.md](../UPGRADING.md).
+
 ## Testing the adapter
 
 ```bash

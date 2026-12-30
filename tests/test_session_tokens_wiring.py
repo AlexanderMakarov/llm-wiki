@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -15,16 +16,22 @@ from pathlib import Path
 import pytest
 
 import llmwiki.session_tokens_usage as stu
+from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.adapters import REGISTRY, discover_all
 from llmwiki.adapters.contrib.cursor_cli import CursorCliAdapter
 from llmwiki.build import page_foot
-from llmwiki.migrate_session_tokens import _adapter_name_from_meta, run_migration
+from llmwiki.migrate_session_tokens import _adapter_name_from_meta, print_report, run_migration
 from llmwiki.render.js import JS
-from llmwiki.session_tokens_usage import load_session_tokens, upsert_session_tokens
+from llmwiki.session_tokens_usage import (
+    load_session_tokens,
+    upsert_session_tokens,
+)
+from llmwiki.state_store import mtime_to_iso
 from llmwiki.viz_tokens import (
     TOKEN_COVERAGE_OTHER_AGENTS_LINE,
     TOKEN_THROUGHPUT_HINT_LINE,
     format_token_coverage_measured_known,
+    parse_token_totals,
     render_site_token_stats,
     render_token_coverage_hint,
 )
@@ -502,3 +509,242 @@ def test_migrate_origin_pass_reads_each_raw_page_a_bounded_number_of_times(
     # Index build (1) + the matched page's own read (1); a per-session scan
     # re-reads earlier pages for every later session (≈ n reads for the first).
     assert max(reads.values()) <= 3
+
+
+# ─── repair of inflated totals from origin transcripts (#472) ────────────
+
+_TRUE = {"input": 100, "cache_creation": 0, "cache_read": 0, "output": 10}
+_INFLATED = {"input": 300, "cache_creation": 0, "cache_read": 0, "output": 30}
+
+
+def _transcript(path: Path, sid: str, scale: int = 1) -> Path:
+    """One API call written as three content-block records."""
+    record = {
+        "type": "assistant",
+        "sessionId": sid,
+        "requestId": "req-1",
+        "timestamp": "2026-04-01T12:00:00Z",
+        "message": {"usage": {"input_tokens": 100 * scale, "output_tokens": 10 * scale}},
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text((json.dumps(record) + "\n") * 3, encoding="utf-8")
+    return path
+
+
+def _inflated_page(vault: Path, name: str, sid: str, slug: str, *, subagent: bool = False) -> Path:
+    page = vault / "raw" / "sessions" / f"{name}.md"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(
+        "---\n"
+        "tags: [claude-code, session-transcript]\n"
+        f"sessionId: {sid}\n"
+        f"slug: {slug}\n"
+        f"is_subagent: {str(subagent).lower()}\n"
+        "ended: 2026-04-01T12:00:00+00:00\n"
+        f"token_totals: {json.dumps(_INFLATED)}\n"
+        "---\n\n# page\n",
+        encoding="utf-8",
+    )
+    os.utime(page, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+    return page
+
+
+def _migrate_claude(monkeypatch, vault: Path, transcripts: list[Path], **kwargs) -> dict:
+    """Run migrate over ``transcripts``, discovered in the given order."""
+    discover_all()
+
+    class _Origin(REGISTRY["claude_code"]):
+        def discover_sessions(self):
+            return transcripts
+
+    monkeypatch.setitem(REGISTRY, "claude_code", _Origin)
+    monkeypatch.setattr(
+        "llmwiki.migrate_session_tokens._coverage_from_origins_and_raw",
+        lambda sessions_dir, config, usage_data: ({}, {}),
+    )
+    return run_migration(vault=vault, config={}, adapters=["claude_code"], **kwargs)
+
+
+def _store_inflated(vault: Path, sid: str, transcript: Path) -> None:
+    """A stored row carrying the current origin fingerprint but inflated totals."""
+    upsert_session_tokens(
+        vault,
+        session_key=sid,
+        agent="claude_code",
+        totals=_INFLATED,
+        fingerprint=mtime_to_iso(transcript.stat().st_mtime),
+        last_activity="2026-04-01T12:00:00Z",
+    )
+
+
+def _page_totals(page: Path) -> dict:
+    meta, _ = parse_frontmatter(page.read_text(encoding="utf-8"))
+    return parse_token_totals(meta)
+
+
+def _files(vault: Path) -> dict:
+    return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in vault.rglob("*") if p.is_file()}
+
+
+def test_migrate_repairs_inflated_page_and_store(tmp_path: Path, monkeypatch):
+    """Migrate corrects raw pages and stored rows; dry-run predicts it; reruns are no-ops."""
+    vault = tmp_path / "vault"
+    page = _inflated_page(vault, "main", "sess-raw", "main")
+    mtime = page.stat().st_mtime_ns
+    transcripts = [
+        _transcript(tmp_path / "origin" / f"{sid}.jsonl", sid) for sid in ("sess-raw", "sess-store-only")
+    ]
+    for transcript in transcripts:
+        _store_inflated(vault, transcript.stem, transcript)
+
+    before = _files(vault)
+    dry = _migrate_claude(monkeypatch, vault, transcripts, dry_run=True)
+    assert _files(vault) == before
+
+    applied = _migrate_claude(monkeypatch, vault, transcripts)
+    counts = ("raw_patched", "origin_upserts")
+    assert [dry[k] for k in counts] == [applied[k] for k in counts] == [1, 2]
+    assert _page_totals(page) == _TRUE
+    assert page.stat().st_mtime_ns == mtime
+    data = json.loads((vault / "usage" / "session-tokens.json").read_text(encoding="utf-8"))
+    assert [data["sessions"][t.stem]["totals"]["input"] for t in transcripts] == [100, 100]
+    assert data["totals"]["sum"] == 220
+
+    again = _migrate_claude(monkeypatch, vault, transcripts)
+    assert again["raw_patched"] == 0
+    assert load_session_tokens(vault)["totals"]["sum"] == 220
+
+
+def test_migrate_keeps_parent_and_subagent_totals_apart(tmp_path: Path, monkeypatch):
+    """Pages sharing a sessionId get their own totals; the stored row is the parent's."""
+    vault = tmp_path / "vault"
+    # Subagent page sorts first, so it cannot pass as the parent's by accident.
+    sub = _inflated_page(vault, "a-sub", "sess-p", "x-subagent-aaaa1111", subagent=True)
+    parent = _inflated_page(vault, "b-main", "sess-p", "x")
+    # Two transcripts share one short id; two pages claim another.
+    twin_page = _inflated_page(vault, "c-twin", "sess-p", "x-subagent-bbbb2222", subagent=True)
+    double_pages = [
+        _inflated_page(vault, name, "sess-p", "x-subagent-cccc3333", subagent=True)
+        for name in ("d-double", "e-double")
+    ]
+    agents = tmp_path / "origin" / "sess-p" / "subagents"
+    transcripts = [
+        _transcript(tmp_path / "origin" / "sess-p.jsonl", "sess-p"),
+        *(
+            _transcript(agents / f"agent-{agent}.jsonl", "sess-p", scale=scale)
+            for scale, agent in enumerate(("aaaa1111", "bbbb2222x", "bbbb2222y", "cccc3333"), start=2)
+        ),
+    ]
+
+    report = _migrate_claude(monkeypatch, vault, transcripts)
+
+    assert report["raw_patched"] == 2
+    assert report["raw_ambiguous"] == 3
+    assert _page_totals(parent) == _TRUE
+    assert _page_totals(sub) == {**_TRUE, "input": 200, "output": 20}
+    for page in (twin_page, *double_pages):
+        assert _page_totals(page) == _INFLATED
+    assert load_session_tokens(vault)["sessions"]["sess-p"]["totals"]["input"] == 100
+
+
+def test_migrate_keeps_parent_row_when_only_subagent_transcripts_remain(tmp_path: Path, monkeypatch):
+    """With the parent transcript gone, its page still owns the stored row."""
+    vault = tmp_path / "vault"
+    _inflated_page(vault, "a-main", "sess-p", "x")
+    sub = _inflated_page(vault, "b-sub", "sess-p", "x-subagent-aaaa1111", subagent=True)
+    # Give the subagent page its own totals so the row shows which page won.
+    sub.write_text(sub.read_text(encoding="utf-8").replace("300", "900"), encoding="utf-8")
+    agent = tmp_path / "origin" / "sess-p" / "subagents" / "agent-aaaa1111.jsonl"
+
+    _migrate_claude(monkeypatch, vault, [_transcript(agent, "sess-p", scale=2)])
+
+    assert _page_totals(sub)["input"] == 200
+    assert load_session_tokens(vault)["sessions"]["sess-p"]["totals"]["input"] == 300
+
+
+def test_migrate_stores_subagent_usage_when_parent_page_has_no_totals(tmp_path: Path, monkeypatch):
+    """Without a parent total, the subagent's measured usage is the row."""
+    vault = tmp_path / "vault"
+    main = _inflated_page(vault, "a-main", "sess-p", "x")
+    _inflated_page(vault, "b-sub", "sess-p", "x-subagent-aaaa1111", subagent=True)
+    main.write_text(re.sub(r"token_totals:.*\n", "", main.read_text(encoding="utf-8")), encoding="utf-8")
+    agent = tmp_path / "origin" / "sess-p" / "subagents" / "agent-aaaa1111.jsonl"
+
+    _migrate_claude(monkeypatch, vault, [_transcript(agent, "sess-p")])
+
+    assert load_session_tokens(vault)["sessions"]["sess-p"]["totals"]["input"] == 100
+
+
+@pytest.mark.parametrize("stale_row", [False, True], ids=["no-row", "subagent-row"])
+def test_migrate_skip_raw_stores_parent_page_totals_for_orphaned_subagents(
+    tmp_path: Path, monkeypatch, stale_row
+):
+    """Without the raw seed, the parent page still supplies the row, not a subagent."""
+    vault = tmp_path / "vault"
+    _inflated_page(vault, "a-main", "sess-p", "x")
+    agents = tmp_path / "origin" / "sess-p" / "subagents"
+    transcripts = [
+        _transcript(agents / f"agent-{agent}.jsonl", "sess-p", scale=scale)
+        for scale, agent in ((5, "aaaa1111"), (7, "bbbb2222"))
+    ]
+    if stale_row:
+        upsert_session_tokens(
+            vault,
+            session_key="sess-p",
+            agent="claude_code",
+            totals={**_INFLATED, "input": 1500},
+            fingerprint=mtime_to_iso(transcripts[0].stat().st_mtime),
+            last_activity="2026-04-01T12:00:00Z",
+        )
+
+    _migrate_claude(monkeypatch, vault, transcripts, skip_raw=True)
+
+    assert load_session_tokens(vault)["sessions"]["sess-p"]["totals"]["input"] == 300
+
+
+def test_migrate_reports_second_main_page_of_one_session(tmp_path: Path, monkeypatch):
+    """The first page is corrected; the other keeps its totals and is counted."""
+    vault = tmp_path / "vault"
+    first, second = (_inflated_page(vault, name, "sess-two", name) for name in ("a", "b"))
+
+    report = _migrate_claude(
+        monkeypatch, vault, [_transcript(tmp_path / "origin" / "sess-two.jsonl", "sess-two")]
+    )
+
+    assert (report["raw_patched"], report["raw_ambiguous"]) == (1, 1)
+    assert (_page_totals(first), _page_totals(second)) == (_TRUE, _INFLATED)
+
+
+def test_migrate_reports_ambiguous_pages_as_in_raw(tmp_path: Path, monkeypatch, capsys):
+    """A subagent claimed by two pages is reported, and its row counts as in raw."""
+    vault = tmp_path / "vault"
+    for name in ("a", "b"):
+        _inflated_page(vault, name, "sess-p", "x-subagent-aaaa1111", subagent=True)
+    agent = tmp_path / "origin" / "sess-p" / "subagents" / "agent-aaaa1111.jsonl"
+
+    print_report(_migrate_claude(monkeypatch, vault, [_transcript(agent, "sess-p")]))
+
+    assert "ambiguous transcript match): 2" in capsys.readouterr().out
+    row = load_session_tokens(vault)["sessions"]["sess-p"]
+    assert (row["in_raw"], row["metrics_only"]) == (True, False)
+
+
+def test_migrate_leaves_page_alone_when_main_transcripts_share_its_session_id(
+    tmp_path: Path, monkeypatch
+):
+    """No transcript can claim the page, but the stored row still counts as in raw."""
+    vault = tmp_path / "vault"
+    page = _inflated_page(vault, "main", "sess-dup", "main")
+    before = _files(vault)[page]
+    transcripts = [
+        _transcript(tmp_path / "origin" / f"{name}.jsonl", "sess-dup", scale=scale)
+        for scale, name in enumerate(("one", "two"), start=1)
+    ]
+
+    report = _migrate_claude(monkeypatch, vault, transcripts)
+
+    assert report["raw_patched"] == 0
+    assert _files(vault)[page] == before
+    row = load_session_tokens(vault)["sessions"]["sess-dup"]
+    assert row["in_raw"] is True
+    assert row["metrics_only"] is False

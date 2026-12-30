@@ -1165,20 +1165,45 @@ def compute_tool_counts(records: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def compute_token_totals(records: list[dict[str, Any]]) -> dict[str, int]:
-    """Sum input / cache_creation / cache_read / output tokens across assistant
-    messages. Missing fields contribute 0.
+    """Sum input / cache_creation / cache_read / output tokens across API calls.
+
+    Claude Code writes one assistant record per content block, each repeating
+    the call's usage. Records sharing a ``requestId`` (else a ``message.id``)
+    are one call, counted once with its largest usage; a record with neither
+    counts on its own. Missing fields contribute 0.
     """
-    totals = {"input": 0, "cache_creation": 0, "cache_read": 0, "output": 0}
-    for r in records:
+    calls: dict[tuple[str, str | int], dict[str, int]] = {}
+    for i, r in enumerate(records):
         if r.get("type") != "assistant":
             continue
-        usage = r.get("message", {}).get("usage") or {}
+        message = r.get("message")
+        if not isinstance(message, dict):
+            continue
+        usage = message.get("usage")
         if not isinstance(usage, dict):
             continue
-        totals["input"] += int(usage.get("input_tokens") or 0)
-        totals["cache_creation"] += int(usage.get("cache_creation_input_tokens") or 0)
-        totals["cache_read"] += int(usage.get("cache_read_input_tokens") or 0)
-        totals["output"] += int(usage.get("output_tokens") or 0)
+        buckets = {
+            "input": int(usage.get("input_tokens") or 0),
+            "cache_creation": int(usage.get("cache_creation_input_tokens") or 0),
+            "cache_read": int(usage.get("cache_read_input_tokens") or 0),
+            "output": int(usage.get("output_tokens") or 0),
+        }
+        request_id = r.get("requestId")
+        message_id = message.get("id")
+        key: tuple[str, str | int]
+        if isinstance(request_id, str) and request_id:
+            key = ("request", request_id)
+        elif isinstance(message_id, str) and message_id:
+            key = ("message", message_id)
+        else:
+            key = ("record", i)
+        kept = calls.get(key)
+        if kept is None or sum(buckets.values()) > sum(kept.values()):
+            calls[key] = buckets
+    totals = {"input": 0, "cache_creation": 0, "cache_read": 0, "output": 0}
+    for buckets in calls.values():
+        for name, value in buckets.items():
+            totals[name] += value
     return totals
 
 
@@ -1654,6 +1679,11 @@ _UUID_TRAILING = re.compile(
 )
 
 
+def subagent_short_id(jsonl_path: Path) -> str:
+    """Agent id that ends a subagent page's slug (``<slug>-subagent-<id>``)."""
+    return jsonl_path.stem.replace("agent-", "")[:8]
+
+
 def derive_session_slug(records: list[dict[str, Any]], jsonl_path: Path) -> str:
     """Derive a slug from session records or fall back to the filename.
 
@@ -1925,8 +1955,7 @@ def render_session_markdown(
     session_id = first_field(records, "sessionId") or jsonl_path.stem
     slug = derive_session_slug(records, jsonl_path)
     if is_subagent_file:
-        agent_id = jsonl_path.stem.replace("agent-", "")[:8]
-        slug = f"{slug}-subagent-{agent_id}"
+        slug = f"{slug}-subagent-{subagent_short_id(jsonl_path)}"
 
     cwd = first_field(records, "cwd")
     git_branch = first_field(records, "gitBranch")

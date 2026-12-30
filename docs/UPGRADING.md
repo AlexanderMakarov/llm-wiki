@@ -10,6 +10,20 @@ How to upgrade between `llmwiki` releases. Most releases are drop-in (`pip insta
 
 The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderMakarov/llm-wiki/blob/main/CHANGELOG.md) — this guide focuses on "what might break".
 
+## Unreleased — Claude Code tokens are counted once per API call (#472)
+
+Claude Code token totals drop, often to about half. Claude Code repeats a call's usage on every content block, and each call now counts once.
+
+`sync` alone corrects only new or changed sessions. To correct the rest, run once:
+
+```bash
+llmwiki migrate session-tokens --vault /path/to/vault --dry-run
+llmwiki migrate session-tokens --vault /path/to/vault
+llmwiki build --vault /path/to/vault
+```
+
+Sessions whose original `.jsonl` is gone keep their old numbers. So do pages the report counts as an ambiguous transcript match; see the [CLI reference](reference/cli.md#session-tokens--backfill-analytics-session-tokens-325). Corrected Claude Code pages keep their raw file mtime, so `synth` does not redo them.
+
 ## 2.5.0 — native-script path and URL segments (#383)
 
 Newly minted document, project, topic, category, and synthesized-page segments keep native-script letters. Long segments keep their head and tail, and filesystem refusal falls back to a stable `doc-<hash>` name. Hrefs percent-encode the same logical segment. Existing digit-only folders are not renamed; no bulk migration is required. Windows-specific filename rules remain unsupported.

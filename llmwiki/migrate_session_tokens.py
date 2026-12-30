@@ -6,13 +6,16 @@ so Analytics Tokens and coverage work for sessions sync would fingerprint-skip.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
+from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from llmwiki._frontmatter import parse_frontmatter
+from llmwiki._frontmatter import is_subagent, parse_frontmatter
 from llmwiki.adapters import REGISTRY, discover_all, resolve_adapter_name
 from llmwiki.convert import (
     _session_key_from_records,
@@ -20,6 +23,7 @@ from llmwiki.convert import (
     filter_records,
     first_record_time,
     latest_record_time,
+    subagent_short_id,
 )
 from llmwiki.session_tokens_usage import (
     emit_session_tokens_sidecar,
@@ -114,7 +118,6 @@ def _upsert_from_raw_file(
     vault: Path,
     raw_path: Path,
     *,
-    dry_run: bool,
     report: dict[str, Any],
 ) -> None:
     text = raw_path.read_text(encoding="utf-8")
@@ -130,9 +133,6 @@ def _upsert_from_raw_file(
         return
     mtime = raw_path.stat().st_mtime
     last_activity = _last_activity_from_meta(meta, mtime)
-    if dry_run:
-        report["raw_upserts"] = int(report.get("raw_upserts") or 0) + 1
-        return
     if upsert_session_tokens(
         vault,
         session_key=session_key,
@@ -146,6 +146,66 @@ def _upsert_from_raw_file(
         report["raw_upserts"] = int(report.get("raw_upserts") or 0) + 1
 
 
+def _index_raw_pages(
+    sessions_dir: Path,
+) -> tuple[dict[str, list[Path]], dict[tuple[str, str], list[Path]]]:
+    """Index raw session pages by the origin transcript they came from.
+
+    Subagent transcripts share their parent's ``sessionId``, so main pages are
+    keyed by it alone and subagent pages by ``(sessionId, short agent id)``.
+    Several pages can claim one key; they are listed by filename.
+    """
+    main_pages: dict[str, list[Path]] = {}
+    subagent_pages: dict[tuple[str, str], list[Path]] = {}
+    for path in sorted(sessions_dir.glob("*.md")):
+        try:
+            meta, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        sid = str(meta.get("sessionId") or "").strip()
+        if not sid:
+            continue
+        if not is_subagent(meta, path):
+            main_pages.setdefault(sid, []).append(path)
+            continue
+        _, marker, short_id = str(meta.get("slug") or "").rpartition("-subagent-")
+        if marker and short_id:
+            subagent_pages.setdefault((sid, short_id), []).append(path)
+    return main_pages, subagent_pages
+
+
+def _page_has_totals(raw_path: Path) -> bool:
+    meta, _ = parse_frontmatter(raw_path.read_text(encoding="utf-8"))
+    return _totals_nonempty(parse_token_totals(meta))
+
+
+def _patch_raw_page(raw_path: Path, totals: dict[str, int], *, dry_run: bool) -> bool:
+    """Set a raw page's ``token_totals``; return whether they differ.
+
+    Keeps the page's mtime: synth treats a newer raw mtime as a stale source.
+    """
+    stat = raw_path.stat()
+    text = raw_path.read_text(encoding="utf-8")
+    meta, _ = parse_frontmatter(text)
+    if parse_token_totals(meta) == totals:
+        return False
+    if not dry_run:
+        raw_path.write_text(patch_raw_token_totals(text, totals), encoding="utf-8")
+        os.utime(raw_path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    return True
+
+
+@dataclass(frozen=True, slots=True)
+class _OriginUsage:
+    """Measured usage of one origin transcript."""
+
+    session_key: str
+    subagent_id: str | None  # None for a main transcript
+    totals: dict[str, int]
+    fingerprint: str
+    last_activity: str
+
+
 def _backfill_capable_adapter(
     vault: Path,
     adapter_name: str,
@@ -153,7 +213,8 @@ def _backfill_capable_adapter(
     config: dict[str, Any],
     dry_run: bool,
     report: dict[str, Any],
-    raw_by_sid: dict[str, Path],
+    main_pages: dict[str, list[Path]],
+    subagent_pages: dict[tuple[str, str], list[Path]],
 ) -> None:
     cls = REGISTRY.get(adapter_name)
     if cls is None:
@@ -162,7 +223,10 @@ def _backfill_capable_adapter(
     discover = getattr(adapter, "discover_sessions", None)
     if not callable(discover):
         return
+    is_subagent_path = getattr(adapter, "is_subagent", None)
     drop_types = config.get("filters", {}).get("drop_record_types", [])
+    origins: list[_OriginUsage] = []
+    transcripts_per_key: Counter[tuple[str, str | None]] = Counter()
     for path in discover():
         path = Path(path)
         try:
@@ -178,6 +242,13 @@ def _backfill_capable_adapter(
         records = filter_records(records, drop_types)
         if not records:
             continue
+        session_key = _session_key_from_records(records, path)
+        subagent_id = (
+            subagent_short_id(path)
+            if callable(is_subagent_path) and is_subagent_path(path)
+            else None
+        )
+        transcripts_per_key[session_key, subagent_id] += 1
         totals = compute_token_totals(records)
         # No LLM usage → do not upsert zeros into known (same rule as raw seed /
         # convert metrics-only). Cursor store.db JSON has no turn usage; hook
@@ -187,41 +258,65 @@ def _backfill_capable_adapter(
                 int(report.get("origin_skipped_empty") or 0) + 1
             )
             continue
-        session_key = _session_key_from_records(records, path)
-        raw_path = raw_by_sid.get(session_key) if session_key else None
-        if raw_path is not None:
-            text = raw_path.read_text(encoding="utf-8")
-            meta, _ = parse_frontmatter(text)
-            existing = parse_token_totals(meta)
-            if existing != totals:
-                report["raw_patched"] = int(report.get("raw_patched") or 0) + 1
-                if not dry_run:
-                    raw_path.write_text(
-                        patch_raw_token_totals(text, totals), encoding="utf-8"
-                    )
         ended = latest_record_time(records) or first_record_time(records)
-        last_activity = (
-            ended.isoformat()
-            if ended is not None
-            else datetime.fromtimestamp(mtime, tz=UTC).isoformat()
+        origins.append(
+            _OriginUsage(
+                session_key=session_key,
+                subagent_id=subagent_id,
+                totals=totals,
+                fingerprint=mtime_to_iso(mtime),
+                last_activity=(
+                    ended or datetime.fromtimestamp(mtime, tz=UTC)
+                ).isoformat(),
+            )
         )
-        in_raw = raw_path is not None
-        # Filtered / don't-sync but measurable → metrics_only (locked #325).
-        metrics_only = not in_raw
-        if dry_run:
-            report["origin_upserts"] = int(report.get("origin_upserts") or 0) + 1
+
+    # The usage store has one row per sessionId and the last upsert wins, so
+    # main transcripts go after the subagents that share their key.
+    origins.sort(key=lambda origin: origin.subagent_id is None)
+    measured_mains = {o.session_key for o in origins if o.subagent_id is None}
+    page_totals: dict[Path, dict[str, int]] = {}
+    ambiguous_pages: set[Path] = set()
+    for origin in origins:
+        mains = main_pages.get(origin.session_key, [])
+        if origin.subagent_id is None:
+            pages = mains
+            matched = pages[:1]
+        else:
+            pages = subagent_pages.get((origin.session_key, origin.subagent_id), [])
+            matched = pages if len(pages) == 1 else []
+        # Transcripts sharing a key (seen with Codex) cannot be told apart, so
+        # none of them patches a page.
+        if transcripts_per_key[origin.session_key, origin.subagent_id] > 1:
+            matched = []
+        page_totals.update((page, origin.totals) for page in matched)
+        ambiguous_pages.update(page for page in pages if page not in matched)
+        if (
+            origin.subagent_id is not None
+            and mains
+            and origin.session_key not in measured_mains
+            and _page_has_totals(mains[0])
+        ):
+            # No main transcript to measure: the main page supplies the row.
+            _upsert_from_raw_file(vault, mains[0], report=report)
             continue
+        in_raw = bool(pages)
+        # Filtered / don't-sync but measurable → metrics_only (locked #325).
         if upsert_session_tokens(
             vault,
-            session_key=session_key,
+            session_key=origin.session_key,
             agent=adapter_name,
-            totals=totals,
-            fingerprint=mtime_to_iso(mtime),
-            last_activity=last_activity,
+            totals=origin.totals,
+            fingerprint=origin.fingerprint,
+            last_activity=origin.last_activity,
             in_raw=in_raw,
-            metrics_only=metrics_only,
+            metrics_only=not in_raw,
         ):
             report["origin_upserts"] = int(report.get("origin_upserts") or 0) + 1
+    for raw_path, totals in page_totals.items():
+        if _patch_raw_page(raw_path, totals, dry_run=dry_run):
+            report["raw_patched"] = int(report.get("raw_patched") or 0) + 1
+    report["raw_ambiguous"] = int(report.get("raw_ambiguous") or 0) + len(ambiguous_pages)
 
 
 # Origin re-read order: smallest / newest token-capable stores first so a
@@ -267,13 +362,13 @@ def run_migration(
         "raw_upserts": 0,
         "raw_skipped_empty": 0,
         "raw_patched": 0,
+        "raw_ambiguous": 0,
         "origin_upserts": 0,
         "origin_skipped_empty": 0,
         "errors": 0,
         "origin_adapters": list(origin_adapters),
     }
     from llmwiki.cursor_usage_api import (  # noqa: I001, PLC0415
-        _raw_paths_by_session_id,
         apply_api_totals_to_raw_sessions,
         set_active_vault,
         sync_cursor_usage_api,
@@ -285,8 +380,11 @@ def run_migration(
         sync_cursor_usage_ledger,
     )
 
-    # One load + one write of usage/session-tokens.json for the whole run.
-    with session_tokens_batch(vault):
+    # One load + one write of usage/session-tokens.json for the whole run. A
+    # dry run upserts into the same in-memory store, then discards it, so its
+    # raw seed and origin counts account for earlier upserts. Cursor ledger and
+    # API counts are estimates.
+    with session_tokens_batch(vault, dry_run=dry_run):
         set_active_vault(vault)
         report["ledger_status"] = list(
             sync_cursor_usage_ledger(
@@ -331,18 +429,18 @@ def run_migration(
                 report["errors"] = int(report.get("errors") or 0) + len(unknown)
                 report["unknown_adapters"] = unknown
                 return report
+        # One raw page index for the whole run (raw files are patched in place
+        # below, never created or renamed).
+        main_pages, subagent_pages = _index_raw_pages(sessions_dir)
         if not skip_raw and sessions_dir.is_dir():
-            for raw_path in sorted(sessions_dir.glob("*.md")):
+            # Main pages go last: they own the row their subagents share.
+            mains = {pages[0] for pages in main_pages.values()}
+            for raw_path in sorted(sessions_dir.glob("*.md"), key=lambda p: (p in mains, p)):
                 try:
-                    _upsert_from_raw_file(
-                        vault, raw_path, dry_run=dry_run, report=report
-                    )
+                    _upsert_from_raw_file(vault, raw_path, report=report)
                 except OSError:
                     report["errors"] = int(report.get("errors") or 0) + 1
 
-        # One sessionId → raw path index for the whole origin pass (raw files
-        # are patched in place below, never created or renamed).
-        raw_by_sid = _raw_paths_by_session_id(sessions_dir)
         for adapter_name in origin_adapters:
             if adapter_name in REGISTRY:
                 _backfill_capable_adapter(
@@ -351,7 +449,8 @@ def run_migration(
                     config=cfg,
                     dry_run=dry_run,
                     report=report,
-                    raw_by_sid=raw_by_sid,
+                    main_pages=main_pages,
+                    subagent_pages=subagent_pages,
                 )
 
         site_dir = vault / "site"
@@ -479,6 +578,8 @@ def print_report(report: dict[str, Any]) -> None:
     print(f"  raw frontmatter upserts: {report.get('raw_upserts', 0)}")
     print(f"  raw skipped (empty totals): {report.get('raw_skipped_empty', 0)}")
     print(f"  raw token_totals patched: {report.get('raw_patched', 0)}")
+    if report.get("raw_ambiguous"):
+        print(f"  raw pages left as is (ambiguous transcript match): {report['raw_ambiguous']}")
     print(f"  origin re-read upserts: {report.get('origin_upserts', 0)}")
     print(f"  origin skipped (empty totals): {report.get('origin_skipped_empty', 0)}")
     if report.get("pruned_empty"):
