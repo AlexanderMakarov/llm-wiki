@@ -91,11 +91,14 @@ Before Phase 2 Brand, any tool targeting AI coding agents must complete this sur
 
 | Agent | Session store | File pattern | Record types seen | Tested version | Adapter status |
 |---|---|---|---|---|---|
-| Claude Code | `~/.claude/projects/<proj>/` | `<uuid>.jsonl` + `<uuid>/subagents/agent-*.jsonl` | `user`, `assistant`, `tool_use`, `tool_result`, `queue-operation`, `file-history-snapshot`, `progress` | 2.1.87 | ✅ Production |
-| Codex CLI | `~/.codex/sessions/` (TBC) | TBC | TBC | TBC | 🚧 Stub |
+| Claude Code | `~/.claude/projects/<proj>/` | `<uuid>.jsonl` + `<uuid>/subagents/agent-*.jsonl` | `user`, `assistant`, `tool_use`, `tool_result`, `queue-operation`, `file-history-snapshot`, `progress` | 2.1.358 | ✅ Production |
+| Codex CLI | `~/.codex/sessions/YYYY/MM/DD/` | `rollout-*.jsonl` | `session_meta`, `turn_context`, `response_item`, `event_msg` | 0.180.0 | ✅ Production |
+| Cursor Agent CLI | `~/.cursor/chats/<workspace-hash>/<chat-uuid>/` | `store.db` (SQLite) | `system`, `user`, `assistant`, `tool` message roles | not recorded | ✅ Production |
+| Cursor IDE | Cursor `globalStorage/` | `state.vscdb` (SQLite) | `composerHeaders`, `composerData`, `bubbleId` rows | not recorded | ✅ Production |
+| OpenClaw | `~/.openclaw/agents/<agent>/sessions/` | `<uuid>.jsonl` | `session`, `model_change`, `message` | not recorded | ✅ Production |
 | Gemini (Antigravity CLI) | `~/.gemini/antigravity-cli/brain/<id>/` | `.system_generated/logs/transcript_full.jsonl` | `USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`, `SYSTEM_MESSAGE` | 1.6.5 | ✅ Production |
 | Gemini (Gemini CLI) | `~/.gemini/tmp/<project>/chats/` | `session-*.jsonl`, `session-*.json` | `user`, `gemini`, `info`, `warning`, `error` | 0.74.1 | ✅ Production |
-| OpenCode | `~/.opencode/` (TBC) | TBC | TBC | TBC | ⏳ Planned |
+| OpenCode | `opencode/sessions/` in the OS app-config folder | `*.jsonl` | `user` and `assistant` roles | not recorded | ✅ Production |
 
 ### Test fixture requirements
 

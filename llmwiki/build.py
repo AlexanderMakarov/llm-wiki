@@ -71,7 +71,7 @@ from llmwiki.changelog_timeline import (
 from llmwiki.claude_path import resolve_claude_path as _resolve_claude_path  # noqa: F401 — tests / back-compat (#58)
 from llmwiki.config_schedule import _load_sessions_config, resolve_vault_dir
 from llmwiki.context_md import is_context_file
-from llmwiki.convert import ENCODED_PATH_PREFIXES, HOME_PATH_PREFIXES, NOT_RECORDED
+from llmwiki.convert import ENCODED_PATH_PREFIXES, HOME_PATH_PREFIXES
 from llmwiki.docs_pages import (
     _first_paragraph,
     compile_docs_site,
@@ -425,22 +425,6 @@ def ensure_project_stubs(
 # ─── markdown normaliser + renderer ───────────────────────────────────────
 
 _H1_LINE_RE = re.compile(r"^#\s+.*\n", re.MULTILINE)
-
-
-_SESSION_HEADER_LINE = re.compile(r"^\*\*Project:\*\* .*$", re.MULTILINE)
-
-
-def fill_empty_session_header(body: str) -> str:
-    """Name unrecorded fields in a session page's header line.
-
-    A stored page can hold an empty code span there. Markdown pairs its
-    backticks with the next field's and swallows that field's label.
-    """
-    return _SESSION_HEADER_LINE.sub(
-        lambda m: re.sub(r"(:\*\* )``(?= ·|$)", rf"\g<1>{NOT_RECORDED}", m.group(0)),
-        body,
-        count=1,
-    )
 
 
 def strip_leading_h1(body: str) -> str:
@@ -1352,7 +1336,7 @@ def render_session(
     date = meta.get("date", "")
     title_raw = meta.get("title", f"Session: {slug}")
 
-    body = fill_empty_session_header(strip_leading_h1(body))
+    body = strip_leading_h1(body)
     body_html = md_to_html(body)
     # #270: session transcripts often reference files the user had open
     # during the session (tasks.md, CLAUDE.md, convert.py, etc). Route

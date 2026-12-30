@@ -90,7 +90,7 @@ One row per agent. **Supplies sessions** = `llmwiki sync` can read its transcrip
 | Copilot CLI | `~/.copilot/session-state/` | MCP | contrib (`copilot_cli`) |
 | Cursor IDE | workspaceStorage | MCP | contrib (`cursor`) |
 | Cursor CLI | `~/.cursor/chats/` | MCP | contrib (`cursor_cli`) |
-| Gemini (Antigravity CLI, Gemini CLI) | `~/.gemini/` | `GEMINI.md`, `/wiki-*` skills (Antigravity CLI), MCP | contrib (`gemini_cli`) |
+| Gemini (Antigravity CLI, Gemini CLI) | `~/.gemini/` | `AGENTS.md`, `/wiki-*` skills (Antigravity CLI), MCP | contrib (`gemini_cli`) |
 | Obsidian | markdown vault intake | wikilinks in the vault | contrib (`obsidian`) |
 | OpenCode | shared OpenClaw schema | MCP | contrib (`opencode`) |
 | OpenClaw | `~/.openclaw/agents/*/sessions/` | MCP | contrib (`openclaw`) |

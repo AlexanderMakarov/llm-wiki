@@ -11,7 +11,7 @@
 
 - [x] **Slice 3: Readers see one Gemini story**
   - [x] "Gemini" label, Tokens coverage text, and `agy` launcher on Home, with tests (tech 2.7). **[Agent: general-purpose]**
-  - [x] Add `GEMINI.md`; update every doc named in tech 2.7 and `CHANGELOG.md`. **[Agent: general-purpose]**
+  - [x] Update every doc named in tech 2.7 and `CHANGELOG.md`. **[Agent: general-purpose]**
 
 - [x] **Slice 4: Feature testing and live check**
   - [x] Sync the real `~/.gemini` into the throwaway vault; compare token sums with the transcripts; sync twice for no duplicates. **[Agent: general-purpose]**

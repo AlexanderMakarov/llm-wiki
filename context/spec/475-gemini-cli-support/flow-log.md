@@ -34,3 +34,4 @@
 - **Local review** — `context/spec/475-gemini-cli-support/review.md` (session-only): Request changes, 1 Blocker, 5 Nits. User kept all, including the shared-code fixes. All applied; new tests fail when the fix is removed.
 - **e2e** — green except the visual baselines, which fail the same way on `origin/main`.
 - **Commit** — keyword `Closes #475`: every acceptance criterion is delivered. `Closes #329`: fields documented and mapped, repeats counted once, missing data shown as missing.
+- **PR feedback (user)** — dropped `GEMINI.md` (`agy` reads `AGENTS.md`, checked live); dropped the build-time header repair, the converter writes the right value; brought the agent table in `docs/framework.md` up to date.

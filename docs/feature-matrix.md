@@ -109,7 +109,7 @@
 |---|---|---|---|---|
 | F1 | `CLAUDE.md` schema | ⭐⭐⭐⭐⭐ | All | v0.1 |
 | F2 | `AGENTS.md` schema (Codex, OpenCode) | ⭐⭐⭐⭐⭐ | SamurAIGPT, Ss1024sS, bashiraziz | v0.1 |
-| F3 | `GEMINI.md` schema (imports `AGENTS.md`) | ⭐⭐⭐⭐ | SamurAIGPT | shipped |
+| F3 | `GEMINI.md` schema | ⭐⭐⭐⭐ | SamurAIGPT | not needed: Antigravity CLI reads `AGENTS.md` |
 | F4 | `UNIVERSAL.md` — one schema for all agents | ⭐⭐⭐ | Ss1024sS | v0.2 |
 | F5 | Adapter registry (`llmwiki.adapters.REGISTRY`) | ⭐⭐⭐⭐⭐ | **None** (bashiraziz has folders, not registry) | v0.1 |
 | F6 | Schema version tracking per adapter | ⭐⭐⭐⭐ | **None** | v0.1 |

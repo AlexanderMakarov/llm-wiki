@@ -158,7 +158,6 @@ Tells humans and agents how the system works:
 
 - `CLAUDE.md` — Claude Code schema with Ingest / Query / Lint workflows
 - `AGENTS.md` — Codex / OpenCode / Antigravity CLI mirror of the same
-- `GEMINI.md` — one-line import of `AGENTS.md` for Gemini CLI
 - `.kiro/steering/` — always-loaded contribution / format / verification rules
 - `docs/framework.md` — Open Source Framework v4.1 adapted for llmwiki
 - `docs/research.md` — Phase 1.25 research report

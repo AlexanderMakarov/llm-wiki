@@ -74,7 +74,7 @@ The adapter hands the shared converter normal Claude-shaped records. `llmwiki/co
 
 ### 2.7 Wiki use, UI, and docs
 
-- `GEMINI.md`: one line, `@AGENTS.md`. Antigravity CLI reads `AGENTS.md` itself; Gemini CLI needs the import.
+- No `GEMINI.md`: Antigravity CLI reads `AGENTS.md` itself (checked live).
 - MCP docs: `agy mcp add llmwiki -- python3 -m llmwiki.mcp`.
 - Home: add an `agy -i "/wiki-candidates"` launcher beside the others.
 - "Gemini" label and coverage text in `viz_tokens.py` and `render/js.py`.

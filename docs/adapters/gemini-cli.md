@@ -63,7 +63,7 @@ agy mcp add llmwiki -- python3 -m llmwiki.mcp
 - Antigravity CLI offers each skill as a slash command, so `/wiki-query`, `/wiki-sync`, and the rest appear after you type `/wiki-`.
 - `python3` must be the interpreter that has llmwiki installed. Check the connection with `/mcp` inside `agy`.
 - In `agy -p` runs, MCP tools need an allow rule such as `mcp(llmwiki/wiki_search)` under `permissions.allow`.
-- Antigravity CLI reads `AGENTS.md` and `GEMINI.md`. Gemini CLI reads `GEMINI.md`.
+- Antigravity CLI reads `AGENTS.md`, so it needs no separate instruction file.
 
 In Gemini CLI, `gemini mcp add --scope user llmwiki python3 -- -m llmwiki.mcp` registers the server. Its custom commands use a different file format, so `/wiki-*` commands are not available there.
 
