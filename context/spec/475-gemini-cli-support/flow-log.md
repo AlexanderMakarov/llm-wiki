@@ -1,0 +1,28 @@
+# Flow log: #475
+
+- **Workspace** — branch `feat/475-gemini-cli-support`, `WT=.claude/worktrees/feat-475-gemini-cli-support`, `TMP_VAULT=.worktree-vault`, `MAIN=<main checkout>`.
+- **Store investigation** — real `@google/gemini-cli` 0.74.1, isolated HOME, mock model endpoint.
+  - Store: `~/.gemini/tmp/<project>/chats/session-<time>-<id8>.jsonl`; sub-agents in `chats/<parent-id>/<id>.jsonl` (`kind: subagent`, from source). `GEMINI_CLI_HOME` replaces the home directory. `.project_root` holds the project path. Older builds wrote one `.json` document.
+  - JSONL is a replay log: messages upsert by `id`; `$set`, `$patch`, `$rewindTo` mutate state. One reply was written three times with the same tokens.
+  - `tokens.input` includes `cached`; `thoughts` is separate from `output`. Title is `summary`, usually added by a later launch.
+  - Headless and interactive files carry the same fields: no launch marker.
+  - The CLI deletes abandoned sessions; a crash can leave one with only `<session_context>`.
+  - `GEMINI.md` with `@AGENTS.md` loads. Kit skills load. Kit `.md` commands do not: Gemini reads `.toml`.
+  - MCP: `gemini mcp add` writes the config. Connection not verified yet (isolated HOME hid the package; Gemini blocks `PYTHONPATH`).
+- **Scope change (user)** — Gemini and Antigravity CLI (`agy`) are one agent. The issue lists a separate Antigravity adapter as out of scope; this extends `gemini_cli` instead.
+- **`agy` 1.6.5 store (read-only look)**
+  - `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`; `transcript.jsonl` and `chunks/` are partial copies. `history.jsonl` is prompt history.
+  - Records: `USER_INPUT`, `PLANNER_RESPONSE` (model, `input_tokens`, `cache_read_tokens`, `output_tokens`, `tool_calls`), `GENERIC` (tool results). User text sits in `<USER_REQUEST>`.
+  - `input_tokens` appears to exclude cache reads, unlike Gemini CLI.
+  - Title, workspace and parent id are in `conversation_summaries.db`.
+  - Bundled docs: global config `~/.gemini/config/` (`skills/`, `mcp_config.json`); reads `GEMINI.md` and `AGENTS.md`; a skill is also a `/<name>` command.
+- **`agy` live checks** — 8 runs in a scratch project, workspace-level config only.
+  - Scripted marker: `non_top_level=1` with no parent (6 of 6 `agy -p` runs); hands-on sessions have 0 (4 of 4).
+  - Sub-agent: own `brain/<id>`, `parent_conversation_id` set, `non_top_level=1`; its prompt is the opening `SYSTEM_MESSAGE`.
+  - Tokens: `input_tokens` excludes cache reads; `output_tokens` includes thinking. Matches the CLI's own usage report.
+  - Tool results follow their calls in order, one each, in all 10 transcripts.
+  - Skill as `/name args` works, `$ARGUMENTS` included. `GEMINI.md` + `AGENTS.md` load. MCP connects and `wiki_health` answers.
+- **Spec** — approved by the user 2026-12-30; R5 marker question resolved.
+- **Tech** — `technical-considerations.md` drafted.
+- **Tech** — approved by the user 2026-12-30.
+- **Tasks** — `tasks.md` written: 4 slices. Next: implement slices 1 and 2 in parallel, then 3 and 4.
