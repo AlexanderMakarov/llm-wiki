@@ -14,11 +14,11 @@ llmwiki reads sessions from multiple coding agents. Every shipped source is conf
 | OpenCode | `opencode` | OpenCode / OpenClaw app-config sessions dirs | Auto when store present | Production |
 | GitHub Copilot Chat | `copilot_chat` | VS Code workspaceStorage | Auto when store present | Production |
 | GitHub Copilot CLI | `copilot_cli` | `~/.copilot/session-state/` | Auto when store present | Production |
-| Gemini CLI | `gemini_cli` | `~/.gemini/` (and related paths) | Auto when store present | Scaffold — store detection only |
+| Gemini (Antigravity CLI, Gemini CLI) | `gemini_cli` | `~/.gemini/` | Auto when store present | Production |
 | ChatGPT export | `chatgpt` | `conversations.json` export | `enabled: true` + `export_dirs` (opt-in) | Production (export ingest) |
 | Obsidian | `obsidian` | Configurable vault paths | `enabled: true` + `vault_paths` (opt-in notes intake) | Production |
 
-Per-adapter detail: [Claude Code](adapters/claude-code.md) · [Codex CLI](adapters/codex-cli.md) · [Cursor Agent CLI](adapters/cursor-cli.md) · [Cursor IDE](adapters/cursor-ide.md) · [OpenClaw](adapters/openclaw.md) · [OpenCode](adapters/opencode.md) · [Copilot](adapters/copilot.md) · [Gemini CLI](adapters/gemini-cli.md) · [ChatGPT](adapters/chatgpt.md) · [Obsidian](adapters/obsidian.md).
+Per-adapter detail: [Claude Code](adapters/claude-code.md) · [Codex CLI](adapters/codex-cli.md) · [Cursor Agent CLI](adapters/cursor-cli.md) · [Cursor IDE](adapters/cursor-ide.md) · [OpenClaw](adapters/openclaw.md) · [OpenCode](adapters/opencode.md) · [Copilot](adapters/copilot.md) · [Gemini](adapters/gemini-cli.md) · [ChatGPT](adapters/chatgpt.md) · [Obsidian](adapters/obsidian.md).
 
 ### Cursor Agent CLI vs Cursor IDE
 
@@ -36,7 +36,8 @@ Per-adapter detail: [Claude Code](adapters/claude-code.md) · [Codex CLI](adapte
 | Cursor IDE | `composerHeaders.isSubagent` — agents spawned from a parent Composer stay skipped; user-facing Composer chats stay eligible |
 | Codex CLI, OpenCode, Copilot CLI, Copilot Chat | No verified automation markers in the store yet — sessions are treated as **not** headless |
 | OpenClaw | **All** OpenClaw sessions are treated as not headless |
-| Gemini CLI | Scaffold — N/A until launch detection exists — never classified headless today |
+| Gemini: Antigravity CLI | `agy -p` runs, and sub-agents they start: the conversation summary has `non_top_level` set and no parent |
+| Gemini: Gemini CLI | **No marker** — `gemini -p` saves the same file as an interactive session, so scripted runs are imported |
 | ChatGPT export, Obsidian | **Not applicable** — export / notes intake, not agent launches |
 
 Legacy raw files with no `is_headless` marker stay eligible until you re-sync (re-convert) them. Sync still reports skipped automated sessions as one aggregate headless count in the filter summary.
@@ -104,9 +105,18 @@ python3 -m llmwiki sync --adapter copilot_chat   # optional one-run limit
 
 Copilot CLI: set `COPILOT_HOME` to override `~/.copilot`.
 
-### Gemini CLI
+### Gemini (Antigravity CLI and Gemini CLI)
 
-Runs on bare `sync` when `~/.gemini/` exists. Automation markers are not detected yet.
+Antigravity CLI (`agy`) is the successor to Gemini CLI. Both keep conversations under `~/.gemini/`, so one adapter reads both. Runs on bare `sync` when that folder exists.
+
+To use the wiki from inside Antigravity CLI:
+
+```bash
+llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills
+agy mcp add llmwiki -- python3 -m llmwiki.mcp
+```
+
+The first command adds the skills and every `/wiki-*` command. The second connects the wiki search tools. See [Gemini adapter](adapters/gemini-cli.md).
 
 ### ChatGPT / Obsidian
 

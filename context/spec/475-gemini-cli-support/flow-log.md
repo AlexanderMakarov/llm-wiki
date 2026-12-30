@@ -1,0 +1,37 @@
+# Flow log: #475
+
+- **Workspace** — branch `feat/475-gemini-cli-support`, `WT=.claude/worktrees/feat-475-gemini-cli-support`, `TMP_VAULT=.worktree-vault`, `MAIN=<main checkout>`.
+- **Store investigation** — real `@google/gemini-cli` 0.74.1, isolated HOME, mock model endpoint.
+  - Store: `~/.gemini/tmp/<project>/chats/session-<time>-<id8>.jsonl`; sub-agents in `chats/<parent-id>/<id>.jsonl` (`kind: subagent`, from source). `GEMINI_CLI_HOME` replaces the home directory. `.project_root` holds the project path. Older builds wrote one `.json` document.
+  - JSONL is a replay log: messages upsert by `id`; `$set`, `$patch`, `$rewindTo` mutate state. One reply was written three times with the same tokens.
+  - `tokens.input` includes `cached`; `thoughts` is separate from `output`. Title is `summary`, usually added by a later launch.
+  - Headless and interactive files carry the same fields: no launch marker.
+  - The CLI deletes abandoned sessions; a crash can leave one with only `<session_context>`.
+  - `GEMINI.md` with `@AGENTS.md` loads. Kit skills load. Kit `.md` commands do not: Gemini reads `.toml`.
+  - MCP: `gemini mcp add` writes the config. Connection not verified yet (isolated HOME hid the package; Gemini blocks `PYTHONPATH`).
+- **Scope change (user)** — Gemini and Antigravity CLI (`agy`) are one agent. The issue lists a separate Antigravity adapter as out of scope; this extends `gemini_cli` instead.
+- **`agy` 1.6.5 store (read-only look)**
+  - `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`; `transcript.jsonl` and `chunks/` are partial copies. `history.jsonl` is prompt history.
+  - Records: `USER_INPUT`, `PLANNER_RESPONSE` (model, `input_tokens`, `cache_read_tokens`, `output_tokens`, `tool_calls`), `GENERIC` (tool results). User text sits in `<USER_REQUEST>`.
+  - `input_tokens` appears to exclude cache reads, unlike Gemini CLI.
+  - Title, workspace and parent id are in `conversation_summaries.db`.
+  - Bundled docs: global config `~/.gemini/config/` (`skills/`, `mcp_config.json`); reads `GEMINI.md` and `AGENTS.md`; a skill is also a `/<name>` command.
+- **`agy` live checks** — 8 runs in a scratch project, workspace-level config only.
+  - Scripted marker: `non_top_level=1` with no parent (6 of 6 `agy -p` runs); hands-on sessions have 0 (4 of 4).
+  - Sub-agent: own `brain/<id>`, `parent_conversation_id` set, `non_top_level=1`; its prompt is the opening `SYSTEM_MESSAGE`.
+  - Tokens: `input_tokens` excludes cache reads; `output_tokens` includes thinking. Matches the CLI's own usage report.
+  - Tool results follow their calls in order, one each, in all 10 transcripts.
+  - Skill as `/name args` works, `$ARGUMENTS` included. `GEMINI.md` + `AGENTS.md` load. MCP connects and `wiki_health` answers.
+- **Spec** — approved by the user 2026-12-30; R5 marker question resolved.
+- **Tech** — `technical-considerations.md` drafted.
+- **Tech** — approved by the user 2026-12-30.
+- **Tasks** — `tasks.md` written: 4 slices. Next: implement slices 1 and 2 in parallel, then 3 and 4.
+- **Implement** — slices 1–3 done. Divergences: `convert.py` takes an optional `subagentId` record (Antigravity transcripts share one filename); sub-agent slugs start with the parent id; Gemini CLI prompts use `displayContent`.
+- **Verify** — full non-e2e suite and ruff green. Real `~/.gemini`: 10 conversations, 3 pages, 7 scripted skipped, 0 errors, repeat sync converts 0; token sums match all 10 transcripts. Kit in real `agy`: 12 `/wiki-*` commands and 4 skills listed. Browser: Tokens hint, weekly chart, and Home launcher correct, no page errors.
+- **Found, not in scope** — each `sync` re-reads every Claude Code, Codex, and Cursor transcript to refresh token coverage (`refresh_token_coverage_known`); it ran past 10 minutes here. Same on `main`.
+- **Next** — user smoke confirm, then local review.
+- **Smoke** — user reviewed the built site and asked for the empty Branch / Mode header to be fixed in this change.
+- **Local review** — `context/spec/475-gemini-cli-support/review.md` (session-only): Request changes, 1 Blocker, 5 Nits. User kept all, including the shared-code fixes. All applied; new tests fail when the fix is removed.
+- **e2e** — green except the visual baselines, which fail the same way on `origin/main`.
+- **Commit** — keyword `Closes #475`: every acceptance criterion is delivered. `Closes #329`: fields documented and mapped, repeats counted once, missing data shown as missing.
+- **PR feedback (user)** — dropped `GEMINI.md` (`agy` reads `AGENTS.md`, checked live); dropped the build-time header repair, the converter writes the right value; brought the agent table in `docs/framework.md` up to date.

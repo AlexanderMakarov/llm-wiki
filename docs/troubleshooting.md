@@ -15,7 +15,7 @@ Common errors and how to fix them.
    - Copilot Chat: VS Code `workspaceStorage/*/chatSessions/`
    - Copilot CLI: `~/.copilot/session-state/`
    - Cursor: Cursor IDE `workspaceStorage/`
-   - Gemini CLI: `~/.gemini/`
+   - Gemini (Antigravity CLI, Gemini CLI): `~/.gemini/`
 3. If the agent stores sessions in a custom location, override it in `config.json`:
 
 ```json

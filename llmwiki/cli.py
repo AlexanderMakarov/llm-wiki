@@ -2029,6 +2029,7 @@ def cmd_install_agent_kit(args: argparse.Namespace) -> int:
     report = install_agent_kit.run_install(
         dest=Path(args.dest),
         dry_run=bool(getattr(args, "dry_run", False)),
+        commands_as_skills=args.commands_as_skills,
     )
     install_agent_kit.print_report(report)
     return 1 if report["errors"] else 0
@@ -4085,6 +4086,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Report would-write files; write nothing",
+    )
+    kit.add_argument(
+        "--commands-as-skills",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Install each command as skills/<name>/SKILL.md, for agents that "
+            "offer skills but not command files as slash commands (Antigravity "
+            "CLI: --dest ~/.gemini/config). Later runs keep the choice; "
+            "--no-commands-as-skills returns to commands/"
+        ),
     )
     kit.set_defaults(func=cmd_install_agent_kit)
 

@@ -1679,8 +1679,24 @@ _UUID_TRAILING = re.compile(
 )
 
 
-def subagent_short_id(jsonl_path: Path) -> str:
-    """Agent id that ends a subagent page's slug (``<slug>-subagent-<id>``)."""
+#: Characters that would let a store's own id leave its place in a filename.
+_FILENAME_BREAKER = re.compile(r"[/\\\x00-\x1f]")
+
+
+def _filename_id(value: str, source_path: Path) -> str:
+    """Return ``value``, or a hash of the source when it is unsafe in a filename."""
+    return _source_hash8(source_path) if _FILENAME_BREAKER.search(value) else value
+
+
+def subagent_short_id(jsonl_path: Path, records: list[dict[str, Any]]) -> str:
+    """Agent id that ends a subagent page's slug (``<slug>-subagent-<id>``).
+
+    Stores that give every transcript the same filename name the agent in a
+    ``subagentId`` record field.
+    """
+    recorded = first_field(records, "subagentId")
+    if recorded:
+        return _filename_id(recorded, jsonl_path)
     return jsonl_path.stem.replace("agent-", "")[:8]
 
 
@@ -1705,7 +1721,7 @@ def derive_session_slug(records: list[dict[str, Any]], jsonl_path: Path) -> str:
     for r in records:
         slug = r.get("slug")
         if slug:
-            return str(slug)
+            return _filename_id(str(slug), jsonl_path)
     stem = jsonl_path.stem
     # #arch-l3 (#625): the 8-char vs 12-char split is intentional, not
     # a drift. UUID stems get the stable hash because every UUID shares
@@ -1725,6 +1741,10 @@ def derive_session_slug(records: list[dict[str, Any]], jsonl_path: Path) -> str:
     if _UUID_TRAILING.search(stem):
         return _source_hash8(jsonl_path)
     return stem[:12]
+
+
+#: Session header text for a field the agent's store does not hold.
+NOT_RECORDED = "not recorded"
 
 
 def session_title(slug: str, date_str: str) -> str:
@@ -1955,7 +1975,7 @@ def render_session_markdown(
     session_id = first_field(records, "sessionId") or jsonl_path.stem
     slug = derive_session_slug(records, jsonl_path)
     if is_subagent_file:
-        slug = f"{slug}-subagent-{subagent_short_id(jsonl_path)}"
+        slug = f"{slug}-subagent-{subagent_short_id(jsonl_path, records)}"
 
     cwd = first_field(records, "cwd")
     git_branch = first_field(records, "gitBranch")
@@ -2087,7 +2107,15 @@ def render_session_markdown(
     body: list[str] = [
         f"# {title}",
         "",
-        f"**Project:** `{project_slug}` · **Branch:** `{git_branch}` · **Mode:** `{permission_mode}` · **Model:** `{model}`",
+        " · ".join(
+            f"**{label}:** " + (f"`{value}`" if value else NOT_RECORDED)
+            for label, value in (
+                ("Project", project_slug),
+                ("Branch", git_branch),
+                ("Mode", permission_mode),
+                ("Model", model),
+            )
+        ),
         "",
         f"**Stats:** {u_count} user messages, {t_count} tool calls, tools used: {', '.join(tools_used) if tools_used else 'none'}.",
         "",
@@ -2429,8 +2457,18 @@ def convert_all(
             # renderer. The default implementation is a no-op for Claude Code.
             loaded_any = bool(records)
             loaded = records
-            records = adapter.normalize_records(records)
-            if not records and loaded_any and adapter.holds_no_conversation(loaded):
+            try:
+                records = adapter.normalize_records(records)
+                abandoned = not records and loaded_any and adapter.holds_no_conversation(loaded)
+            except Exception as e:
+                # Stores change without notice; one odd file must not end the run.
+                reason = f"{UNREADABLE_REASON}: {type(e).__name__}: {e}"
+                print(f"  error: {cls.name}: {path.name}: {reason}", file=sys.stderr)
+                errors += 1
+                _bump(cls.name, "errored")
+                _quarantine_add(cls.name, str(path), reason)
+                continue
+            if abandoned:
                 # A recognised session with nothing in it yet: a quiet skip.
                 filtered += 1
                 _bump(cls.name, "filtered")

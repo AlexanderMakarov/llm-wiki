@@ -373,7 +373,7 @@ _AGENT_DISPLAY_NAMES: dict[str, str] = {
     "cursor_cli": "Cursor CLI",
     "codex_cli": "Codex CLI",
     "copilot_chat": "Copilot CLI / Chat",
-    "gemini_cli": "Gemini CLI",
+    "gemini_cli": "Gemini",
     "openclaw": "OpenClaw",
     "opencode": "OpenCode",
 }
@@ -584,7 +584,9 @@ TOKEN_COVERAGE_LINES: tuple[str, ...] = (
     "Cursor IDE: included when Composer bubble tokenCount or the local"
     " state.vscdb ledger supplies usage (input/output; no cache fields in"
     " ledger).",
-    "Gemini CLI and Copilot CLI / Chat: no verified native token mapping.",
+    "Gemini (Antigravity CLI and Gemini CLI): included when usage fields are"
+    " present.",
+    "Copilot CLI / Chat: no verified native token mapping.",
     "Sessions without usage data are excluded, not evidence of zero tokens."
     " The headline is a recorded-usage total, not a complete all-agent total.",
 )

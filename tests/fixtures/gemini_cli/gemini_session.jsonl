@@ -1,0 +1,14 @@
+{"sessionId": "aaaaaaaa-0000-4000-8000-000000000001", "projectHash": "0000000000000000000000000000000000000000000000000000000000000000", "startTime": "2026-01-06T09:00:00.000Z", "lastUpdated": "2026-01-06T09:00:00.000Z", "kind": "main"}
+{"id": "ctx", "timestamp": "2026-01-06T09:00:00.000Z", "type": "user", "content": [{"text": "<session_context>\nSetup text the tool adds.\n</session_context>"}]}
+{"id": "u1", "timestamp": "2026-01-06T09:00:01.000Z", "type": "user", "content": [{"text": "Delete everything"}]}
+{"id": "g1", "timestamp": "2026-01-06T09:00:02.000Z", "type": "gemini", "content": "I would rather not.", "tokens": {"input": 400, "output": 10, "cached": 0, "thoughts": 0, "tool": 0, "total": 410}, "model": "gemini-demo-flash"}
+{"$rewindTo": "u1"}
+{"id": "u2", "timestamp": "2026-01-06T09:00:03.000Z", "type": "user", "content": [{"text": "Please read notes.txt"}]}
+{"$set": {"lastUpdated": "2026-01-06T09:00:03.000Z"}}
+{"id": "g2", "timestamp": "2026-01-06T09:00:04.000Z", "type": "gemini", "content": "Reading the file now.", "thoughts": [{"subject": "Reading", "description": "I will read notes.txt"}], "tokens": {"input": 1000, "output": 50, "cached": 200, "thoughts": 30, "tool": 0, "total": 1080}, "model": "gemini-demo-flash"}
+{"id": "g2", "timestamp": "2026-01-06T09:00:04.000Z", "type": "gemini", "content": "Reading the file now.", "thoughts": [{"subject": "Reading", "description": "I will read notes.txt"}], "tokens": {"input": 1000, "output": 50, "cached": 200, "thoughts": 30, "tool": 0, "total": 1080}, "model": "gemini-demo-flash", "toolCalls": [{"id": "call-1", "name": "read_file", "args": {"file_path": "notes.txt"}, "status": "scheduled", "timestamp": "2026-01-06T09:00:04.000Z"}]}
+{"id": "g2", "timestamp": "2026-01-06T09:00:04.000Z", "type": "gemini", "content": "Reading the file now.", "thoughts": [{"subject": "Reading", "description": "I will read notes.txt"}], "tokens": {"input": 1000, "output": 50, "cached": 200, "thoughts": 30, "tool": 0, "total": 1080}, "model": "gemini-demo-flash", "toolCalls": [{"id": "call-1", "name": "read_file", "args": {"file_path": "notes.txt"}, "status": "success", "timestamp": "2026-01-06T09:00:04.000Z", "result": [{"functionResponse": {"id": "call-1", "name": "read_file", "response": {"output": "hello world\n"}}}]}]}
+{"id": "r1", "timestamp": "2026-01-06T09:00:05.000Z", "type": "user", "content": [{"functionResponse": {"id": "call-1", "name": "read_file", "response": {"output": "hello world\n"}}}]}
+{"id": "n1", "timestamp": "2026-01-06T09:00:05.000Z", "type": "info", "content": "Update available."}
+{"id": "g3", "timestamp": "2026-01-06T09:00:06.000Z", "type": "gemini", "content": "It says hello world.", "thoughts": [], "tokens": {"input": 1100, "output": 20, "cached": 900, "thoughts": 0, "tool": 5, "total": 1125}, "model": "gemini-demo-flash"}
+{"$set": {"summary": "Read the notes file"}}

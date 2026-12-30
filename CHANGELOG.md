@@ -10,6 +10,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Added
 
+- **Gemini conversations import, from Antigravity CLI and Gemini CLI (#475, #329)** — `sync` now reads both tools' conversations under `~/.gemini` as one agent, Gemini: prompts, replies, tool activity, model, project, title, sub-agents, and measured tokens. Scripted `agy -p` runs are skipped by default; Gemini CLI does not mark scripted runs, so those import. The adapter no longer mistakes Antigravity's prompt history and partial transcripts for conversations. Home offers an `agy` launcher for candidate review, and `install-agent-kit --commands-as-skills` installs `/wiki-*` as skills for agents that take slash commands from skills. Docs: [`docs/adapters/gemini-cli.md`](docs/adapters/gemini-cli.md), [`docs/reference/cli.md`](docs/reference/cli.md).
+  - *Release note:* Antigravity CLI and Gemini CLI conversations now import with their tokens. For the `/wiki-*` commands in Antigravity CLI, run `llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills` (#475).
+
 - **Weekly tokens per agent on Activity (#468)** — Analytics shows **Agents Tokens weekly** directly after **Agents Tokens**: one bar per Sunday-to-Saturday week (UTC), stacked by agent and lined up with the heatmap columns. The legend lists each agent’s total for the last 18 months, and hovering a week shows its dates, total, and per-agent amounts. The chart is hidden when no day has tokens. Each agent has a fixed color from the new `--agent-*` tokens. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#analytics), [`docs/maintainers/brand-system.md`](docs/maintainers/brand-system.md#agent-chart-colors).
   - *Release note:* Analytics now charts tokens per week split by agent, so you can see which agent caused a spike (#468).
 
@@ -30,6 +33,12 @@ Versions below 1.0 are pre-production — API and file formats may change.
   - *Release note:* Maintainers only: release tags need a message with a theme and a summary, which opens the release page (#457).
 
 ### Fixed
+
+- **One unreadable conversation no longer stops `sync` (#475)** — when an importer fails on a file, `sync` reports it as an error, quarantines it, and goes on with the rest. An id that contains path separators can no longer place a page outside `raw/sessions/`.
+  - *Release note:* A conversation file that an importer cannot handle is reported and skipped instead of ending the whole sync (#475).
+
+- **Session pages name missing header fields (#475)** — when an agent does not record a git branch, mode, or model, the session header says `not recorded`. Before, an empty value garbled the label after it. Pages converted earlier keep the old header until their session is converted again.
+  - *Release note:* Session pages say "not recorded" instead of showing a garbled header when an agent does not store a branch or mode (#475).
 
 - **Claude Code tokens are counted once per API call (#472)** — Claude Code repeats a call's usage on every content block it writes, and llmwiki added up every copy, so totals were often about twice the real number. `migrate session-tokens` now corrects sessions that are already stored, matches each subagent page to its own transcript, and keeps the mtime of corrected Claude Code raw files so `synth` does not redo them. Pages whose original `.jsonl` is gone keep their old numbers; the Analytics total can rise where one subagent's total stood in for such a session. Upgrade step: [`docs/UPGRADING.md`](docs/UPGRADING.md). Docs: [`docs/adapters/claude-code.md`](docs/adapters/claude-code.md#tokens).
   - *Release note:* Claude Code tokens are counted once per API call, so totals often drop to about half. Sessions whose original `.jsonl` is gone keep the old counting. Run `llmwiki migrate session-tokens --vault PATH`, then `llmwiki build --vault PATH`, to correct existing sessions (#472).

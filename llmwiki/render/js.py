@@ -431,7 +431,7 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
       );
     }
     return (
-      '<p class="muted">CLI rows are copy-paste runnable. Agent rows start <code>/wiki-candidates</code> from the <strong>llmwiki checkout</strong> (slash commands load from <code>.claude/commands/</code>; vault path comes from <code>config.json</code>). Harvest stubs with <code>llmwiki synth</code> (or <code>synth --candidates-only</code>) before review — estimate&apos;s <code>Candidates (pre-run state):</code> is current <code>wiki/sources/</code> shape, not the Home <strong>Candidates</strong> count of pending stubs.</p>' +
+      '<p class="muted">CLI rows are copy-paste runnable. Agent rows start <code>/wiki-candidates</code> from the <strong>llmwiki checkout</strong> (slash commands load from <code>.claude/commands/</code>; vault path comes from <code>config.json</code>). <code>agy</code> reads skills instead: run <code>llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills</code> once. Harvest stubs with <code>llmwiki synth</code> (or <code>synth --candidates-only</code>) before review — estimate&apos;s <code>Candidates (pre-run state):</code> is current <code>wiki/sources/</code> shape, not the Home <strong>Candidates</strong> count of pending stubs.</p>' +
       '<table class="queue-commands-table">' +
       "<thead><tr><th>Command</th><th>Purpose</th><th></th></tr></thead><tbody>" +
       commandRow("llmwiki install-automation", "Set up the daily job that runs this loop for you &mdash; then the rows below are only for one-off runs.") +
@@ -448,6 +448,7 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
       agentReview("claude") +
       agentReview("agent") +
       agentReview("codex") +
+      agentReview("agy -i") +
       commandRow("llmwiki build", "Rebuild the static site (refreshes Candidates / Entities / Concepts counts).") +
       "</tbody></table>"
     );
@@ -1004,7 +1005,7 @@ JS = r"""// llmwiki viewer — theme + copy + search palette + keyboard shortcut
     cursor_cli: "Cursor CLI",
     codex_cli: "Codex CLI",
     copilot_chat: "Copilot CLI / Chat",
-    gemini_cli: "Gemini CLI",
+    gemini_cli: "Gemini",
     openclaw: "OpenClaw",
     opencode: "OpenCode"
   };

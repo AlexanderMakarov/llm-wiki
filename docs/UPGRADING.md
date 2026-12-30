@@ -10,6 +10,13 @@ How to upgrade between `llmwiki` releases. Most releases are drop-in (`pip insta
 
 The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderMakarov/llm-wiki/blob/main/CHANGELOG.md) — this guide focuses on "what might break".
 
+## Unreleased — Gemini conversations import (#475)
+
+The next `sync` imports Antigravity CLI and Gemini CLI conversations from `~/.gemini`. To keep them out, set `adapters.gemini_cli.enabled` to `false` before you sync.
+
+- `~/.config/gemini`, `~/.local/share/gemini`, and `~/AppData/Roaming/gemini` are no longer searched. Neither tool stores conversations there.
+- A custom `adapters.gemini_cli.roots` entry must point at a `.gemini` folder, not at a folder inside it.
+
 ## Unreleased — Claude Code tokens are counted once per API call (#472)
 
 Claude Code token totals drop, often to about half, for sessions whose original `.jsonl` still exists. Claude Code repeats a call's usage on every content block, and each call now counts once.
