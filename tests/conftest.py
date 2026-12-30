@@ -9,7 +9,9 @@ tracked file, fails (``tests/tracked_files.py``).
 
 from __future__ import annotations
 
+import shutil
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -41,7 +43,7 @@ def _isolate_default_vault(tmp_path_factory, monkeypatch):
     ``synthesize_new_sessions()`` without ``state_file=``, or
     ``llmwiki synthesize --estimate`` without ``--vault`` will read/write
     ``config.json``'s ``vault.default_path`` (e.g. an Obsidian vault) and
-    can wipe ``llmwiki-state.json``.
+    can wipe ``llmwiki-state.json``. The folder is removed when the test ends.
     """
     clear_vault_binding()
     isolated = tmp_path_factory.mktemp("llmwiki-default-vault")
@@ -56,6 +58,7 @@ def _isolate_default_vault(tmp_path_factory, monkeypatch):
     # Bind so every vault path (state, raw/, wiki/) uses this throwaway root.
     bind_vault(isolated)
     yield isolated
+    shutil.rmtree(isolated, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
@@ -65,14 +68,16 @@ def _guard_real_session_stores(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def settings_sandbox(tmp_path_factory, monkeypatch) -> SettingsSandbox:
+def settings_sandbox(tmp_path_factory, monkeypatch) -> Iterator[SettingsSandbox]:
     """Give every test its own home directory and operator ``config.json``.
 
     Request the fixture by name to prepare or inspect settings: the operator
     config through ``write_operator`` / ``read_operator``, files under the home
-    directory through ``home``.
+    directory through ``home``. The folder is removed when the test ends.
     """
-    return install_sandbox(tmp_path_factory.mktemp("settings"), monkeypatch)
+    folder = tmp_path_factory.mktemp("settings")
+    yield install_sandbox(folder, monkeypatch)
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
