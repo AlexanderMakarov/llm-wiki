@@ -442,12 +442,6 @@ def sources_links(
     return links
 
 
-# Process-local cache: vault resolve() → source_file index. Avoids O(n²)
-# rglob+parse when callers omit ``index=`` (legacy / one-off lookups).
-# Build batches should pass an explicit index built once per run.
-_SOURCE_FILE_INDEX_CACHE: dict[Path, dict[str, Path]] = {}
-
-
 def _normalize_source_file_key(raw_rel: str) -> str | None:
     """Return a vault-relative ``source_file`` key, or ``None`` if unsafe/empty."""
     target = raw_rel.replace("\\", "/").strip().lstrip("/")
@@ -486,18 +480,6 @@ def build_source_file_index(vault: Path) -> dict[str, Path]:
     return index
 
 
-def _source_file_index_for(vault_root: Path, index: dict[str, Path] | None) -> dict[str, Path]:
-    """Return ``index`` or a process-cached index for ``vault_root``."""
-    if index is not None:
-        return index
-    cached = _SOURCE_FILE_INDEX_CACHE.get(vault_root)
-    if cached is not None:
-        return cached
-    built = build_source_file_index(vault_root)
-    _SOURCE_FILE_INDEX_CACHE[vault_root] = built
-    return built
-
-
 def find_wiki_source_for_raw(
     vault: Path,
     raw_rel: str,
@@ -511,14 +493,16 @@ def find_wiki_source_for_raw(
         raw_rel: Vault-relative raw path (e.g. ``raw/sessions/….md``).
         index: Optional prebuilt map from :func:`build_source_file_index`.
             Build/render batches should pass this to avoid a full sources
-            scan per page. When omitted, a process-local cache is used
-            (one scan per vault resolve() for the process).
+            scan per page. When omitted, the vault's sources are scanned on
+            every call.
     """
     vault_root = _vault_root(vault)
     target = _normalize_source_file_key(raw_rel)
     if target is None:
         return None
-    return _source_file_index_for(vault_root, index).get(target)
+    if index is None:
+        index = build_source_file_index(vault_root)
+    return index.get(target)
 
 
 def provenance_links_for_raw(

@@ -1,7 +1,7 @@
 # Technical Specification: Test runs clean up their temporary folders
 
 - **Functional Specification:** [functional-spec.md](./functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** 4ellendger
 
 ---

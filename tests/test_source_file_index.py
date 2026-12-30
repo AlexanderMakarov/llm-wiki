@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from llmwiki import trace
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.trace import build_source_file_index, find_wiki_source_for_raw
 
@@ -44,13 +43,6 @@ def _naive_find_wiki_source_for_raw(vault: Path, raw_rel: str) -> Path | None:
     return None
 
 
-@pytest.fixture(autouse=True)
-def _clear_source_file_index_cache():
-    trace._SOURCE_FILE_INDEX_CACHE.clear()
-    yield
-    trace._SOURCE_FILE_INDEX_CACHE.clear()
-
-
 def _vault_with_n_sources(tmp_path: Path, n: int) -> Path:
     vault = tmp_path / "vault"
     for i in range(n):
@@ -82,6 +74,19 @@ def test_index_lookup_matches_full_scan(tmp_path: Path):
     assert find_wiki_source_for_raw(vault, "raw/sessions/missing.md", index=index) is None
 
 
+def test_lookup_without_index_sees_changed_vault(tmp_path: Path):
+    """A lookup without ``index=`` returns the right page after the vault content changes."""
+    vault = tmp_path / "vault"
+    raw_rel = "raw/sessions/2026-01-01T12-00-demo-a.md"
+    page = f"---\ntitle: A\ntype: source\nsource_file: {raw_rel}\n---\n"
+    first = _write(vault / "wiki" / "sources" / "first.md", page)
+    assert find_wiki_source_for_raw(vault, raw_rel) == first.resolve()
+
+    first.unlink()
+    second = _write(vault / "wiki" / "sources" / "second.md", page)
+    assert find_wiki_source_for_raw(vault, raw_rel) == second.resolve()
+
+
 def test_one_index_then_n_lookups_far_cheaper_than_n_scans(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
@@ -111,17 +116,15 @@ def test_one_index_then_n_lookups_far_cheaper_than_n_scans(
 
     monkeypatch.setattr(Path, "read_text", counting_read_text)
 
-    # Baseline: N independent cold finds (each rebuilds a full index).
+    # Baseline: N finds without an index (each scans all sources).
     source_reads.clear()
     for raw_rel in raw_rels:
-        trace._SOURCE_FILE_INDEX_CACHE.clear()
         found = find_wiki_source_for_raw(vault, raw_rel)
         assert found is not None
     cold_reads = len(source_reads)
 
-    # Fixed path: one index build, then N lookups with that index.
+    # Batch path: one index build, then N lookups with that index.
     source_reads.clear()
-    trace._SOURCE_FILE_INDEX_CACHE.clear()
     index = build_source_file_index(vault)
     index_build_reads = len(source_reads)
     source_reads.clear()
@@ -132,6 +135,6 @@ def test_one_index_then_n_lookups_far_cheaper_than_n_scans(
 
     assert index_build_reads == n
     assert lookup_reads == 0
-    # N cold rebuilds each scan all N sources → ~n² reads.
+    # N finds without an index each scan all N sources → ~n² reads.
     assert cold_reads >= n * n
     assert cold_reads >= index_build_reads * n
