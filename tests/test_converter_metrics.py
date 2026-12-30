@@ -279,6 +279,49 @@ def test_token_totals_partial_usage_counts_zero_for_missing_fields():
     assert totals["cache_read"] == 0
 
 
+def _assistant(output: int, *, request: str | None = None, message: str | None = None, fill: int = 10):
+    """One content-block record; ``fill=0, output=0`` is a zero-usage copy."""
+    record = {
+        "type": "assistant",
+        "message": {
+            "usage": {
+                "input_tokens": fill,
+                "cache_creation_input_tokens": fill,
+                "cache_read_input_tokens": fill,
+                "output_tokens": output,
+            }
+        },
+    }
+    if request:
+        record["requestId"] = request
+    if message:
+        record["message"]["id"] = message
+    return record
+
+
+@pytest.mark.parametrize(
+    ("records", "calls", "output"),
+    [
+        pytest.param([_assistant(5, request="r1", message="m1")] * 3, 1, 5, id="repeated-blocks"),
+        pytest.param(
+            [_assistant(5, request="r1"), _assistant(0, request="r1", fill=0)], 1, 5, id="trailing-zero-copy"
+        ),
+        pytest.param([_assistant(1, request="r1"), _assistant(40, request="r1")], 1, 40, id="output-grows"),
+        pytest.param([_assistant(5, message="m1")] * 2, 1, 5, id="message-id-fallback"),
+        pytest.param([_assistant(5)] * 2, 2, 10, id="no-ids"),
+        pytest.param([_assistant(5, request="r1"), _assistant(7, request="r2")], 2, 12, id="two-requests"),
+    ],
+)
+def test_token_totals_count_each_api_call_once(records, calls, output):
+    """Usage repeated across the records of one API call is counted once."""
+    assert compute_token_totals(records) == {
+        "input": 10 * calls,
+        "cache_creation": 10 * calls,
+        "cache_read": 10 * calls,
+        "output": output,
+    }
+
+
 # ─── compute_turn_count ──────────────────────────────────────────────────
 
 

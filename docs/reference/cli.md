@@ -1005,6 +1005,9 @@ Steady-state `sync` only writes session Tokens for **new or fingerprint-changed*
 
 1. Seeds the usage file from existing `raw/sessions/*.md` when `token_totals` has at least one non-zero bucket (agent from frontmatter tags such as `cursor-cli` / `claude-code`, after loading the full adapter registry). All-zero / missing totals are skipped — they do not inflate coverage `known`. Sessions that sync would filter (lookback / headless / subagents) still count when they have measurable usage — same metrics-without-raw policy as steady-state `sync`.
 2. Re-reads capable agent stores still on disk (Claude Code, Codex CLI, Cursor CLI, …) using `config.json` adapter settings, to map real turn usage into the four buckets, patch raw frontmatter when a matching session page exists, and upsert the usage file (including metrics-only rows when usage is measurable but no raw page exists). Origin sessions with empty totals are skipped the same way as raw seed.
+   - Claude Code totals are recomputed from the origin JSONL, [once per API call](../adapters/claude-code.md#tokens), even for sessions already stored.
+   - A raw page patched in this step keeps its mtime, so `synth` does not treat it as changed.
+   - Each subagent page is matched to its own transcript. Ambiguous matches are left unpatched and counted in the report: several transcripts share the page's session id (seen with Codex) or subagent id, or several pages claim one subagent. When several main pages share a session id, only the first by filename is corrected and the rest are counted.
 3. Refreshes slim public `site/session-tokens.js` (aggregates only) when the vault already has a `site/` tree — Analytics Tokens can then update without a full HTML rebuild.
 
 Before those steps: refresh the Cursor IDE ledger, purge rows the current `cursor_ide`/ledger gates reject, then upsert in-window threads (#404). The report includes ledger status/upserts/removals; `--dry-run` counts without writing.

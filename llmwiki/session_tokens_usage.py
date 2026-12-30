@@ -259,7 +259,7 @@ def _batch_for(vault: Path) -> dict[str, Any] | None:
 
 
 @contextmanager
-def session_tokens_batch(vault: Path) -> Iterator[None]:
+def session_tokens_batch(vault: Path, *, dry_run: bool = False) -> Iterator[None]:
     """Load ``session-tokens.json`` once, write it once, for a block of upserts.
 
     Inside the block, :func:`load_session_tokens`, :func:`save_session_tokens`
@@ -267,6 +267,7 @@ def session_tokens_batch(vault: Path) -> Iterator[None]:
     re-reading and rewriting the whole file per session. On exit (also after an
     error or Ctrl+C) aggregates are rebuilt if needed and the file is saved
     once. Re-entrant: a nested block for the same vault joins the outer one.
+    With ``dry_run`` the in-memory document is discarded instead of saved.
     """
     key = Path(vault).resolve()
     if key in _BATCHES:
@@ -277,7 +278,7 @@ def session_tokens_batch(vault: Path) -> Iterator[None]:
         yield
     finally:
         batch = _BATCHES.pop(key)
-        if batch["dirty"]:
+        if batch["dirty"] and not dry_run:
             if batch["stale"]:
                 rebuild_aggregates_from_sessions(batch["data"])
             _write_document(vault, batch["data"])
@@ -364,7 +365,10 @@ def upsert_session_tokens(
     in_raw: bool = False,
     metrics_only: bool = False,
 ) -> bool:
-    """Insert or update one session stub. Returns ``False`` when fingerprint unchanged."""
+    """Insert or update one session stub.
+
+    Returns ``False`` when both the fingerprint and the totals are unchanged.
+    """
     batch = _batch_for(vault)
     data = batch["data"] if batch is not None else load_session_tokens(vault)
     sessions = data["sessions"]
@@ -373,14 +377,18 @@ def upsert_session_tokens(
         data["sessions"] = sessions
 
     existing = sessions.get(session_key)
-    if isinstance(existing, dict) and existing.get("fingerprint") == fingerprint:
+    bucket = _normalize_buckets(totals)
+    if (
+        isinstance(existing, dict)
+        and existing.get("fingerprint") == fingerprint
+        and _normalize_buckets(existing.get("totals")) == bucket
+    ):
         return False
 
     if isinstance(existing, dict) and batch is None:
         _subtract_session_contribution(data, existing)
 
     day = day_from_last_activity(last_activity)
-    bucket = _normalize_buckets(totals)
     sessions[session_key] = {
         "agent": agent,
         "day": day,

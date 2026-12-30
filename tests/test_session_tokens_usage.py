@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+from contextlib import nullcontext
 
 import pytest
 
@@ -49,6 +50,26 @@ def test_idempotent_upsert_same_fingerprint(tmp_path):
 
     assert upsert_session_tokens(vault, **kwargs) is False
     assert load_session_tokens(vault)["totals"]["sum"] == 120
+
+
+@pytest.mark.parametrize("batched", [False, True], ids=["single", "batch"])
+def test_same_fingerprint_with_new_totals_replaces_row(tmp_path, batched):
+    """Corrected totals replace the row and its share of every aggregate."""
+    kwargs = {
+        "session_key": "sess-fix",
+        "agent": "claude_code",
+        "fingerprint": "fp-1",
+        "last_activity": "2026-04-01T12:00:00Z",
+    }
+    assert upsert_session_tokens(tmp_path, totals=_totals(input=300, output=60), **kwargs)
+    with session_tokens_batch(tmp_path) if batched else nullcontext():
+        assert upsert_session_tokens(tmp_path, totals=_totals(input=100, output=20), **kwargs)
+    data = load_session_tokens(tmp_path)
+    assert data["sessions"]["sess-fix"]["totals"]["input"] == 100
+    assert data["totals"]["sum"] == 120
+    assert data["days"]["2026-04-01"]["claude_code"]["input"] == 100
+    assert data["by_agent"]["claude_code"]["totals"]["sum"] == 120
+    assert data["by_agent"]["claude_code"]["measured"] == 1
 
 
 def test_fingerprint_skip_leaves_mtime_unchanged(tmp_path):
