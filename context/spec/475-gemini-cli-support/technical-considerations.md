@@ -1,7 +1,7 @@
 # Technical Specification: Complete Gemini support (Antigravity CLI and Gemini CLI)
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---
@@ -75,7 +75,7 @@ The adapter hands the shared converter normal Claude-shaped records. `llmwiki/co
 ### 2.7 Wiki use, UI, and docs
 
 - `GEMINI.md`: one line, `@AGENTS.md`. Antigravity CLI reads `AGENTS.md` itself; Gemini CLI needs the import.
-- MCP docs: `agy mcp add llmwiki python3 -m llmwiki.mcp`.
+- MCP docs: `agy mcp add llmwiki -- python3 -m llmwiki.mcp`.
 - Home: add an `agy -i "/wiki-candidates"` launcher beside the others.
 - "Gemini" label and coverage text in `viz_tokens.py` and `render/js.py`.
 - Update the docs named in the issue, plus `docs/reference/cli.md`, `docs/configuration-reference.md`, `docs/troubleshooting.md`, `docs/cheatsheet.md`, `docs/UPGRADING.md`, and `CHANGELOG.md`.

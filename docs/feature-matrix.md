@@ -39,7 +39,7 @@
 | B4 | Generic markdown (drop in `raw/`) | ⭐⭐⭐⭐ | All | v0.1 |
 | B5 | Cursor Agent CLI adapter | ⭐⭐⭐ | — | shipped (contrib `cursor_cli`) |
 | B5b | Cursor IDE adapter | ⭐⭐⭐ | bashiraziz | shipped (contrib `cursor`) — #2 |
-| B6 | Gemini CLI adapter | ⭐⭐⭐ | SamurAIGPT (schema only) | scaffold (contrib) |
+| B6 | Gemini adapter (Antigravity CLI, Gemini CLI) | ⭐⭐⭐ | SamurAIGPT (schema only) | production (contrib) |
 | B7 | OpenCode/OpenClaw adapter | ⭐⭐⭐ | remember-md, sinzin91 | shipped (contrib) |
 | B8 | PDF ingestion | ⭐⭐⭐ | lucasastorian | v0.3 |
 | B9 | URL / web-clipper ingestion | ⭐⭐ | kytmanov | v0.4 |
@@ -109,7 +109,7 @@
 |---|---|---|---|---|
 | F1 | `CLAUDE.md` schema | ⭐⭐⭐⭐⭐ | All | v0.1 |
 | F2 | `AGENTS.md` schema (Codex, OpenCode) | ⭐⭐⭐⭐⭐ | SamurAIGPT, Ss1024sS, bashiraziz | v0.1 |
-| F3 | `GEMINI.md` schema | ⭐⭐⭐⭐ | SamurAIGPT | v0.2 |
+| F3 | `GEMINI.md` schema (imports `AGENTS.md`) | ⭐⭐⭐⭐ | SamurAIGPT | shipped |
 | F4 | `UNIVERSAL.md` — one schema for all agents | ⭐⭐⭐ | Ss1024sS | v0.2 |
 | F5 | Adapter registry (`llmwiki.adapters.REGISTRY`) | ⭐⭐⭐⭐⭐ | **None** (bashiraziz has folders, not registry) | v0.1 |
 | F6 | Schema version tracking per adapter | ⭐⭐⭐⭐ | **None** | v0.1 |

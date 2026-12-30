@@ -244,7 +244,7 @@ def _backfill_capable_adapter(
             continue
         session_key = _session_key_from_records(records, path)
         subagent_id = (
-            subagent_short_id(path)
+            subagent_short_id(path, records)
             if callable(is_subagent_path) and is_subagent_path(path)
             else None
         )

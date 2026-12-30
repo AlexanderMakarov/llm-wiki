@@ -20,6 +20,7 @@ import pytest
 from llmwiki.cli import build_parser
 from llmwiki.doctor import DoctorMode, _confirm_finding, run_doctor
 from llmwiki.doctor import runners as runners_module
+from llmwiki.doctor.checks import check_agent_kit
 from llmwiki.doctor.kb import HealKBError, finding_from_entry, get_entry, validate_catalog
 from llmwiki.doctor.models import Finding
 from llmwiki.doctor.runners import (
@@ -29,6 +30,7 @@ from llmwiki.doctor.runners import (
     install_automation_argv,
     runner_is_dangerous,
 )
+from llmwiki.install_agent_kit import MANIFEST_NAME, run_install
 from llmwiki.install_hint import PythonEnv
 from tests.settings_sandbox import SettingsSandbox
 
@@ -476,3 +478,21 @@ def test_install_automation_argv_ignores_a_recorded_units_dir_outside_home(
     vault = _scaffold_vault(tmp_path / "vault")
     argv = install_automation_argv(vault, {"job": "ingest", "units_written": [str(tmp_path / "elsewhere" / "job.sh")]})
     assert "--units-dir" not in argv
+
+
+def test_agent_kit_heal_keeps_commands_as_skills(tmp_path: Path) -> None:
+    """Healing an outdated kit refreshes it in the layout it was installed with."""
+    dest = tmp_path / "agent"
+    run_install(dest=dest, commands_as_skills=True)
+    manifest_file = dest / MANIFEST_NAME
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    manifest["version"] = "0.0.1-old"
+    manifest_file.write_text(json.dumps(manifest), encoding="utf-8")
+    (finding,) = check_agent_kit(kit_dest=dest)
+
+    result = dispatch_runner(finding.runner, tmp_path, kit_dest=dest)
+
+    assert result.ok, result.message
+    assert check_agent_kit(kit_dest=dest) == []
+    assert (dest / "skills" / "wiki-sync" / "SKILL.md").is_file()
+    assert not (dest / "commands").exists()

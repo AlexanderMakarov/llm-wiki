@@ -55,11 +55,11 @@ Different agents write their transcripts to different locations. The adapter reg
 | Codex CLI | `~/.codex/sessions/` | `codex_cli.py` (core, production) |
 | Cursor Agent CLI | `~/.cursor/chats/` | `contrib/cursor_cli.py` (contrib — `--adapter cursor_cli`) |
 | Cursor IDE | globalStorage `state.vscdb` | `contrib/cursor_ide.py` (contrib — bare sync after configure Enable, or `--adapter cursor_ide`) |
-| Gemini CLI | `~/.gemini/` | `contrib/gemini_cli.py` (contrib scaffold) |
+| Gemini (Antigravity CLI, Gemini CLI) | `~/.gemini/` | `contrib/gemini_cli.py` (contrib, production) |
 | OpenCode | OpenCode / OpenClaw app-config sessions | `contrib/opencode.py` (contrib) |
 | OpenClaw | `~/.openclaw/agents/` | `contrib/openclaw.py` (contrib; all sessions not headless) |
 
-Bare `llmwiki sync` runs **core** adapters only. Contrib adapters need `--adapter <name>` (or explicit enable) until #182. Override with `--adapter <name>`.
+Bare `llmwiki sync` runs every adapter whose store exists. ChatGPT and Obsidian also need `adapters.<name>.enabled` in config. Use `--adapter <name>` to limit a run to one.
 
 ## Commands
 

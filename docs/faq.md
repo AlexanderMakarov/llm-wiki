@@ -15,7 +15,7 @@ The `--synthesize` flag on `llmwiki build` calls the local `claude` binary on yo
 | GitHub Copilot Chat | `copilot_chat` | Production |
 | GitHub Copilot CLI | `copilot_cli` | Production |
 | Cursor | `cursor` | Scaffold (SQLite parser in progress) |
-| Gemini CLI | `gemini_cli` | Scaffold (schema TBC) |
+| Gemini (Antigravity CLI, Gemini CLI) | `gemini_cli` | Production |
 | Obsidian | `obsidian` | Production (vault as input source) |
 
 > The PDF adapter that used to live here was removed in the simplification sweep.

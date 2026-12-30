@@ -357,6 +357,8 @@ The skill is named `llmwiki-all`; the slash command it wraps is `/wiki-all`. Upg
 every project on the machine, or `.claude` for just the project you are
 working in. The agent picks them up from there with no further setup.
 
+Antigravity CLI (`agy`) offers skills, not command files, as slash commands. Install there with `llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills`: each command lands as `skills/wiki-<name>/SKILL.md` and is still called `/wiki-<name>`.
+
 For an agent with a different layout, point `--dest` at (or copy the installed
 files into) its own command and skill directories — the file format is
 portable. The destination table and the pruning rules are in

@@ -457,12 +457,18 @@ def test_support_map_marks_non_applicable_sources(support_map_text: str) -> None
     assert "ChatGPT export" in support_map_text
 
 
-def test_support_map_marks_scaffold_sources(support_map_text: str) -> None:
-    """@spec: 175-exclude-headless-adapters — R4 Gemini CLI scaffold N/A."""
+def test_support_map_states_both_gemini_tools(support_map_text: str) -> None:
+    """The automated-run table says what happens to scripted runs of each Gemini tool.
+
+    # @spec: 475-gemini-cli-support — R5
+    """
     # @regression
-    assert "Scaffold" in support_map_text
-    assert "Gemini CLI" in support_map_text
-    assert "N/A until launch detection" in support_map_text or "never classified headless" in support_map_text
+    rows = [line for line in support_map_text.splitlines() if line.startswith("|")]
+    assert any("Antigravity CLI" in row and "`agy -p` runs" in row for row in rows)
+    assert any(
+        "Gemini CLI" in row and "No marker" in row and "scripted runs are imported" in row
+        for row in rows
+    )
 
 
 def test_support_map_documents_openclaw_headless_rule(support_map_text: str) -> None:

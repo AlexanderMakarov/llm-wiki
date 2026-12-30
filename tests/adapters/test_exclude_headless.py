@@ -118,13 +118,6 @@ def test_chatgpt_export_records_not_headless() -> None:
     assert ChatGPTAdapter().is_headless_session(records) is False
 
 
-def test_gemini_cli_scaffold_not_headless() -> None:
-    """Gemini CLI scaffold sessions are not classified headless."""
-    assert GeminiCliAdapter().is_headless_session(
-        [{"type": "user", "message": {"role": "user", "content": "q"}}]
-    ) is False
-
-
 def test_cursor_ide_subagent_is_headless() -> None:
     """IDE spawned agents: composerHeaders.isSubagent → headless (#2)."""
     assert CursorAdapter().is_headless_session([{"isSubagent": True}]) is True

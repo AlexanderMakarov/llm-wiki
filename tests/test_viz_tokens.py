@@ -394,8 +394,8 @@ def test_token_coverage_lines_name_each_agent_group_and_missing_is_not_zero():
         "Cursor CLI",
         "Codex CLI: included when usage fields are present",
         "Cursor IDE: included when Composer bubble tokenCount",
-        "Gemini CLI",
-        "Copilot CLI / Chat",
+        "Gemini (Antigravity CLI and Gemini CLI): included when usage fields are present",
+        "Copilot CLI / Chat: no verified native token mapping",
         "not evidence of zero tokens",
         "recorded-usage total, not a complete all-agent total",
     ):

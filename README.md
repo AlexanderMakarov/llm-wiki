@@ -79,7 +79,7 @@ Look around when something feels off: `llmwiki doctor` diagnoses the install and
 
 ## Agents
 
-One row per agent. **Supplies sessions** = `llmwiki sync` can read its transcript store. **Reads the wiki** = MCP and/or slash commands after `install-agent-kit` (any MCP client can call `python3 -m llmwiki.mcp`). **Core** adapters run on a default `sync` when their store exists; **contrib** adapters need `--adapter <name>` or `adapters.<name>.enabled` in config.
+One row per agent. **Supplies sessions** = `llmwiki sync` can read its transcript store. **Reads the wiki** = MCP and/or slash commands after `install-agent-kit` (any MCP client can call `python3 -m llmwiki.mcp`). Adapters run on a default `sync` when their store exists. ChatGPT and Obsidian also need `adapters.<name>.enabled` in config.
 
 | Agent | Supplies sessions | Reads the wiki | Core or contrib |
 |---|---|---|---|
@@ -90,7 +90,7 @@ One row per agent. **Supplies sessions** = `llmwiki sync` can read its transcrip
 | Copilot CLI | `~/.copilot/session-state/` | MCP | contrib (`copilot_cli`) |
 | Cursor IDE | workspaceStorage | MCP | contrib (`cursor`) |
 | Cursor CLI | `~/.cursor/chats/` | MCP | contrib (`cursor_cli`) |
-| Gemini CLI | `~/.gemini/` | MCP | contrib (`gemini_cli`) |
+| Gemini (Antigravity CLI, Gemini CLI) | `~/.gemini/` | `GEMINI.md`, `/wiki-*` skills (Antigravity CLI), MCP | contrib (`gemini_cli`) |
 | Obsidian | markdown vault intake | wikilinks in the vault | contrib (`obsidian`) |
 | OpenCode | shared OpenClaw schema | MCP | contrib (`opencode`) |
 | OpenClaw | `~/.openclaw/agents/*/sessions/` | MCP | contrib (`openclaw`) |

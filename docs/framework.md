@@ -93,7 +93,8 @@ Before Phase 2 Brand, any tool targeting AI coding agents must complete this sur
 |---|---|---|---|---|---|
 | Claude Code | `~/.claude/projects/<proj>/` | `<uuid>.jsonl` + `<uuid>/subagents/agent-*.jsonl` | `user`, `assistant`, `tool_use`, `tool_result`, `queue-operation`, `file-history-snapshot`, `progress` | 2.1.87 | ✅ Production |
 | Codex CLI | `~/.codex/sessions/` (TBC) | TBC | TBC | TBC | 🚧 Stub |
-| Gemini CLI | TBC | TBC | TBC | TBC | ⏳ Planned |
+| Gemini (Antigravity CLI) | `~/.gemini/antigravity-cli/brain/<id>/` | `.system_generated/logs/transcript_full.jsonl` | `USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`, `SYSTEM_MESSAGE` | 1.6.5 | ✅ Production |
+| Gemini (Gemini CLI) | `~/.gemini/tmp/<project>/chats/` | `session-*.jsonl`, `session-*.json` | `user`, `gemini`, `info`, `warning`, `error` | 0.74.1 | ✅ Production |
 | OpenCode | `~/.opencode/` (TBC) | TBC | TBC | TBC | ⏳ Planned |
 
 ### Test fixture requirements

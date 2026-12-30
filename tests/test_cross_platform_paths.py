@@ -89,7 +89,6 @@ def _is_dot_dir_only(paths: list[Path]) -> bool:
 # These adapters have platform-specific entries in DEFAULT_ROOTS:
 _OS_SPECIFIC_ADAPTERS = [
     CursorAdapter,
-    GeminiCliAdapter,
     ObsidianAdapter,
 ]
 
@@ -111,13 +110,6 @@ def test_cursor_covers_macos_linux_windows():
     assert _covers_platform(paths, _WINDOWS_MARKERS), "CursorAdapter missing Windows path"
 
 
-def test_gemini_cli_covers_macos_linux_windows():
-    paths = _get_default_paths(GeminiCliAdapter)
-    # macOS is covered by ~/.gemini (dot-dir) — check Linux and Windows specifics
-    assert _covers_platform(paths, _LINUX_MARKERS), "GeminiCliAdapter missing Linux path"
-    assert _covers_platform(paths, _WINDOWS_MARKERS), "GeminiCliAdapter missing Windows path"
-
-
 def test_obsidian_covers_windows():
     paths = _get_default_paths(ObsidianAdapter)
     assert _covers_platform(paths, _WINDOWS_MARKERS), "ObsidianAdapter missing Windows path"
@@ -127,6 +119,7 @@ def test_obsidian_covers_windows():
 
 _DOT_DIR_ADAPTERS = [
     CodexCliAdapter,
+    GeminiCliAdapter,
 ]
 
 

@@ -552,7 +552,7 @@ _ROOT_ONLY_MD_BASENAMES = {
     # they're NOT in this list — the .md→.html pass routes them to the
     # compiled page inside the site.
     "CODE_OF_CONDUCT.md",
-    "CLAUDE.md", "AGENTS.md", "SECURITY.md", "RELEASE-NOTES.md",
+    "CLAUDE.md", "AGENTS.md", "GEMINI.md", "SECURITY.md", "RELEASE-NOTES.md",
     "LICENSE", ".gitignore", ".env", ".editorconfig",
 }
 # `_GITHUB_BLOB_URL` is defined above via resolve_github_repo defaults;

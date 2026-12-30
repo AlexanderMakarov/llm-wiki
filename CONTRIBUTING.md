@@ -100,6 +100,7 @@ This repo serves two audiences. Getting them mixed up is the usual failure mode 
 | File / surface | Audience | Role |
 |---|---|---|
 | Root [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) | Agents maintaining a **user vault** | Product schema: `raw/` → `wiki/` → `site/`, page formats, ingest/query. Ship with the product. **Never** put repo/PR/process rules here. |
+| Root [`GEMINI.md`](GEMINI.md) | Gemini CLI | One-line import of `AGENTS.md`. Edit `AGENTS.md`, not this file. |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) (this file) | Humans and agents changing **llmwiki itself** | Authoritative process, privacy, lint, test, and PR rules. |
 | [`.claude/rules/contributing.md`](.claude/rules/contributing.md) | Claude Code | Short pointer; loads when the agent touches listed paths (`paths:` frontmatter: `llmwiki/`, `tests/`, `scripts/`, `docs/`, CI/hooks, root build files, etc.). |
 | [`.cursor/rules/contributing.mdc`](.cursor/rules/contributing.mdc) | Cursor | Short pointer; `alwaysApply: true`. |

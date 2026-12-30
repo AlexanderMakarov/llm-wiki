@@ -1,0 +1,22 @@
+{
+  "sessionId": "bbbbbbbb-0000-4000-8000-000000000002",
+  "projectHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "startTime": "2026-01-04T08:00:00.000Z",
+  "lastUpdated": "2026-01-06T09:00:00.000Z",
+  "kind": "main",
+  "messages": [
+    {
+      "id": "m1",
+      "timestamp": "2026-01-04T08:00:00.000Z",
+      "type": "user",
+      "content": "What does this project do?"
+    },
+    {
+      "id": "m2",
+      "timestamp": "2026-01-04T08:00:05.000Z",
+      "type": "gemini",
+      "content": "It is a demo.",
+      "model": "gemini-demo-flash"
+    }
+  ]
+}

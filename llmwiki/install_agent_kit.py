@@ -53,6 +53,14 @@ outside ``dest`` is ignored, as is a manifest that is missing, unreadable,
 or written in a shape that carries no digests. Only files are removed,
 never directories.
 
+``--commands-as-skills`` suits an agent that offers skills, but not command
+files, as slash commands (Antigravity CLI). Each ``commands/<name>.md`` is
+then rendered to ``skills/<name>/SKILL.md`` and nothing lands under
+``commands/``. The manifest records the choice as ``commands_as_skills``, so
+a run without the flag keeps it, and ``--no-commands-as-skills`` returns to
+the ``commands/`` layout. Every rule above applies to the rendered bytes, and
+the files of the layout being left are pruned as paths no longer installed.
+
 Usage::
 
     llmwiki install-agent-kit --dest .claude --dry-run
@@ -63,6 +71,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -74,10 +83,15 @@ MANIFEST_NAME = ".llmwiki-agent-kit.json"
 _SKIP_NAMES = {"__pycache__"}
 _SKIP_SUFFIXES = {".pyc", ".pyo"}
 _KIT_FOLDERS = ("commands/", "skills/")
+_LAYOUT_KEY = "commands_as_skills"
 
 
-def kit_files() -> list[tuple[str, Path]]:
-    """Return ``(dest-relative posix path, source path)`` for every kit file."""
+def kit_files(*, commands_as_skills: bool = False) -> list[tuple[str, Path]]:
+    """Return ``(dest-relative posix path, source path)`` for every kit file.
+
+    With ``commands_as_skills`` each command maps to ``skills/<name>/SKILL.md``;
+    :func:`_kit_payload` renders the bytes that belong there.
+    """
     pairs: list[tuple[str, Path]] = []
     for folder, src_root in (("commands", COMMANDS_DIR), ("skills", SKILLS_DIR)):
         if not src_root.is_dir():
@@ -87,9 +101,35 @@ def kit_files() -> list[tuple[str, Path]]:
                 continue
             if path.name in _SKIP_NAMES or path.suffix in _SKIP_SUFFIXES:
                 continue
-            rel = f"{folder}/{path.relative_to(src_root).as_posix()}"
+            if commands_as_skills and folder == "commands":
+                rel = f"skills/{path.stem}/SKILL.md"
+            else:
+                rel = f"{folder}/{path.relative_to(src_root).as_posix()}"
             pairs.append((rel, path))
     return pairs
+
+
+def _render_command_skill(name: str, body: bytes) -> bytes:
+    """Return ``body`` as a skill: ``name``/``description`` frontmatter, then the body.
+
+    The description is the first non-empty line without its heading, code and
+    bold marks. A JSON string is a valid YAML double-quoted scalar.
+    """
+    first = next(
+        (line.strip() for line in body.decode("utf-8").splitlines() if line.strip()),
+        name,
+    )
+    description = first.lstrip("#").replace("`", "").replace("**", "").strip()
+    quoted = json.dumps(description, ensure_ascii=False)
+    return f"---\nname: {name}\ndescription: {quoted}\n---\n\n".encode() + body
+
+
+def _kit_payload(src: Path, *, commands_as_skills: bool) -> bytes:
+    """Return the bytes to install for the kit file ``src``."""
+    body = src.read_bytes()
+    if commands_as_skills and src.is_relative_to(COMMANDS_DIR):
+        return _render_command_skill(src.stem, body)
+    return body
 
 
 def _bak_path(dest_file: Path) -> Path:
@@ -211,6 +251,11 @@ def _manifest_version(manifest: dict[str, Any] | None) -> str | None:
     return version if isinstance(version, str) and version.strip() else None
 
 
+def _manifest_layout(manifest: dict[str, Any] | None) -> bool:
+    """Return whether the manifest records the commands-as-skills layout."""
+    return (manifest or {}).get(_LAYOUT_KEY) is True
+
+
 def known_digests(
     *, manifest: dict[str, Any] | None, shipped: set[str]
 ) -> dict[str, frozenset[str]]:
@@ -256,13 +301,18 @@ def stale_paths(
     return prunable, kept
 
 
-def _write_manifest(dest: Path, *, installed: dict[str, str]) -> str | None:
-    """Record version and installed ``path -> sha256``. Return an error, or ``None``."""
-    payload = json.dumps(
-        {"version": __version__, "paths": dict(sorted(installed.items()))},
-        indent=2,
-        ensure_ascii=False,
-    ) + "\n"
+def _write_manifest(
+    dest: Path, *, installed: dict[str, str], commands_as_skills: bool
+) -> str | None:
+    """Record version, layout and ``path -> sha256``. Return an error, or ``None``.
+
+    The layout key is present only for commands-as-skills.
+    """
+    data: dict[str, Any] = {"version": __version__}
+    if commands_as_skills:
+        data[_LAYOUT_KEY] = True
+    data["paths"] = dict(sorted(installed.items()))
+    payload = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     path = manifest_path(dest)
     try:
         if path.is_file() and path.read_text(encoding="utf-8") == payload:
@@ -281,11 +331,16 @@ def _kept_reason(rel: str, display: str) -> str:
     """Return the ``kept`` line for ``rel``, rendered at ``display``."""
     if rel in RETIRED_PATHS:
         return f"{display}: retired, but modified — left in place"
-    return f"{display}: no longer shipped, but modified — left in place"
+    return f"{display}: no longer installed here, but modified — left in place"
 
 
-def run_install(*, dest: Path, dry_run: bool = False) -> dict[str, Any]:
+def run_install(
+    *, dest: Path, dry_run: bool = False, commands_as_skills: bool | None = None
+) -> dict[str, Any]:
     """Copy the packaged kit beneath ``dest`` and prune what it retired.
+
+    ``commands_as_skills`` picks the layout; ``None`` keeps the one the
+    manifest records.
 
     Returns a report dict. Every differing file it overwrites is listed
     under ``written`` and again under ``outdated`` (bytes llmwiki wrote
@@ -298,10 +353,13 @@ def run_install(*, dest: Path, dry_run: bool = False) -> dict[str, Any]:
     manifest = read_manifest(dest)
     manifest_digests = _manifest_digests(manifest)
     installed_version = _manifest_version(manifest)
+    if commands_as_skills is None:
+        commands_as_skills = _manifest_layout(manifest)
     report: dict[str, Any] = {
         "dest": str(dest),
         "kit": str(KIT_ROOT),
         "dry_run": dry_run,
+        "commands_as_skills": commands_as_skills,
         "written": [],
         "unchanged": [],
         "outdated": [],
@@ -317,10 +375,18 @@ def run_install(*, dest: Path, dry_run: bool = False) -> dict[str, Any]:
         "package_version": __version__,
         "attributed_versions": {},
     }
-    files = kit_files()
+    files = kit_files(commands_as_skills=commands_as_skills)
     if not files:
         report["errors"].append(
             f"agent kit missing or empty: {KIT_ROOT} — reinstall the llm-wiki package"
+        )
+        return report
+    counts = Counter(rel for rel, _src in files)
+    clashes = sorted(rel for rel, n in counts.items() if n > 1)
+    if clashes:
+        report["errors"].append(
+            "agent kit has a command and a skill with the same name: "
+            f"{', '.join(clashes)} — nothing was installed"
         )
         return report
     if dest.exists() and not dest.is_dir():
@@ -331,7 +397,7 @@ def run_install(*, dest: Path, dry_run: bool = False) -> dict[str, Any]:
     for rel, src in files:
         target = dest / rel
         try:
-            new_bytes = src.read_bytes()
+            new_bytes = _kit_payload(src, commands_as_skills=commands_as_skills)
         except OSError as exc:
             report["errors"].append(f"{target}: {exc}")
             continue
@@ -389,7 +455,9 @@ def run_install(*, dest: Path, dry_run: bool = False) -> dict[str, Any]:
     report["kept"].extend(kept)
 
     if not dry_run:
-        error = _write_manifest(dest, installed=landed)
+        error = _write_manifest(
+            dest, installed=landed, commands_as_skills=commands_as_skills
+        )
         if error:
             report["errors"].append(error)
 
@@ -419,6 +487,8 @@ def print_report(report: dict[str, Any]) -> None:
         return f" ({wording} {version})" if version else ""
 
     print(f"{prefix}{'dest:':<12}{root}")
+    if report["commands_as_skills"]:
+        print(f"{prefix}{'layout:':<12}commands as skills")
     count("written", len(report["written"]))
     count("unchanged", len(report["unchanged"]))
     count("outdated", len(report["outdated"]))

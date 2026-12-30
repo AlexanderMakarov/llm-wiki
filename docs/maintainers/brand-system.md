@@ -99,7 +99,7 @@ Fills that identify an agent in charts. Every built-in agent adapter has its own
 | `--agent-codex-cli` | Codex CLI | `#e0561a` | `#e76624` |
 | `--agent-cursor-cli` | Cursor CLI | `#009a7d` | `#00a888` |
 | `--agent-cursor-ide` | Cursor IDE | `#b07c00` | `#d28e05` |
-| `--agent-gemini-cli` | Gemini CLI | `#e0609a` | `#e24d8b` |
+| `--agent-gemini-cli` | Gemini | `#e0609a` | `#e24d8b` |
 | `--agent-opencode` | OpenCode | `#008a17` | `#0aac23` |
 | `--agent-openclaw` | OpenClaw | `#6a4ce2` | `#9887ef` |
 | `--agent-copilot-chat` | Copilot Chat | `#ec4647` | `#eb6263` |

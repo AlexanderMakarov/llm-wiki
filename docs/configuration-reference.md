@@ -452,7 +452,7 @@ Each adapter can be configured in the `adapters` section of `config.json`. The k
 | Copilot CLI | `copilot_cli` | Auto when store present | `roots`, `enabled`, `since` |
 | Cursor IDE | `cursor_ide` | Bare sync when enabled / store present | `roots`, `enabled`, `since`, `global_db` |
 | Cursor Agent CLI | `cursor_cli` | Auto when store present | `roots`, `enabled`, `since` |
-| Gemini CLI | `gemini_cli` | Auto when store present | `roots`, `enabled`, `since` |
+| Gemini (Antigravity CLI, Gemini CLI) | `gemini_cli` | Auto when store present | `roots`, `enabled`, `since` |
 | OpenCode | `opencode` | Auto when store present | `roots`, `enabled`, `since` |
 | OpenClaw | `openclaw` | Auto when store present | `roots`, `enabled`, `since` |
 | ChatGPT | `chatgpt` | Opt-in (`enabled: true`) | `enabled`, `export_dirs`, `min_messages`, `since` |

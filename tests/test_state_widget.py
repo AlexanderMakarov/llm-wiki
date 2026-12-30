@@ -135,8 +135,9 @@ def test_state_widget_js_has_pipeline_table_and_collapsibles():
     assert 'agentReview("claude")' in js.JS
     assert 'agentReview("agent")' in js.JS
     assert 'agentReview("codex")' in js.JS
-    # Gemini CLI adapter is still scaffold — no Home launcher.
-    assert 'agentReview("gemini")' not in js.JS
+    # agy opens an interactive session from a prompt only with -i.
+    assert 'agentReview("agy -i")' in js.JS
+    assert "--commands-as-skills" in js.JS
     assert "' \"/wiki-candidates\"'" in js.JS or ' "/wiki-candidates"' in js.JS
     assert "Review/edit pending candidates" in js.JS
     assert "</span> sessions" in js.JS

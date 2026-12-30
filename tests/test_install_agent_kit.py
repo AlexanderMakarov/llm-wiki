@@ -900,3 +900,137 @@ def test_a_retired_digest_never_replaces_a_shipped_file_unbacked(
     assert report["outdated"] == []
     assert report["customised"] == [rel]
     assert (dest / f"{rel}.bak").read_bytes() == resurrected
+
+
+# ─── Commands installed as skills (#475) ──────────────────────────────
+
+COMMAND_SKILL = "skills/wiki-sync/SKILL.md"
+
+
+def _cli_install(dest: Path, *flags: str) -> int:
+    args = build_parser().parse_args(["install-agent-kit", "--dest", str(dest), *flags])
+    return args.func(args)
+
+
+def _use_commands(monkeypatch: pytest.MonkeyPatch, root: Path, files: dict[str, str]) -> None:
+    root.mkdir()
+    for name, text in files.items():
+        (root / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(install_agent_kit, "COMMANDS_DIR", root)
+
+
+def test_commands_as_skills_installs_every_command_as_a_skill(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each command becomes a named, described skill with its text intact, beside the kit's own skills."""
+    dest = tmp_path / "agent"
+
+    assert _cli_install(dest, "--commands-as-skills") == 0
+
+    assert "commands as skills" in capsys.readouterr().out
+    assert not (dest / "commands").exists()
+    assert (dest / "skills" / KIT_SKILL).read_bytes() == (SKILLS_DIR / KIT_SKILL).read_bytes()
+    commands = sorted(COMMANDS_DIR.glob("*.md"))
+    assert commands
+    for src in commands:
+        installed = (dest / "skills" / src.stem / "SKILL.md").read_bytes()
+        assert installed.endswith(b"\n---\n\n" + src.read_bytes())
+        meta, _body = parse_frontmatter(installed.decode("utf-8"))
+        assert meta["name"] == src.stem
+        assert 0 < len(meta["description"]) <= 1024
+
+
+def test_command_skill_description_is_quoted_plain_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The description is the first non-empty line without Markdown marks, quoted so YAML cannot misread it."""
+    _use_commands(
+        monkeypatch,
+        tmp_path / "kit",
+        {"wiki-odd.md": '\n# Say "hi": use `C:\\new` — **now** #1\n\nBody\n'},
+    )
+    dest = tmp_path / "agent"
+
+    run_install(dest=dest, commands_as_skills=True)
+
+    lines = (dest / "skills" / "wiki-odd" / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    assert lines[:4] == [
+        "---",
+        "name: wiki-odd",
+        r'description: "Say \"hi\": use C:\\new — now #1"',
+        "---",
+    ]
+
+
+def test_skills_layout_is_remembered_until_switched_back(tmp_path: Path) -> None:
+    """A plain re-run changes nothing; ``--no-commands-as-skills`` restores exactly the default install."""
+    dest = tmp_path / "agent"
+    plain = tmp_path / "plain"
+    assert _cli_install(plain) == 0
+    assert set(_read_manifest(plain)) == {"version", "paths"}
+    assert _cli_install(dest, "--commands-as-skills") == 0
+    as_skills = _snapshot(dest)
+
+    assert _cli_install(dest) == 0
+    assert _snapshot(dest) == as_skills
+
+    assert _cli_install(dest, "--no-commands-as-skills") == 0
+    assert _snapshot(dest) == _snapshot(plain)
+    assert _cli_install(dest) == 0
+    assert _snapshot(dest) == _snapshot(plain)
+
+
+def test_switching_to_skills_prunes_our_commands_and_keeps_edited_ones(
+    tmp_path: Path,
+) -> None:
+    """Switching removes unmodified command files, keeps an edited one, and a dry run only reports it."""
+    dest = tmp_path / "agent"
+    run_install(dest=dest)
+    edited = dest / "commands" / KIT_COMMAND
+    edited.write_bytes(b"my own step\n")
+    before = _snapshot(dest)
+
+    preview = run_install(dest=dest, dry_run=True, commands_as_skills=True)
+    assert _snapshot(dest) == before
+    report = run_install(dest=dest, commands_as_skills=True)
+
+    others = {f"commands/{p.name}" for p in COMMANDS_DIR.glob("*.md")} - {f"commands/{KIT_COMMAND}"}
+    for result in (preview, report):
+        assert result["errors"] == []
+        assert set(result["pruned"]) == others
+        assert result["kept"] == [f"commands/{KIT_COMMAND}"]
+        assert COMMAND_SKILL in result["written"]
+    assert [p.name for p in (dest / "commands").iterdir()] == [KIT_COMMAND]
+    assert edited.read_bytes() == b"my own step\n"
+
+
+def test_command_skills_are_classified_by_their_rendered_bytes(tmp_path: Path) -> None:
+    """A stale rendered skill is replaced without a backup; an edited one is backed up first."""
+    dest = tmp_path / "agent"
+    run_install(dest=dest, commands_as_skills=True)
+    fresh = (dest / COMMAND_SKILL).read_bytes()
+    assert _read_manifest(dest)["paths"][COMMAND_SKILL] == _digest(fresh)
+    (dest / COMMAND_SKILL).write_bytes(OLD_REVISION)
+    _record(dest, COMMAND_SKILL, OLD_REVISION)
+    edited = "skills/wiki-query/SKILL.md"
+    (dest / edited).write_bytes(b"mine\n")
+
+    report = run_install(dest=dest)
+
+    assert report["outdated"] == [COMMAND_SKILL]
+    assert report["customised"] == [edited]
+    assert report["backed_up"] == [f"{edited}.bak"]
+    assert (dest / COMMAND_SKILL).read_bytes() == fresh
+
+
+def test_command_named_like_a_skill_installs_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A command that would land on a packaged skill fails the install instead of overwriting it."""
+    _use_commands(monkeypatch, tmp_path / "kit", {"llmwiki-sync.md": "Clash.\n"})
+    dest = tmp_path / "agent"
+
+    assert _cli_install(dest, "--commands-as-skills") == 1
+
+    assert f"same name: skills/{KIT_SKILL.as_posix()}" in capsys.readouterr().out
+    assert not dest.exists()

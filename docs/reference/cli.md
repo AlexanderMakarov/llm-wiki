@@ -1043,9 +1043,14 @@ Typical destinations, by where you want the commands and skills to be visible:
 | `~/.claude` | Claude Code, every project on the machine |
 | `~/.cursor` | Cursor, every project on the machine (it reads top-level `commands/` and `skills/`) |
 | `~/.codex` | Codex CLI, every project on the machine |
+| `~/.gemini/config` | Antigravity CLI (`agy`), every project on the machine. Add `--commands-as-skills` |
 | `.claude` | Claude Code, this project only — what contributors in this clone use to get `/wiki-*` locally |
 
 Point `--dest` at whichever agent directory you actually use; install into more than one if you switch between agents. The files are plain markdown and the format is portable, so an agent with a different layout can take the same `commands/` and `skills/` folders. The packaged skills themselves are catalogued in [`slash-commands.md`](slash-commands.md#agent-kit-skills).
+
+Antigravity CLI ignores `commands/` but offers every skill as a slash command. With `--commands-as-skills`, each `commands/<name>.md` installs as `skills/<name>/SKILL.md`, so `/wiki-sync` and the rest work there. The file gets `name` and `description` frontmatter; the command text is unchanged. Nothing is written under `commands/`.
+
+The manifest `<dest>/.llmwiki-agent-kit.json` remembers this layout, so later runs without the flag, including the `doctor` heal, keep it. Pass `--no-commands-as-skills` to go back to `commands/`. Switching either way prunes the unmodified files of the other layout and keeps the ones you edited, reported as `kept`.
 
 Re-running after an upgrade refreshes the copies, and reports which of them were stale. A destination file whose content already matches the kit is left alone and counted as `unchanged`. A file that differs is classified by what its content is, using the same digests that gate pruning:
 
@@ -1065,6 +1070,7 @@ Contributor-only commands (`fix-bug`, `implement-feature`, `release`) and skills
 ```bash
 python3 -m llmwiki install-agent-kit --dest .claude --dry-run
 python3 -m llmwiki install-agent-kit --dest .claude
+python3 -m llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills
 python3 -m llmwiki install-agent-kit --dest /path/to/agent-dir
 ```
 
@@ -1074,6 +1080,7 @@ python3 -m llmwiki install-agent-kit --dest /path/to/agent-dir
 |---|---|
 | `--dest PATH` | **Required.** Directory that will receive `commands/` and `skills/`. |
 | `--dry-run` | Report what would be written; write nothing. |
+| `--commands-as-skills` / `--no-commands-as-skills` | Install each command as `skills/<name>/SKILL.md`, or return to `commands/`. Without either, the layout recorded in the manifest is kept; a new destination gets `commands/`. |
 
 The command prints every path written, every outdated copy it replaced, every customised file with the `.bak` its previous content went to, every path pruned, every retired path it kept because the content was not its own, and a count of identical files left untouched. Every path in the report, errors included, is absolute, so you can open it straight from the output. Exit `0` on success, `1` if a file could not be read or written.
 

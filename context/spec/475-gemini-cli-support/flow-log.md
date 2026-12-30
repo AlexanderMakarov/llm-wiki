@@ -26,3 +26,11 @@
 - **Tech** — `technical-considerations.md` drafted.
 - **Tech** — approved by the user 2026-12-30.
 - **Tasks** — `tasks.md` written: 4 slices. Next: implement slices 1 and 2 in parallel, then 3 and 4.
+- **Implement** — slices 1–3 done. Divergences: `convert.py` takes an optional `subagentId` record (Antigravity transcripts share one filename); sub-agent slugs start with the parent id; Gemini CLI prompts use `displayContent`.
+- **Verify** — full non-e2e suite and ruff green. Real `~/.gemini`: 10 conversations, 3 pages, 7 scripted skipped, 0 errors, repeat sync converts 0; token sums match all 10 transcripts. Kit in real `agy`: 12 `/wiki-*` commands and 4 skills listed. Browser: Tokens hint, weekly chart, and Home launcher correct, no page errors.
+- **Found, not in scope** — each `sync` re-reads every Claude Code, Codex, and Cursor transcript to refresh token coverage (`refresh_token_coverage_known`); it ran past 10 minutes here. Same on `main`.
+- **Next** — user smoke confirm, then local review.
+- **Smoke** — user reviewed the built site and asked for the empty Branch / Mode header to be fixed in this change.
+- **Local review** — `context/spec/475-gemini-cli-support/review.md` (session-only): Request changes, 1 Blocker, 5 Nits. User kept all, including the shared-code fixes. All applied; new tests fail when the fix is removed.
+- **e2e** — green except the visual baselines, which fail the same way on `origin/main`.
+- **Commit** — keyword `Closes #475`: every acceptance criterion is delivered. `Closes #329`: fields documented and mapped, repeats counted once, missing data shown as missing.
