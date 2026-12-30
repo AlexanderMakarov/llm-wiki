@@ -361,7 +361,7 @@ def _migrate_legacy_state(
 
 
 def load_state(
-    path: Path, adapter_names: Iterable[str] | None = None
+    path: Path, adapter_names: Iterable[str] | None = None, *, persist: bool = True
 ) -> dict[str, Any]:
     """Load ``.llmwiki-state.json`` and migrate legacy absolute-path keys.
 
@@ -369,7 +369,8 @@ def load_state(
     On first load under the new schema we rewrite those keys in place to
     ``<adapter>::<relpath>`` so subsequent runs are portable across
     machines.  Keys we can't confidently re-map are kept verbatim so no
-    session is accidentally re-processed.
+    session is accidentally re-processed.  ``persist=False`` (dry runs)
+    migrates in memory only.
     """
     raw_from_disk: dict[str, Any] = {}
     try:
@@ -388,7 +389,7 @@ def load_state(
         return {}
     names = list(adapter_names or REGISTRY.keys())
     migrated, count = _migrate_legacy_state(raw_from_disk, names)
-    if count:
+    if count and persist:
         # Persist the migration so the next load is a pure pass-through.
         try:
             save_state(path, migrated)
@@ -423,6 +424,33 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
         sync["files"] = files
         return s
     _update_unified_state(_mut, path)
+
+
+def _restore_stamp(state: dict[str, Any], key: str, stamp: Any) -> None:
+    """Put back a stamp a forced run dropped for a session it then left alone."""
+    if stamp is not None:
+        state[key] = stamp
+
+
+def _stored_reader_version(record: Any) -> int:
+    """``reader_version`` of a ``sync.adapters`` record; 1 when missing or invalid."""
+    version = record.get("reader_version") if isinstance(record, dict) else None
+    return version if type(version) is int and version > 1 else 1
+
+
+def _drop_outdated_stamps(
+    state: dict[str, Any], selected: Iterable[type], stored_records: Mapping[str, Any]
+) -> None:
+    """Forget stamps written by an earlier reader version of a selected adapter.
+
+    An earlier reader may have stamped files it could not import, so its stamps
+    do not prove a session is done (see ``BaseAdapter.reader_version``).
+    """
+    for cls in selected:
+        if _stored_reader_version(stored_records.get(cls.name)) < getattr(cls, "reader_version", 1):
+            prefix = f"{cls.name}::"
+            for key in [k for k in state if k.startswith(prefix)]:
+                del state[key]
 
 
 def _utc_iso(moment: datetime) -> str:
@@ -461,6 +489,7 @@ def _freshness_record(
     error: str = "",
     history_import: str = "",
     skipped: str = "",
+    reader_version: int = 1,
 ) -> dict[str, Any]:
     """One adapter's ``sync.adapters`` record for this run (#422).
 
@@ -471,6 +500,8 @@ def _freshness_record(
     adapter's newest ``sync.files`` stamp, a lower bound for ``last_import``;
     ``save_sync_meta`` consumes it. ``skipped`` is set when a
     full sync did not run the adapter (``disabled`` / ``no_store``).
+    ``reader_version`` is stored only above 1; pass it only for an adapter this
+    run selected, since it says no older stamps are left.
     """
     checked_at = _utc_iso(datetime.now(UTC))
     newest = max((ref.mtime for ref in refs), default=None)
@@ -488,6 +519,8 @@ def _freshness_record(
         record["history_import"] = history_import
     if skipped:
         record["skipped"] = skipped
+    if reader_version > 1:
+        record["reader_version"] = reader_version
     return record
 
 
@@ -516,7 +549,8 @@ def save_sync_meta(
 
     ``adapters`` maps an adapter name to this run's freshness record (#422).
     Records merge per adapter, so an ``--adapter X`` run leaves the others
-    alone; an empty ``last_import`` / ``newest_source`` keeps the stored value,
+    alone; an empty ``last_import`` / ``newest_source`` or an absent
+    ``reader_version`` keeps the stored value,
     and ``last_import`` is raised to the record's ``history_import`` when newer.
     """
     def _mut(s: dict[str, Any]) -> dict[str, Any]:
@@ -537,6 +571,9 @@ def save_sync_meta(
                 # The newest source sync already handled bounds the last import
                 # from below, so imports by older llmwiki code still count.
                 row["last_import"] = max(row["last_import"], history_import)
+                stored_version = _stored_reader_version(prev)
+                if stored_version > 1:
+                    row.setdefault("reader_version", stored_version)
                 merged[name] = row
             sync["adapters"] = merged
         return s
@@ -2236,7 +2273,7 @@ def convert_all(
     out_dir = resolve_vault_dir(out_dir, DEFAULT_OUT_DIR, "raw", "sessions")
     state_file = _resolve_state_file(state_file)
     config = _resolve_convert_config(config_file)
-    state = {} if force else load_state(state_file, adapter_names=list(REGISTRY.keys()))
+    state = load_state(state_file, adapter_names=list(REGISTRY.keys()), persist=not dry_run)
     redact = Redactor(config)
     ignore = IgnoreMatcher.from_file(ignore_file)
     if ignore:
@@ -2269,6 +2306,8 @@ def convert_all(
             file=sys.stderr,
         )
         return 1
+
+    _drop_outdated_stamps(state, selected, _read_unified_state(state_file)["sync"]["adapters"])
 
     converted = unchanged = live = filtered = ignored_count = errors = 0
     # #8: track the two default-on content filters separately from the
@@ -2326,6 +2365,7 @@ def convert_all(
             durable_dt = None
         if durable_dt is not None and getattr(cls, "is_ai_session", True):
             durable_lookbacks[cls.name] = durable_dt
+        reader_version = getattr(cls, "reader_version", 1)
         print(f"==> adapter: {cls.name}")
         try:
             adapter = cls(config)
@@ -2340,6 +2380,7 @@ def convert_all(
             freshness[cls.name] = _freshness_record(
                 cls.name, converted=0, failed=1, refs=[], error=store_error,
                 history_import=_newest_stamp(state, cls.name),
+                reader_version=reader_version,
             )
             continue
         # R5: primary count is after early filter ("what we have"), not the
@@ -2361,7 +2402,7 @@ def convert_all(
             mtime = ref.mtime
             path = Path(ref.locator)
             key = f"{cls.name}::{ref.key}"
-            stored_mtime = mtime_from_state(state.get(key))
+            stored_mtime = None if force else mtime_from_state(state.get(key))
             if stored_mtime is not None and abs(stored_mtime - mtime) <= 1e-6:
                 unchanged += 1
                 _bump(cls.name, "unchanged")
@@ -2383,6 +2424,13 @@ def convert_all(
                 ignored_count += 1
                 _bump(cls.name, "ignored")
                 continue
+
+            # A forced run drops the stamp of each session it attempts, so one
+            # that does not finish is retried by the next sync. Sessions that
+            # --project, the ignore file or the lookback leaves out keep theirs.
+            # A Claude Code session that cannot be read is retried even under
+            # another --project: its project is known only once it loads.
+            forced_stamp = state.pop(key, None) if force else None
 
             # Markdown-source adapters (e.g. Obsidian) route through a simple
             # copy-with-redaction path rather than parse_jsonl.
@@ -2493,10 +2541,12 @@ def convert_all(
             if use_native_cwd:
                 project_slug = project_slug_from_native_cwd(redact(first_field(records, "cwd"))) or project_slug
                 if project and project not in project_slug:
+                    _restore_stamp(state, key, forced_stamp)
                     filtered += 1
                     _bump(cls.name, "filtered")
                     continue
                 if project_slug != encoded_project and ignore and ignore.is_ignored(project=project_slug, filename=path.name):
+                    _restore_stamp(state, key, forced_stamp)
                     ignored_count += 1
                     _bump(cls.name, "ignored")
                     continue
@@ -2615,6 +2665,7 @@ def convert_all(
             if since_dt and last_t and last_t < since_dt:
                 # Lookback-only skip: do NOT stamp sync.files — widening
                 # lookback later must still reconsider these on a normal sync.
+                _restore_stamp(state, key, forced_stamp)
                 filtered += 1
                 _bump(cls.name, "filtered")
                 _upsert_session_tokens_from_convert(
@@ -2768,6 +2819,7 @@ def convert_all(
             failed=counters[cls.name]["errored"],
             refs=sessions,
             history_import=_newest_stamp(state, cls.name),
+            reader_version=reader_version,
         )
         # #2 R6: adapter discovered sessions but every load/normalize/filter
         # produced zero records — usually a scaffold or wrong store format.

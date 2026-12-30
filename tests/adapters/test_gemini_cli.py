@@ -19,6 +19,7 @@ from llmwiki.adapters.contrib.gemini_cli import GeminiCliAdapter
 from llmwiki.convert import compute_token_totals, convert_all
 from llmwiki.migrate_session_tokens import run_migration
 from llmwiki.session_tokens_usage import load_session_tokens
+from llmwiki.state_store import mtime_to_iso
 from tests.conftest import REPO_ROOT
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "gemini_cli"
@@ -479,3 +480,66 @@ def test_token_migration_matches_an_agy_subagent_page(sync, root: Path):
     config = {"adapters": {"gemini_cli": {"roots": [str(root)]}}}
     run_migration(vault=out.parents[1], config=config, adapters=["gemini_cli"])
     assert right in page.read_text(encoding="utf-8")
+
+
+# ── stamps left by an older reader (#482) ──────────────────────────────
+
+
+def _old_reader_state(root: Path, state_file: Path) -> None:
+    """Write state as the previous importer left it: Antigravity files stamped, no page made."""
+    refs = [r for r in _adapter(root).discover_session_refs() if "antigravity-cli" in r.key]
+    record = {
+        "last_checked": "2026-01-08T00:00:00Z", "last_import": "2026-01-08T00:00:00Z",
+        "newest_source": "2026-01-07T00:00:00Z", "candidates": len(refs), "failed": 0,
+    }
+    state_file.write_text(json.dumps({"sync": {
+        "files": {f"gemini_cli::{r.key}": mtime_to_iso(r.mtime) for r in refs},
+        "adapters": {"gemini_cli": record},
+    }}), encoding="utf-8")
+
+
+def _gemini_counters(state_file: Path) -> dict[str, int]:
+    return json.loads(state_file.read_text(encoding="utf-8"))["sync"]["counters"]["gemini_cli"]
+
+
+def _main_pages(out: Path) -> list[Path]:
+    return [p for p in out.glob("*.md") if MAIN[:8] in p.name and "-subagent-" not in p.name]
+
+
+def test_sync_imports_conversations_an_older_reader_only_stamped(sync, root: Path, tmp_path: Path):
+    """Old stamps are ignored once: the next sync makes the page, the one after skips it."""
+    state_file = tmp_path / "state.json"
+    _old_reader_state(root, state_file)
+
+    out = sync()
+    assert len(_main_pages(out)) == 1
+
+    sync()
+    counters = _gemini_counters(state_file)
+    assert counters["converted"] == 0
+    assert counters["unchanged"] == counters["discovered"] > 0
+
+
+def test_healing_waits_for_an_enabled_adapter_and_runs_once(sync, root: Path, tmp_path: Path):
+    """A full sync with Gemini disabled neither uses up nor re-arms the one-time re-read."""
+    state_file, config = tmp_path / "state.json", tmp_path / "sessions_config.json"
+    out = tmp_path / "vault" / "raw" / "sessions"
+    # A second agent keeps the full sync running while Gemini is off.
+    _place(REPO_ROOT / "tests" / "fixtures" / "codex_token_count_session.jsonl",
+           Path.home() / ".codex" / "sessions" / "rollout-one.jsonl")
+    enabled = json.loads(config.read_text(encoding="utf-8"))
+    disabled = {"adapters": {"gemini_cli": {**enabled["adapters"]["gemini_cli"], "enabled": False}}}
+
+    def full_sync(settings: dict[str, Any]) -> None:
+        config.write_text(json.dumps(settings), encoding="utf-8")
+        assert convert_all(out_dir=out, state_file=state_file, config_file=config) == 0
+
+    _old_reader_state(root, state_file)
+    full_sync(disabled)
+    assert _main_pages(out) == []
+    full_sync(enabled)
+    assert len(_main_pages(out)) == 1
+
+    full_sync(disabled)
+    full_sync(enabled)
+    assert _gemini_counters(state_file)["converted"] == 0

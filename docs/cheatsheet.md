@@ -184,7 +184,7 @@ llmwiki sync --adapter obsidian
 |---|---|---|
 | `--since YYYY-MM-DD` | `sync` | One-run lookback (overrides `filters.since` / `adapters.*.since`) |
 | `--project <slug>` | `sync` | Restrict to one project |
-| `--force` | `sync`, `synth` | Ignore state file, reconvert / re-synth everything |
+| `--force` | `sync`, `synth` | `sync`: reconvert the selected sessions even when unchanged. `synth`: re-synth everything |
 | `--force-resync` | `sync` | Override the newer-schema/corrupt-state guard (#29); implies `--force`, may duplicate `raw/` |
 | `--fail-on-errors` | `lint` | Non-zero exit on error-severity issues |
 | `--fail-on-warnings` | `lint` | Non-zero exit on warning-severity issues; pass both flags to gate on either |
