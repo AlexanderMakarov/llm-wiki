@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from llmwiki import cursor_token_events, session_tokens_usage
+from llmwiki import session_tokens_usage
 from llmwiki.adapters.contrib.cursor_cli import CursorCliAdapter
 from llmwiki.cursor_token_events import append_hook_event
 from llmwiki.cursor_usage_api import (
@@ -254,19 +254,22 @@ def test_apply_api_totals_reads_and_writes_shared_files_once(tmp_path: Path, mon
         "_write_document",
         lambda vault, data: (writes.append(1), real_write(vault, data))[1],
     )
-    hook_reads: list[int] = []
-    real_load_events = cursor_token_events.load_events
-    monkeypatch.setattr(
-        cursor_token_events,
-        "load_events",
-        lambda **kw: (hook_reads.append(1), real_load_events(**kw))[1],
-    )
+    hook_reads = 0
+    read_text = Path.read_text
+
+    def count_hook_read(path, *args, **kwargs):
+        nonlocal hook_reads
+        if path == log:
+            hook_reads += 1
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", count_hook_read)
 
     patched, upserted = apply_api_totals_to_raw_sessions(tmp_path)
 
     assert (patched, upserted) == (0, len(api_ids))
     assert len(writes) == 1
-    assert len(hook_reads) == 1
+    assert hook_reads == 1
     sessions = load_session_tokens(tmp_path)["sessions"]
     assert set(sessions) == set(api_ids)
     assert sessions["conv-api-007"]["totals"]["input"] == 107

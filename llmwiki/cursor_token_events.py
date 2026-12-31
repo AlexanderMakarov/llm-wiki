@@ -37,6 +37,7 @@ from llmwiki.cursor_token_usage import (
     map_cursor_usage_to_claude_usage,
     normalize_cursor_usage_keys,
 )
+from llmwiki.cursor_usage_cache import cursor_usage_read_scope_active, read_cursor_usage
 
 _HOOK_MARKER = "llmwiki-cursor-token-stop"
 
@@ -187,15 +188,14 @@ def load_events(
     conversation_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Load JSONL events, optionally filtered to one conversation."""
-    target = events_path(path)
-    if not target.is_file():
-        return []
+    return read_cursor_usage(
+        events_path(path), lambda text: _parse_events(text, conversation_id), empty=list, reuse=False
+    )
+
+
+def _parse_events(text: str, conversation_id: str | None = None) -> list[dict[str, Any]]:
     needle = (conversation_id or "").strip()
     rows: list[dict[str, Any]] = []
-    try:
-        text = target.read_text(encoding="utf-8")
-    except OSError:
-        return []
     for line in text.splitlines():
         line = line.strip()
         if not line:
@@ -206,16 +206,18 @@ def load_events(
             continue
         if not isinstance(obj, dict):
             continue
-        cid = str(obj.get("conversation_id") or "").strip()
-        if not cid:
-            # Raw shell-hook lines may use camelCase ids.
-            cid = _conversation_id_from_payload(obj)
+        cid = _event_conversation_id(obj)
         if needle and cid != needle:
             continue
         if cid and "conversation_id" not in obj:
             obj = {**obj, "conversation_id": cid}
         rows.append(obj)
     return rows
+
+
+def _event_conversation_id(event: dict[str, Any]) -> str:
+    # Raw shell-hook lines may use camelCase ids.
+    return str(event.get("conversation_id") or "").strip() or _conversation_id_from_payload(event)
 
 
 def usage_records_for_conversation(
@@ -232,6 +234,9 @@ def usage_records_for_conversation(
     cid = (conversation_id or "").strip()
     if not cid:
         return []
+    if cursor_usage_read_scope_active():
+        by_cid = read_cursor_usage(events_path(path), _events_by_conversation, empty=dict)
+        return _usage_records_from_events(by_cid.get(cid, []))
     return _usage_records_from_events(load_events(path=path, conversation_id=cid))
 
 
@@ -241,15 +246,17 @@ def conversation_ids_with_hook_usage(*, path: Path | None = None) -> set[str]:
     Same answer as calling :func:`usage_records_for_conversation` per id, without
     re-reading the whole JSONL for every conversation.
     """
+    by_cid = read_cursor_usage(events_path(path), _events_by_conversation, empty=dict)
+    return {cid for cid, events in by_cid.items() if _usage_records_from_events(events)}
+
+
+def _events_by_conversation(text: str) -> dict[str, list[dict[str, Any]]]:
     by_cid: dict[str, list[dict[str, Any]]] = {}
-    for event in load_events(path=path):
-        # Resolve like load_events: an empty conversation_id falls back to camelCase keys.
-        cid = str(event.get("conversation_id") or "").strip() or _conversation_id_from_payload(
-            event
-        )
+    for event in _parse_events(text):
+        cid = _event_conversation_id(event)
         if cid:
             by_cid.setdefault(cid, []).append(event)
-    return {cid for cid, events in by_cid.items() if _usage_records_from_events(events)}
+    return by_cid
 
 
 def _usage_records_from_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:

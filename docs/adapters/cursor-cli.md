@@ -27,6 +27,8 @@ python3 -m llmwiki sync                    # includes cursor_cli when store pres
 python3 -m llmwiki sync --adapter cursor_cli   # this source only
 ```
 
+During sync, Cursor CLI token coverage reuses the parsed hook log and usage caches across conversations. Sync reloads changed files, so newly available usage is picked up on subsequent runs.
+
 ## Automated (headless) sessions
 
 With `filters.exclude_headless` (default **true**), a Cursor Agent CLI session is skipped when store meta has:

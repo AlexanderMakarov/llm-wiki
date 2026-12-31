@@ -25,6 +25,7 @@ from llmwiki.cursor_token_events import (
     usage_records_for_conversation,
 )
 from llmwiki.cursor_token_usage import map_cursor_usage_to_claude_usage
+from llmwiki.cursor_usage_cache import read_cursor_usage
 from llmwiki.sync.lookback import resolve_effective_since
 from llmwiki.usage import usage_dir
 
@@ -92,8 +93,16 @@ def user_id_from_jwt(access_token: str) -> str | None:
 
 def _read_json_file(path: Path) -> dict[str, Any] | None:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    return _parse_json_object(text)
+
+
+def _parse_json_object(text: str) -> dict[str, Any] | None:
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:
         return None
     return raw if isinstance(raw, dict) else None
 
@@ -179,12 +188,21 @@ def state_path(vault: Path) -> Path:
 
 
 def load_cache(vault: Path) -> dict[str, Any]:
-    path = cache_path(vault)
-    if not path.is_file():
-        return {"by_conversation": {}, "high_water_ms": 0}
-    doc = _read_json_file(path)
+    return _load_cache(vault, reuse=False)
+
+
+def _load_cache(vault: Path, *, reuse: bool = True) -> dict[str, Any]:
+    return read_cursor_usage(cache_path(vault), _parse_cache, empty=_empty_cache, reuse=reuse)
+
+
+def _empty_cache() -> dict[str, Any]:
+    return {"by_conversation": {}, "high_water_ms": 0}
+
+
+def _parse_cache(text: str) -> dict[str, Any]:
+    doc = _parse_json_object(text)
     if not doc:
-        return {"by_conversation": {}, "high_water_ms": 0}
+        return _empty_cache()
     by_conv = doc.get("by_conversation")
     if not isinstance(by_conv, dict):
         by_conv = {}
@@ -356,7 +374,7 @@ def api_totals_for_conversation(vault: Path, conversation_id: str) -> dict[str, 
 
     if conversation_has_ledger_usage(vault, cid):
         return None
-    cache = load_cache(vault)
+    cache = _load_cache(vault)
     by_conv = cache.get("by_conversation")
     if not isinstance(by_conv, dict):
         return None
@@ -389,7 +407,7 @@ def usage_records_from_api_cache(
 
     if conversation_has_ledger_usage(vault, cid):
         return []
-    cache = load_cache(vault)
+    cache = _load_cache(vault)
     by_conv = cache.get("by_conversation")
     if not isinstance(by_conv, dict):
         return []
@@ -728,7 +746,7 @@ def apply_api_totals_to_raw_sessions(
         upsert_session_tokens,
     )
 
-    cache = load_cache(vault)
+    cache = _load_cache(vault)
     by_conv = cache.get("by_conversation")
     if not isinstance(by_conv, dict) or not by_conv:
         return 0, 0
