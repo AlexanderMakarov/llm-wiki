@@ -10,3 +10,4 @@
 - **Smoke** — run on the live vault by the agent at the user's request, after a backup: a forced Gemini sync kept every other agent's stamps and page dates.
 - **Local review** — `context/spec/482-force-state-loss/review.md` (session-only): Approve, 0 Blockers, 2 Nits. User kept both: N1 by wording (an unreadable session is retried even under another `--project`), N2 as a dry-run test that fails on the old code.
 - **Commit** — keyword `Closes #482`: both parts of the issue are delivered. Next: PR and CI.
+- **PR feedback (user)** — dropped the per-adapter reader version: lasting machinery for a one-time gap. An old stamp cannot be told from a new one without guessing. The upgrade guide gives `sync --adapter gemini_cli --force` instead, which this fix makes safe. Checked with real pre-#475 code: the forced run imports the skipped conversation once.

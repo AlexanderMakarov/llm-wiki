@@ -14,7 +14,13 @@ The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderM
 
 The next `sync` imports Antigravity CLI and Gemini CLI conversations from `~/.gemini`. To keep them out, set `adapters.gemini_cli.enabled` to `false` before you sync.
 
-That `sync` automatically reads every Gemini conversation again once, including files an earlier version marked as processed without importing.
+If you synced with an earlier version while `~/.gemini` existed, it may have marked conversations as processed without importing them. A plain `sync` skips those. Import them once:
+
+```bash
+llmwiki sync --adapter gemini_cli --force --vault /path/to/vault
+```
+
+Other agents' sessions are not touched.
 
 - `~/.config/gemini`, `~/.local/share/gemini`, and `~/AppData/Roaming/gemini` are no longer searched. Neither tool stores conversations there.
 - A custom `adapters.gemini_cli.roots` entry must point at a `.gemini` folder, not at a folder inside it.

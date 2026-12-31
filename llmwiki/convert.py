@@ -432,27 +432,6 @@ def _restore_stamp(state: dict[str, Any], key: str, stamp: Any) -> None:
         state[key] = stamp
 
 
-def _stored_reader_version(record: Any) -> int:
-    """``reader_version`` of a ``sync.adapters`` record; 1 when missing or invalid."""
-    version = record.get("reader_version") if isinstance(record, dict) else None
-    return version if type(version) is int and version > 1 else 1
-
-
-def _drop_outdated_stamps(
-    state: dict[str, Any], selected: Iterable[type], stored_records: Mapping[str, Any]
-) -> None:
-    """Forget stamps written by an earlier reader version of a selected adapter.
-
-    An earlier reader may have stamped files it could not import, so its stamps
-    do not prove a session is done (see ``BaseAdapter.reader_version``).
-    """
-    for cls in selected:
-        if _stored_reader_version(stored_records.get(cls.name)) < getattr(cls, "reader_version", 1):
-            prefix = f"{cls.name}::"
-            for key in [k for k in state if k.startswith(prefix)]:
-                del state[key]
-
-
 def _utc_iso(moment: datetime) -> str:
     """ISO-8601 UTC second string, the format sync state stores."""
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -489,7 +468,6 @@ def _freshness_record(
     error: str = "",
     history_import: str = "",
     skipped: str = "",
-    reader_version: int = 1,
 ) -> dict[str, Any]:
     """One adapter's ``sync.adapters`` record for this run (#422).
 
@@ -500,8 +478,6 @@ def _freshness_record(
     adapter's newest ``sync.files`` stamp, a lower bound for ``last_import``;
     ``save_sync_meta`` consumes it. ``skipped`` is set when a
     full sync did not run the adapter (``disabled`` / ``no_store``).
-    ``reader_version`` is stored only above 1; pass it only for an adapter this
-    run selected, since it says no older stamps are left.
     """
     checked_at = _utc_iso(datetime.now(UTC))
     newest = max((ref.mtime for ref in refs), default=None)
@@ -519,8 +495,6 @@ def _freshness_record(
         record["history_import"] = history_import
     if skipped:
         record["skipped"] = skipped
-    if reader_version > 1:
-        record["reader_version"] = reader_version
     return record
 
 
@@ -549,8 +523,7 @@ def save_sync_meta(
 
     ``adapters`` maps an adapter name to this run's freshness record (#422).
     Records merge per adapter, so an ``--adapter X`` run leaves the others
-    alone; an empty ``last_import`` / ``newest_source`` or an absent
-    ``reader_version`` keeps the stored value,
+    alone; an empty ``last_import`` / ``newest_source`` keeps the stored value,
     and ``last_import`` is raised to the record's ``history_import`` when newer.
     """
     def _mut(s: dict[str, Any]) -> dict[str, Any]:
@@ -571,9 +544,6 @@ def save_sync_meta(
                 # The newest source sync already handled bounds the last import
                 # from below, so imports by older llmwiki code still count.
                 row["last_import"] = max(row["last_import"], history_import)
-                stored_version = _stored_reader_version(prev)
-                if stored_version > 1:
-                    row.setdefault("reader_version", stored_version)
                 merged[name] = row
             sync["adapters"] = merged
         return s
@@ -2307,8 +2277,6 @@ def convert_all(
         )
         return 1
 
-    _drop_outdated_stamps(state, selected, _read_unified_state(state_file)["sync"]["adapters"])
-
     converted = unchanged = live = filtered = ignored_count = errors = 0
     # #8: track the two default-on content filters separately from the
     # generic `filtered` bucket. Excluding headless/temp sessions can drop
@@ -2365,7 +2333,6 @@ def convert_all(
             durable_dt = None
         if durable_dt is not None and getattr(cls, "is_ai_session", True):
             durable_lookbacks[cls.name] = durable_dt
-        reader_version = getattr(cls, "reader_version", 1)
         print(f"==> adapter: {cls.name}")
         try:
             adapter = cls(config)
@@ -2380,7 +2347,6 @@ def convert_all(
             freshness[cls.name] = _freshness_record(
                 cls.name, converted=0, failed=1, refs=[], error=store_error,
                 history_import=_newest_stamp(state, cls.name),
-                reader_version=reader_version,
             )
             continue
         # R5: primary count is after early filter ("what we have"), not the
@@ -2819,7 +2785,6 @@ def convert_all(
             failed=counters[cls.name]["errored"],
             refs=sessions,
             history_import=_newest_stamp(state, cls.name),
-            reader_version=reader_version,
         )
         # #2 R6: adapter discovered sessions but every load/normalize/filter
         # produced zero records — usually a scaffold or wrong store format.

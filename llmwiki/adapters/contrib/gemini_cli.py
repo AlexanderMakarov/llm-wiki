@@ -50,9 +50,6 @@ _GEMINI_CONTEXT_TAGS = ("<session_context>", "<hook_context>")
 class GeminiCliAdapter(BaseAdapter):
     """Gemini — reads Antigravity CLI and Gemini CLI sessions in ~/.gemini"""
 
-    #: Version 1 stamped Antigravity files it could not read.
-    reader_version = 2
-
     @classmethod
     def default_roots(cls) -> list[Path]:
         """``~/.gemini``, plus the store under ``GEMINI_CLI_HOME`` when it is set."""

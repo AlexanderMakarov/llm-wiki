@@ -111,12 +111,6 @@ class BaseAdapter:
     #: agent-native format override (or extend) this list.
     SUPPORTED_SCHEMA_VERSIONS: list[str] = ["v1"]
 
-    #: Raise this when the adapter starts reading files that an earlier version
-    #: stamped as handled without importing them correctly. The next sync that
-    #: runs the adapter ignores its older stamps once and reads every session
-    #: again (#482).
-    reader_version: int = 1
-
     def __init__(self, config: dict[str, Any] | None = None):
         self.config = config or {}
 
