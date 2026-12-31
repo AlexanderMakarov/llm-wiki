@@ -2,6 +2,7 @@
 
 # @spec: 328-cursor-cli-token-usage
 # @spec: 458-tokens-per-agent
+# @spec: 483-cursor-usage-sync
 """
 from __future__ import annotations
 
@@ -10,16 +11,22 @@ import os
 import re
 import shutil
 import subprocess
+from collections import Counter
 from html import unescape
 from pathlib import Path
 
 import pytest
 
 import llmwiki.session_tokens_usage as stu
+from llmwiki import cursor_usage_api, cursor_usage_ledger
 from llmwiki._frontmatter import parse_frontmatter
 from llmwiki.adapters import REGISTRY, discover_all
 from llmwiki.adapters.contrib.cursor_cli import CursorCliAdapter
 from llmwiki.build import page_foot
+from llmwiki.config_schedule import bind_vault
+from llmwiki.convert import convert_all
+from llmwiki.cursor_token_events import append_hook_event
+from llmwiki.cursor_usage_cache import cursor_usage_read_scope
 from llmwiki.migrate_session_tokens import _adapter_name_from_meta, print_report, run_migration
 from llmwiki.render.js import JS
 from llmwiki.session_tokens_usage import (
@@ -35,6 +42,7 @@ from llmwiki.viz_tokens import (
     render_site_token_stats,
     render_token_coverage_hint,
 )
+from tests.test_cursor_cli_exclude_headless import _make_cursor_store
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
 
@@ -74,6 +82,169 @@ def test_cursor_normalize_rejects_occupancy_only():
     out = adapter.normalize_records(records)
     assert len(out) == 1
     assert "usage" not in out[0]["message"]
+
+
+# @layer: unit
+@pytest.mark.parametrize("source", ["hook", "ledger", "api"])
+@pytest.mark.parametrize("has_usage", [True, False])
+def test_cursor_usage_lookup_retries_transient_read_failure(tmp_path, monkeypatch, source, has_usage):  # @regression
+    """A transient read error leaves the next lookup free to cache the successfully read source."""
+    log = tmp_path / "events.jsonl"
+    monkeypatch.setenv("LLMWIKI_CURSOR_TOKEN_EVENTS", str(log))
+    monkeypatch.setattr(cursor_usage_api, "_ACTIVE_VAULT", tmp_path)
+    cid = "cursor-conversation"
+    if source == "hook":
+        path = log
+        if has_usage:
+            assert append_hook_event({"conversation_id": cid, "input_tokens": 10}, path=log)
+        else:
+            log.write_text("", encoding="utf-8")
+    else:
+        cache = cursor_usage_api if source == "api" else cursor_usage_ledger
+        path = cache.cache_path(tmp_path)
+        row = {"totals": {"input": 10}, "events": [{"tokenUsage": {"inputTokens": 10}}]}
+        cache.save_cache(tmp_path, {"by_conversation": {cid: row} if has_usage else {}})
+
+    attempts = 0
+    read_text = Path.read_text
+
+    def fail_first_read(target, *args, **kwargs):
+        nonlocal attempts
+        if target == path:
+            attempts += 1
+            if attempts == 1:
+                raise OSError("temporary read error")
+        return read_text(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", fail_first_read)
+    adapter = CursorCliAdapter({})
+    records = [{"type": "cursor_cli_meta", "sessionId": cid}]
+    expected = [10] if has_usage else []
+
+    with cursor_usage_read_scope():
+        assert adapter.normalize_records(records) == records
+        for _ in range(2):
+            normalized = adapter.normalize_records(records)
+            assert [
+                row["message"]["usage"]["input_tokens"]
+                for row in normalized
+                if row["type"] == "assistant"
+            ] == expected
+        assert attempts == 2
+
+
+@pytest.fixture
+def cursor_usage_sync(tmp_path, monkeypatch, settings_sandbox):
+    vault = tmp_path / "vault"
+    log = tmp_path / "cursor-events.jsonl"
+    config = settings_sandbox.write_operator({"cursor_usage_api": "off"})
+    monkeypatch.setenv("LLMWIKI_CURSOR_TOKEN_EVENTS", str(log))
+    monkeypatch.setattr(cursor_usage_api, "_ACTIVE_VAULT", None)
+    bind_vault(vault)
+    discover_all()
+
+    def sync():
+        return convert_all(
+            adapters=["cursor_cli"],
+            out_dir=vault / "raw" / "sessions",
+            state_file=vault / "llmwiki-state.json",
+            config_file=config,
+            include_current=True,
+            fail_on_errors=True,
+        )
+
+    return vault, log, sync
+
+
+def _seed_cursor_usage_session(home: Path, index: int, *, native_usage: bool = False) -> str:
+    cid = f"{index:08x}-0000-0000-0000-000000000001"
+    chat = home / ".cursor" / "chats" / "workspace" / cid
+    chat.mkdir(parents=True)
+    messages = None
+    if native_usage:
+        messages = [
+            {"role": "user", "content": "Synthetic question"},
+            {
+                "role": "assistant",
+                "content": [{"type": "text", "text": "Synthetic answer"}],
+                "usage": {"input_tokens": 4, "output_tokens": 1},
+            },
+        ]
+    _make_cursor_store(chat / "store.db", messages, store_meta={"createdAt": 1_776_333_600_000})
+    return cid
+
+
+# @layer: integration
+@pytest.mark.parametrize("session_count", [5, 12])
+def test_sync_reads_cursor_usage_once_per_source(
+    session_count, cursor_usage_sync, settings_sandbox, monkeypatch, capsys
+):  # @regression
+    """Sync reads each stable source once while preserving token totals and coverage."""
+    vault, log, sync = cursor_usage_sync
+    cids = [
+        _seed_cursor_usage_session(settings_sandbox.home, i, native_usage=i == 3)
+        for i in range(session_count)
+    ]
+    for cid in (cids[0], cids[3]):
+        assert append_hook_event({"conversation_id": cid, "input_tokens": 10, "output_tokens": 1}, path=log)
+    cursor_usage_ledger.save_cache(vault, {
+        "by_conversation": {cid: {"totals": {"input": 20, "output": 2}} for cid in cids[:2]},
+    })
+    cursor_usage_api.save_cache(vault, {
+        "by_conversation": {
+            cid: {
+                "events": [{"tokenUsage": {"inputTokens": 30, "outputTokens": 3}}],
+                "totals": {"input": 30, "output": 3},
+            }
+            for cid in cids[:3]
+        },
+    })
+
+    sources = {log, cursor_usage_ledger.cache_path(vault), cursor_usage_api.cache_path(vault)}
+    reads = Counter()
+    read_text = Path.read_text
+
+    def count_read(path, *args, **kwargs):
+        if path in sources:
+            reads[path] += 1
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", count_read)
+    for converted in (session_count, 0):
+        reads.clear()
+        assert sync() == 0
+        assert f"summary: {converted} converted, {session_count - converted} unchanged," in capsys.readouterr().out
+        usage = load_session_tokens(vault)
+        assert {cid: row["totals"]["input"] for cid, row in usage["sessions"].items()} == dict(
+            zip(cids[:4], (10, 20, 30, 4), strict=True)
+        )
+        assert usage["totals"] == {"input": 64, "cache_creation": 0, "cache_read": 0, "output": 7, "sum": 71}
+        coverage = usage["by_agent"]["cursor_cli"]
+        assert (coverage["measured"], coverage["known"]) == (4, 4)
+        assert reads == {path: 1 for path in sources}
+
+
+# @layer: integration
+def test_next_sync_updates_cursor_coverage_after_hook_append(
+    cursor_usage_sync, settings_sandbox, capsys
+):  # @regression
+    """A later sync picks up new usage for a conversation whose transcript did not change."""
+    vault, log, sync = cursor_usage_sync
+    measured = _seed_cursor_usage_session(settings_sandbox.home, 1)
+    cid = _seed_cursor_usage_session(settings_sandbox.home, 2)
+    assert append_hook_event({"conversation_id": measured, "input_tokens": 5}, path=log)
+    assert sync() == 0
+    assert "summary: 2 converted, 0 unchanged," in capsys.readouterr().out
+    before = load_session_tokens(vault)
+    assert before["by_agent"]["cursor_cli"]["known"] == 1
+
+    assert append_hook_event({"conversation_id": cid, "input_tokens": 10}, path=log)
+    assert sync() == 0
+    assert "summary: 0 converted, 2 unchanged," in capsys.readouterr().out
+    after = load_session_tokens(vault)
+    coverage = after["by_agent"]["cursor_cli"]
+    assert (coverage["measured"], coverage["known"]) == (1, 2)
+    assert after["totals"] == before["totals"]
 
 
 def test_adapter_name_from_meta_maps_cursor_cli_tag():

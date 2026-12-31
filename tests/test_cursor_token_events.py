@@ -1,6 +1,7 @@
 """Cursor stop-hook JSONL capture + normalize merge (#325).
 
 # @spec: 328-cursor-cli-token-usage
+# @spec: 483-cursor-usage-sync
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from llmwiki.cursor_token_events import (
     usage_records_for_conversation,
     write_stop_hook_script,
 )
+from llmwiki.cursor_usage_cache import cursor_usage_read_scope
 
 
 def test_append_and_load_hook_event(tmp_path: Path, monkeypatch):
@@ -58,6 +60,26 @@ def test_append_skips_occupancy_only(tmp_path: Path, monkeypatch):
         is False
     )
     assert not log.exists()
+
+
+# @layer: unit
+def test_hook_lookup_sees_replaced_log_during_sync(tmp_path: Path):  # @regression
+    """A usage lookup sees a replacement hook log even when its size and mtime match."""
+    log = tmp_path / "events.jsonl"
+    replacement = tmp_path / "new-events.jsonl"
+    row = {"conversationId": "conv-abc", "generationId": "gen-1", "inputTokens": 10}
+    log.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    stamp = log.stat()
+    replacement.write_text(json.dumps({**row, "inputTokens": 20}) + "\n", encoding="utf-8")
+    os.utime(replacement, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+
+    with cursor_usage_read_scope():
+        records = usage_records_for_conversation("conv-abc", path=log)
+        assert records[0]["message"]["usage"]["input_tokens"] == 10
+        replacement.replace(log)
+        assert (log.stat().st_size, log.stat().st_mtime_ns) == (stamp.st_size, stamp.st_mtime_ns)
+        records = usage_records_for_conversation("conv-abc", path=log)
+        assert records[0]["message"]["usage"]["input_tokens"] == 20
 
 
 def test_normalize_merges_hook_events_when_store_has_no_usage(

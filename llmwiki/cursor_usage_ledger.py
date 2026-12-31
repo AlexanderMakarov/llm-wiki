@@ -24,6 +24,7 @@ from typing import Any
 from llmwiki.adapters.settings import adapter_enabled_flag
 from llmwiki.cursor_token_usage import map_cursor_usage_to_claude_usage
 from llmwiki.cursor_usage_api import conversation_has_hook_usage
+from llmwiki.cursor_usage_cache import read_cursor_usage
 from llmwiki.sync.lookback import resolve_effective_since
 from llmwiki.usage import usage_dir
 
@@ -84,21 +85,25 @@ def cache_path(vault: Path) -> Path:
     return usage_dir(vault) / CACHE_NAME
 
 
-def _read_json_file(path: Path) -> dict[str, Any] | None:
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return raw if isinstance(raw, dict) else None
-
-
 def load_cache(vault: Path) -> dict[str, Any]:
-    path = cache_path(vault)
-    if not path.is_file():
-        return {"by_conversation": {}, "db_mtime": 0, "db_size": 0}
-    doc = _read_json_file(path)
-    if not doc:
-        return {"by_conversation": {}, "db_mtime": 0, "db_size": 0}
+    return _load_cache(vault, reuse=False)
+
+
+def _load_cache(vault: Path, *, reuse: bool = True) -> dict[str, Any]:
+    return read_cursor_usage(cache_path(vault), _parse_cache, empty=_empty_cache, reuse=reuse)
+
+
+def _empty_cache() -> dict[str, Any]:
+    return {"by_conversation": {}, "db_mtime": 0, "db_size": 0}
+
+
+def _parse_cache(text: str) -> dict[str, Any]:
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError:
+        return _empty_cache()
+    if not isinstance(doc, dict):
+        return _empty_cache()
     by_conv = doc.get("by_conversation")
     if not isinstance(by_conv, dict):
         by_conv = {}
@@ -311,7 +316,7 @@ def sync_cursor_usage_ledger(
     if not db_path.is_file():
         return ["cursor usage ledger: global state.vscdb not found (skipped)"]
 
-    cache = load_cache(vault)
+    cache = _load_cache(vault)
     if not force_rescan and _db_unchanged(cache, db_path):
         count = len(cache.get("by_conversation") or {})
         return [f"cursor usage ledger: unchanged ({count} composer thread(s) with tokens)"]
@@ -351,7 +356,7 @@ def ledger_totals_for_conversation(vault: Path, conversation_id: str) -> dict[st
     cid = (conversation_id or "").strip()
     if not cid or conversation_has_hook_usage(cid):
         return None
-    by_conv = load_cache(vault).get("by_conversation")
+    by_conv = _load_cache(vault).get("by_conversation")
     if not isinstance(by_conv, dict):
         return None
     return _ledger_totals_from_row(by_conv.get(cid))
@@ -363,7 +368,7 @@ def conversation_ids_with_ledger_usage(vault: Path) -> set[str]:
     Unlike :func:`conversation_has_ledger_usage` this does not exclude ids the
     hook log already measures; callers that need that check it separately.
     """
-    by_conv = load_cache(vault).get("by_conversation")
+    by_conv = _load_cache(vault).get("by_conversation")
     if not isinstance(by_conv, dict):
         return set()
     return {
@@ -526,7 +531,7 @@ def apply_ledger_totals_to_raw_sessions(
     )
 
     if by_conv is None:
-        by_conv = load_cache(vault).get("by_conversation")
+        by_conv = _load_cache(vault).get("by_conversation")
     if not isinstance(by_conv, Mapping) or not by_conv:
         return 0, 0
 

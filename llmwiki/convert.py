@@ -33,6 +33,7 @@ from llmwiki.cursor_usage_api import (
     set_active_vault,
     sync_cursor_usage_api,
 )
+from llmwiki.cursor_usage_cache import cursor_usage_read_scope
 from llmwiki.cursor_usage_ledger import (
     apply_ledger_totals_to_raw_sessions,
     sync_cursor_usage_ledger,
@@ -2208,6 +2209,7 @@ def discover_lookback_refs(adapter: Any, since_dt: datetime | None) -> list[Any]
     return refs
 
 
+@cursor_usage_read_scope()
 def convert_all(
     adapters: list[str] | None = None,
     out_dir: Path | None = None,

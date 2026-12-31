@@ -1,7 +1,7 @@
 # Functional Specification: Faster Cursor CLI sync
 
 - **Roadmap Item:** [#484](https://github.com/AlexanderMakarov/llm-wiki/issues/484) — Reduce time spent refreshing Cursor CLI token coverage
-- **Status:** Approved
+- **Status:** Completed
 - **Author:** 4ellendger
 
 ## 1. Overview and Rationale
@@ -11,11 +11,11 @@ A wiki with a large Cursor CLI history can spend minutes refreshing token covera
 ## 2. Functional Requirements
 
 - Sync must spend less time refreshing token coverage for a large Cursor CLI history.
-  - [ ] Given a large Cursor CLI history with usage available for some conversations and no new conversations to import, when the operator syncs it, the coverage refresh finishes faster than on the previous version with the same input.
+  - [x] Given a large Cursor CLI history with usage available for some conversations and no new conversations to import, when the operator syncs it, the coverage refresh finishes faster than on the previous version with the same input.
 - Token reporting must remain accurate for the same input.
-  - [ ] Given a fixed set of Cursor CLI conversations and usage, when the operator syncs equivalent vaults with the previous and updated versions, the reported token totals and coverage counts match.
+  - [x] Given a fixed set of Cursor CLI conversations and usage, when the operator syncs equivalent vaults with the previous and updated versions, the reported token totals and coverage counts match.
 - Each sync must pick up newly available usage.
-  - [ ] Given a previously synced conversation with missing token usage, when usage becomes available and the next sync runs in the same continuously running tool, the refreshed coverage includes that conversation's usage.
+  - [x] Given a previously synced conversation with missing token usage, when usage becomes available and the next sync runs in the same continuously running tool, the refreshed coverage includes that conversation's usage.
 
 ## 3. Scope and Boundaries
 

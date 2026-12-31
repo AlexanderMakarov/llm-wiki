@@ -1,7 +1,7 @@
 # Technical Specification: Faster Cursor CLI sync
 
 - **Functional Specification:** [functional-spec.md](./functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** 4ellendger
 
 ## 1. High-Level Technical Approach
