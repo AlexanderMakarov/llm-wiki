@@ -31,12 +31,23 @@ During sync, Cursor CLI token coverage reuses the parsed hook log and usage cach
 
 ## Automated (headless) sessions
 
-With `filters.exclude_headless` (default **true**), a Cursor Agent CLI session is skipped when store meta has:
+With `filters.exclude_headless` (default **true**), sync skips nested agents and the `-p` jobs it can recognise. The first matching rule on the store meta decides:
 
-- `subagentInfo` present (nested Task / subagent runs, including second-model children), **or**
-- `approvalMode` equal to `auto-review` (non-interactive auto-review runs)
+1. `subagentInfo` is present: skipped. This is a nested Task / subagent run.
+2. `lastUsedModel` is set: imported. Cursor writes it only when you submit a prompt in the interactive UI, so interactive chats import in every approval mode, including `auto-review`.
+3. `approvalMode` is `auto-review`, or `mode` is `search` (`--mode ask`): skipped. Without `lastUsedModel` this is a `-p` job.
+4. None of these: imported. Some older stores record no launch details, and neither does a `-p` job run in another mode, so sync cannot tell them apart from chats.
 
-Interactive top-level Agent sessions (no `subagentInfo`, not `auto-review`) stay eligible. Those nested/auto-review sessions are classified under **`exclude_headless`**, not by changing `include_subagents`. Set `"exclude_headless": false` to include them.
+Nested agents are controlled by **`exclude_headless`**, not by `include_subagents`. Set `"exclude_headless": false` to import everything.
+
+If an earlier version skipped your interactive `auto-review` chats, a plain `sync` still treats them as unchanged. Release and import them once:
+
+```bash
+llmwiki migrate cursor-auto-review --vault /path/to/vault
+llmwiki sync --adapter cursor_cli --vault /path/to/vault
+```
+
+See [`migrate cursor-auto-review`](../reference/cli.md#cursor-auto-review--import-skipped-interactive-cursor-cli-chats-486).
 
 See [Multi-agent setup — What “automated” means](../multi-agent-setup.md#what-automated-headless-means).
 

@@ -15,7 +15,7 @@ Add **`BaseAdapter.is_headless_session(self, records) -> bool`**. Every register
 
 Claude keeps today’s `entrypoint` / `promptSource` rules (as the Claude adapter’s implementation or the shared default those rules live in). Other adapters map **only verified store evidence**; when an adapter has no automation markers, its implementation returns `False` (not headless) — interactive / useful sessions stay eligible. Legacy raw files with no markers stay eligible until re-sync.
 
-**Cursor Agent CLI:** headless when meta has `subagentInfo` (nested Task/subagents, including code-reviewer and other second-model child agents) **or** `approvalMode` is `auto-review` (non-interactive second-opinion / auto-review runs). Top-level interactive Agent sessions remain eligible.
+**Cursor Agent CLI:** headless when meta has `subagentInfo` (nested Task/subagents, including code-reviewer and other second-model child agents) **or** when meta has no `lastUsedModel` and either `approvalMode` is `auto-review` or `mode` is `search` (`cursor-agent -p`, including llmwiki synthesis). Cursor writes `lastUsedModel` only when a prompt is submitted in the interactive UI, so a top-level session that has it stays eligible under any approval mode. A store with none of these fields has an unknown launch mode and stays eligible (#486).
 
 **OpenClaw:** `is_headless_session` always returns `False`. User-facing docs state that all OpenClaw sessions are treated as not headless. A short comment in the OpenClaw adapter code may note that dreaming artifacts live outside the session store (not a docs topic).
 
@@ -37,7 +37,7 @@ Docs (R6): support map + per-source automated meaning; **audit all docs (except 
 | Adapter | `is_headless_session` |
 |---|---|
 | `claude_code` | Existing Claude markers (`entrypoint` `sdk-*`, `promptSource` `sdk`) |
-| `cursor_cli` | `subagentInfo` present **or** `approvalMode == auto-review` |
+| `cursor_cli` | `subagentInfo` present, **or** no `lastUsedModel` and (`approvalMode == auto-review` **or** `mode == search`) |
 | `openclaw` | Always `False` (code comment only re: dreaming outside session store) |
 | `codex_cli`, `opencode`, `copilot_cli`, `copilot_chat`, `chatgpt`, `gemini_cli`, `cursor` (IDE), `obsidian` | Implement the method in-scope. Return `False` unless research in this PR finds verified automation / nested-agent / second-model markers — then map those explicitly. No silent invention. |
 
@@ -69,7 +69,8 @@ Cursor nested agents are classified under **`exclude_headless`**, not by changin
 
 - **Dependencies:** ingest + synth/estimate share `exclude_headless`.
 - **Risk — Cursor nested agents vs `include_subagents`:** headless exclusion may drop Task children even when subagent policy would keep them. Mitigation: docs + UPGRADING + precedence test; Claude subagent path unchanged.
-- **Risk — auto-review over-filter:** accepted product rule; users can set `exclude_headless: false`.
+- **Risk — `lastUsedModel` is an undocumented Cursor field:** if Cursor stops writing it, Auto-review chats are skipped again; if `-p` starts writing it, synthesis runs are imported. Users can set `exclude_headless: false` for the first case.
+- **Recovery (#486):** excluded sessions are stamped as processed. `llmwiki migrate cursor-auto-review` drops only the stamps of wrongly skipped chats, and the next `sync` imports them. `sync --force` is not used because it rewrites every Cursor transcript and triggers re-synthesis.
 - **Risk — weak markers on Codex/etc.:** implementations return `False` until evidence exists; research is in-scope but must not invent fields.
 - **Legacy raw:** unmarked → not headless until re-sync.
 
@@ -78,7 +79,7 @@ Cursor nested agents are classified under **`exclude_headless`**, not by changin
 ## 4. Testing Strategy
 
 - Contract: every registered adapter class defines `is_headless_session` (registry walk test).
-- Cursor: fixtures for `subagentInfo` → headless; `approvalMode=auto-review` → headless; interactive top-level Agent meta → not headless; filter off includes all.
+- Cursor: fixtures for `subagentInfo` → headless; `approvalMode=auto-review` or `mode=search` without `lastUsedModel` → headless; `lastUsedModel` without `subagentInfo` → not headless; filter off includes all.
 - Claude: existing ingest/synth regressions.
 - OpenClaw: always not headless; Obsidian / ChatGPT return False.
 - Codex / OpenCode / Copilot / Gemini / Cursor IDE: tests match the rule each method documents (False-by-default or marker-based if research lands markers).

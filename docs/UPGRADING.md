@@ -10,6 +10,19 @@ How to upgrade between `llmwiki` releases. Most releases are drop-in (`pip insta
 
 The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderMakarov/llm-wiki/blob/main/CHANGELOG.md) — this guide focuses on "what might break".
 
+## Unreleased — Interactive Cursor CLI chats with auto-review import (#486)
+
+Sync skipped interactive Cursor CLI chats that ran with `auto-review` approvals. New and changed chats now import. Chats that were already skipped need one repair:
+
+```bash
+llmwiki migrate cursor-auto-review --vault /path/to/vault
+llmwiki sync --adapter cursor_cli --vault /path/to/vault
+```
+
+Add `--dry-run` to the first command to preview it. Other sessions are not touched.
+
+Sync now also skips `-p` jobs run with `--mode ask`. Copies already in `raw/` stay there.
+
 ## Unreleased — Gemini conversations import (#475)
 
 The next `sync` imports Antigravity CLI and Gemini CLI conversations from `~/.gemini`. To keep them out, set `adapters.gemini_cli.enabled` to `false` before you sync.

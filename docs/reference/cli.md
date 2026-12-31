@@ -675,6 +675,7 @@ python3 -m llmwiki migrate topic-kinds --vault /path/to/vault
 python3 -m llmwiki migrate wikilink-titles --vault /path/to/vault --dry-run
 python3 -m llmwiki migrate discarded-topic-links --vault /path/to/vault --dry-run
 python3 -m llmwiki migrate dismissal-ledger --vault /path/to/vault --dry-run
+python3 -m llmwiki migrate cursor-auto-review --vault /path/to/vault --dry-run
 python3 -m llmwiki migrate source-page-paths --vault /path/to/vault --dry-run
 python3 -m llmwiki migrate broken-provenance --vault /path/to/vault --dry-run
 python3 -m llmwiki migrate doc-source-provenance --vault /path/to/vault --dry-run
@@ -894,6 +895,25 @@ python3 -m llmwiki migrate claude-project-slugs --vault /path/to/vault
 ```
 
 The migration reads the saved `cwd:` from raw session frontmatter. It re-files affected sessions and wiki summaries, updates the project profiles and links, and preserves synth state. An old project profile that covers multiple folders keeps its notes and links to the recovered projects. Existing destination conflicts block the migration. Re-running after a successful migration leaves the vault unchanged. Run `llmwiki build --vault /path/to/vault` afterward to refresh the generated site.
+
+### `cursor-auto-review` — import skipped interactive Cursor CLI chats (#486)
+
+Sync records every session it skips, so a later plain `sync` treats it as unchanged. If interactive Cursor CLI chats with `approvalMode: auto-review` were skipped as automated, this migration drops their records so that `sync` imports them.
+
+```bash
+python3 -m llmwiki migrate cursor-auto-review --vault /path/to/vault --dry-run
+python3 -m llmwiki migrate cursor-auto-review --vault /path/to/vault
+python3 -m llmwiki sync --adapter cursor_cli --vault /path/to/vault
+```
+
+The migration reads each Cursor CLI store's metadata and changes only `llmwiki-state.json`. It covers sessions inside the configured lookback (`filters.since` or `adapters.cursor_cli.since`). Nested agents, `-p` jobs, and chats already imported as interactive `auto-review` sessions keep their records. A chat with an older raw copy is released too, and `sync` updates that copy in place. A store that cannot be read keeps its record, is listed under `errors:`, and makes the exit code 1. Re-running after the `sync` never imports a chat twice. Chats that `sync` leaves out for another reason, such as having no content, are listed again each time.
+
+Implementation: `llmwiki/migrate_cursor_auto_review.py`. See [Cursor Agent CLI — Automated sessions](../adapters/cursor-cli.md#automated-headless-sessions) for the rule.
+
+| Flag | What |
+|---|---|
+| `--vault PATH` | **Required.** Vault root containing `llmwiki-state.json`. |
+| `--dry-run` | List the sessions that would be released; write nothing. |
 
 ### `source-page-paths` — move source pages filed under a stale name
 

@@ -49,8 +49,8 @@ Minimal config:
     ],
 
     // Skip automated / headless agent launches (default on). Claude: SDK
-    // entrypoint / promptSource; Cursor Agent CLI: subagentInfo or
-    // approvalMode=auto-review; OpenClaw: never skipped. Applies at ingest
+    // entrypoint / promptSource; Cursor Agent CLI: nested agents and
+    // recognised -p jobs; OpenClaw: never skipped. Applies at ingest
     // and synthesis. See docs/multi-agent-setup.md § automated.
     "exclude_headless": true,
 

@@ -1,9 +1,10 @@
-"""Cursor Agent CLI ``exclude_headless`` detection (#180 Slice 2).
+"""Cursor Agent CLI ``exclude_headless`` detection (#180 Slice 2, #486).
 
-Store meta (hex-encoded JSON in ``store.db`` meta table) marks nested
-Task/subagents via ``subagentInfo`` and non-interactive auto-review via
-``approvalMode == auto-review``. Interactive top-level Agent sessions stay
-eligible.
+Store meta (hex-encoded JSON in ``store.db`` meta table) is classified in order:
+``subagentInfo`` marks nested Task/subagents as headless; else a non-empty
+``lastUsedModel`` (written only for prompts submitted in the interactive UI)
+marks the chat interactive; else ``approvalMode == auto-review`` or
+``mode == search`` marks a headless run; anything else is kept.
 """
 
 from __future__ import annotations
@@ -12,9 +13,13 @@ import json
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from llmwiki import convert as c
 from llmwiki.adapters.contrib.cursor_cli import CursorCliAdapter
+from llmwiki.build import build_site
 from llmwiki.convert import DEFAULT_CONFIG, render_session_markdown
+from llmwiki.state_store import configure_state_file
 
 
 def _make_cursor_store(
@@ -74,7 +79,8 @@ def test_headless_when_subagent_info_present():
     assert CursorCliAdapter().is_headless_session(records) is True
 
 
-def test_headless_when_approval_mode_auto_review():
+def test_headless_when_auto_review_without_submitted_prompt():
+    """An auto-review store with no ``lastUsedModel`` is a headless run."""
     records = [
         {"type": "cursor_cli_meta", "approvalMode": "auto-review"},
         {"type": "user", "message": {"role": "user", "content": "hi"}},
@@ -107,6 +113,49 @@ def test_not_headless_for_interactive_top_level_agent():
 def test_not_headless_when_meta_absent():
     records = [{"type": "user", "message": {"role": "user", "content": "hi"}}]
     assert CursorCliAdapter().is_headless_session(records) is False
+
+
+_INTERACTIVE = {
+    "mode": "default",
+    "isRunEverything": False,
+    "approvalMode": "auto-review",
+    "lastUsedModel": "composer-2.5",
+}
+_SYNTHESIS = {"mode": "search", "isRunEverything": False, "approvalMode": "auto-review"}
+_SYNTHESIS_OTHER_APPROVAL = {"mode": "search", "isRunEverything": False}
+_SUBAGENT = {"mode": "default", "subagentInfo": {"typeName": "code-reviewer"}}
+
+
+@pytest.mark.parametrize(
+    ("store_meta", "headless"),
+    [
+        pytest.param(_INTERACTIVE, False, id="interactive-auto-review"),
+        pytest.param(_SYNTHESIS, True, id="synthesis-auto-review"),
+        pytest.param(_SYNTHESIS_OTHER_APPROVAL, True, id="synthesis-no-approval-mode"),
+        pytest.param(_SUBAGENT, True, id="subagent"),
+        pytest.param(
+            {**_INTERACTIVE, "subagentInfo": {"typeName": "code-reviewer"}},
+            True,
+            id="subagent-beats-last-used-model",
+        ),
+        pytest.param(
+            {**_INTERACTIVE, "mode": "search"}, False, id="last-used-model-beats-search"
+        ),
+        pytest.param(
+            {"mode": "default", "approvalMode": "auto-review", "lastUsedModel": ""},
+            True,
+            id="empty-last-used-model",
+        ),
+        pytest.param({"mode": "default"}, False, id="unknown-older-store"),
+    ],
+)
+def test_store_meta_classification(tmp_path: Path, store_meta: dict, headless: bool):
+    """A store is skipped as headless only for subagents and non-interactive runs."""
+    db = tmp_path / "store.db"
+    _make_cursor_store(db, store_meta=store_meta)
+    ad = CursorCliAdapter()
+    records = ad.normalize_records(ad.load_records(db))
+    assert ad.is_headless_session(records) is headless
 
 
 # ─── load / normalize: meta obtained from store.db ────────────────────────
@@ -283,7 +332,8 @@ def _write_config(tmp_path: Path, filters: dict) -> Path:
     return cfg
 
 
-def test_convert_skips_cursor_auto_review_by_default(tmp_path, monkeypatch):
+def test_convert_skips_cursor_promptless_auto_review_by_default(tmp_path, monkeypatch):
+    """An auto-review store that never had an interactive prompt is not imported."""
     chats, out_dir, state = _seed_cursor(tmp_path)
     _make_cursor_store(chats / "store.db", store_meta={"approvalMode": "auto-review"})
     home = tmp_path / "home"
@@ -402,3 +452,53 @@ def test_exclude_headless_precedes_include_subagents_all(tmp_path, monkeypatch, 
     )
     assert sorted(out_dir.rglob("*.md")) == []
     assert "1 headless" in capsys.readouterr().out
+
+
+def test_default_sync_imports_only_the_interactive_auto_review_chat(tmp_path, monkeypatch):
+    """Default filters import the interactive chat alone, and the built site lists it."""
+    chats, out_dir, state = _seed_cursor(tmp_path)
+    shapes = {
+        "11111111": ("Birdhouse roof plan", _INTERACTIVE),
+        "22222222": ("Synthesis auto-review run", _SYNTHESIS),
+        "33333333": ("Synthesis ask-mode run", _SYNTHESIS_OTHER_APPROVAL),
+        "44444444": ("Nested reviewer task", {**_INTERACTIVE, **_SUBAGENT}),
+    }
+    for prefix, (name, meta) in shapes.items():
+        chat_id = f"{prefix}-2222-3333-4444-555555555555"
+        folder = chats.parent / chat_id
+        folder.mkdir()
+        _make_cursor_store(
+            folder / "store.db",
+            store_meta={
+                **meta,
+                "agentId": chat_id,
+                "createdAt": 1_776_333_600_000,
+                "name": name,
+            },
+        )
+    _patch_cursor(monkeypatch, tmp_path / "home")
+    c.discover_adapters()
+    assert c.convert_all(
+        adapters=["cursor_cli"],
+        out_dir=out_dir,
+        state_file=state,
+        config_file=tmp_path / "nonexistent.json",
+        include_current=True,
+    ) == 0
+    (raw,) = out_dir.rglob("*.md")
+    text = raw.read_text(encoding="utf-8")
+    assert "sessionId: 11111111-2222-3333-4444-555555555555" in text
+    assert "is_headless: false" in text
+
+    vault = tmp_path / "repo"
+    (vault / "wiki").mkdir()
+    configure_state_file(vault / "llmwiki-state.json")
+    assert build_site(
+        out_dir=vault / "site",
+        raw_sessions=out_dir,
+        raw_dir=vault / "raw",
+        wiki_dir=vault / "wiki",
+    ) == 0
+    page = (vault / "site" / "sessions" / "index.html").read_text(encoding="utf-8")
+    assert "Birdhouse roof plan" in page
+    assert "Synthesis ask-mode run" not in page
