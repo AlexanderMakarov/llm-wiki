@@ -361,7 +361,7 @@ def _migrate_legacy_state(
 
 
 def load_state(
-    path: Path, adapter_names: Iterable[str] | None = None
+    path: Path, adapter_names: Iterable[str] | None = None, *, persist: bool = True
 ) -> dict[str, Any]:
     """Load ``.llmwiki-state.json`` and migrate legacy absolute-path keys.
 
@@ -369,7 +369,8 @@ def load_state(
     On first load under the new schema we rewrite those keys in place to
     ``<adapter>::<relpath>`` so subsequent runs are portable across
     machines.  Keys we can't confidently re-map are kept verbatim so no
-    session is accidentally re-processed.
+    session is accidentally re-processed.  ``persist=False`` (dry runs)
+    migrates in memory only.
     """
     raw_from_disk: dict[str, Any] = {}
     try:
@@ -388,7 +389,7 @@ def load_state(
         return {}
     names = list(adapter_names or REGISTRY.keys())
     migrated, count = _migrate_legacy_state(raw_from_disk, names)
-    if count:
+    if count and persist:
         # Persist the migration so the next load is a pure pass-through.
         try:
             save_state(path, migrated)
@@ -423,6 +424,12 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
         sync["files"] = files
         return s
     _update_unified_state(_mut, path)
+
+
+def _restore_stamp(state: dict[str, Any], key: str, stamp: Any) -> None:
+    """Put back a stamp a forced run dropped for a session it then left alone."""
+    if stamp is not None:
+        state[key] = stamp
 
 
 def _utc_iso(moment: datetime) -> str:
@@ -2236,7 +2243,7 @@ def convert_all(
     out_dir = resolve_vault_dir(out_dir, DEFAULT_OUT_DIR, "raw", "sessions")
     state_file = _resolve_state_file(state_file)
     config = _resolve_convert_config(config_file)
-    state = {} if force else load_state(state_file, adapter_names=list(REGISTRY.keys()))
+    state = load_state(state_file, adapter_names=list(REGISTRY.keys()), persist=not dry_run)
     redact = Redactor(config)
     ignore = IgnoreMatcher.from_file(ignore_file)
     if ignore:
@@ -2361,7 +2368,7 @@ def convert_all(
             mtime = ref.mtime
             path = Path(ref.locator)
             key = f"{cls.name}::{ref.key}"
-            stored_mtime = mtime_from_state(state.get(key))
+            stored_mtime = None if force else mtime_from_state(state.get(key))
             if stored_mtime is not None and abs(stored_mtime - mtime) <= 1e-6:
                 unchanged += 1
                 _bump(cls.name, "unchanged")
@@ -2383,6 +2390,13 @@ def convert_all(
                 ignored_count += 1
                 _bump(cls.name, "ignored")
                 continue
+
+            # A forced run drops the stamp of each session it attempts, so one
+            # that does not finish is retried by the next sync. Sessions that
+            # --project, the ignore file or the lookback leaves out keep theirs.
+            # A Claude Code session that cannot be read is retried even under
+            # another --project: its project is known only once it loads.
+            forced_stamp = state.pop(key, None) if force else None
 
             # Markdown-source adapters (e.g. Obsidian) route through a simple
             # copy-with-redaction path rather than parse_jsonl.
@@ -2493,10 +2507,12 @@ def convert_all(
             if use_native_cwd:
                 project_slug = project_slug_from_native_cwd(redact(first_field(records, "cwd"))) or project_slug
                 if project and project not in project_slug:
+                    _restore_stamp(state, key, forced_stamp)
                     filtered += 1
                     _bump(cls.name, "filtered")
                     continue
                 if project_slug != encoded_project and ignore and ignore.is_ignored(project=project_slug, filename=path.name):
+                    _restore_stamp(state, key, forced_stamp)
                     ignored_count += 1
                     _bump(cls.name, "ignored")
                     continue
@@ -2615,6 +2631,7 @@ def convert_all(
             if since_dt and last_t and last_t < since_dt:
                 # Lookback-only skip: do NOT stamp sync.files — widening
                 # lookback later must still reconsider these on a normal sync.
+                _restore_stamp(state, key, forced_stamp)
                 filtered += 1
                 _bump(cls.name, "filtered")
                 _upsert_session_tokens_from_convert(

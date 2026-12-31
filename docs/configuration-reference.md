@@ -28,7 +28,7 @@ python3 -m llmwiki sync [options]
 | `--since` | `YYYY-MM-DD` | none | One-run lookback: only sessions on or after this date. Overrides durable `filters.since` / `adapters.*.since` for every source in the run (#192) |
 | `--project` | `substring` | none | Only sync projects whose slug contains this |
 | `--include-current` | flag | off | Don't skip live sessions (< 60 min old) |
-| `--force` | flag | off | Ignore state file, reconvert everything |
+| `--force` | flag | off | Reconvert the selected sessions even when unchanged |
 | `--force-resync` | flag | off | Override the newer-schema / corrupt-state guard (#29) and reconvert from scratch. Implies `--force`; may duplicate an already-populated `raw/` |
 | `--dry-run` | flag | off | Preview what would be written |
 | `--download-images` | flag | off | Download remote images in `.md` files to `raw/assets/` |

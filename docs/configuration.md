@@ -232,7 +232,7 @@ python3 -m llmwiki sync [options]
 --since YYYY-MM-DD        One-run lookback (overrides filters.since / adapters.*.since)
 --project <substring>     Only sync projects whose slug contains this substring
 --include-current         Don't skip live (<60 min) sessions
---force                   Ignore the state file; reconvert everything
+--force                   Reconvert the selected sessions even when unchanged
 --fail-on-errors          Exit 1 if any file fails to convert
 --vault PATH              Write into an external vault (also sets active state file)
 --status                  Show last-sync + counters + quarantine (no sync)

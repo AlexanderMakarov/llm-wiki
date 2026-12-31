@@ -87,7 +87,7 @@ python3 -m llmwiki sync --force
 | `--since YYYY-MM-DD` | Only sessions on/after this date (e.g. `--since 2026-04-01`). Overrides durable `filters.since` / `adapters.*.since` for every source this run. Absent CLI flag: use config lookback, or unlimited if unset. See [configuration-reference.md — Sync lookback](../configuration-reference.md#sync-lookback). |
 | `--project SUBSTRING` | Filter by project-slug substring. |
 | `--include-current` | Include sessions < 60 min old (default skips live ones). |
-| `--force` | Ignore the mtime state file, reconvert everything. |
+| `--force` | Reconvert the selected sessions even when unchanged. Sessions left out by `--adapter`, `--project`, or `--since` keep their sync state. A session that cannot be read is retried by the next sync, even if `--project` might exclude it. |
 | `--auto-build` / `--no-auto-build` | Rebuild `site/` after sync (default: on). |
 | `--auto-lint` / `--no-auto-lint` | Run `lint` after sync (default: on). |
 | `--vault PATH` | Vault-overlay mode — write new pages inside the given Obsidian / Logseq vault instead of `wiki/`. See [`guides/existing-vault.md`](../guides/existing-vault.md). |

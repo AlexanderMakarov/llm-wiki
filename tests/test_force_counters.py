@@ -23,15 +23,19 @@ case checks both the on-disk JSON and the in-memory state structure.
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from builtins import classmethod
 from pathlib import Path
 
 import pytest
 
 from llmwiki import quarantine, run_outcomes
+from llmwiki.adapters import discover_all
 from llmwiki.adapters.claude_code import ClaudeCodeAdapter
 from llmwiki.adapters.codex_cli import CodexCliAdapter
 from llmwiki.convert import UNREADABLE_REASON, convert_all
+from tests.conftest import FIXTURES_DIR
 
 
 def _sync_state(path: Path) -> dict:
@@ -227,6 +231,21 @@ def test_force_and_dry_run_combined_does_not_write(fake_repo):
     assert not fake_repo["state_file"].exists(), (
         "--force --dry-run wrote to state file — dry-run must win"
     )
+
+
+def test_dry_run_leaves_legacy_state_keys_on_disk(fake_repo):
+    """A dry run does not write the rename of legacy ``cursor::`` keys."""
+    discover_all()  # the rename needs the Cursor adapter registered
+    state_file = fake_repo["state_file"]
+    state_file.write_text(
+        json.dumps({"sync": {"files": {"cursor::thread-1": "2026-01-05T10:00:00Z"}}}),
+        encoding="utf-8",
+    )
+    before = state_file.read_bytes()
+    assert _run(fake_repo, dry_run=True) == 0
+    assert state_file.read_bytes() == before
+    assert _run(fake_repo) == 0
+    assert "cursor_ide::thread-1" in _sync_files(state_file)
 
 
 # ─── Corrupt state file is gracefully re-created with new _meta ──────────
@@ -519,3 +538,75 @@ def test_clean_run_clears_a_recorded_store_error(fake_repo, monkeypatch):
 
     assert "error" not in _adapters(fake_repo)["codex_cli"]
     assert run_outcomes.sync_failure(rc, state_file=fake_repo["state_file"], started_at=started) is None
+
+
+# ─── A narrowed --force keeps what it did not handle (#482) ───────────────
+
+
+def _stamp(fake_repo, name: str):
+    """The stored ``sync.files`` stamp of the source file called ``name``."""
+    files = _sync_files(fake_repo["state_file"])
+    return next((v for k, v in files.items() if k.endswith(name)), None)
+
+
+def _age_page(fake_repo, name: str) -> tuple[Path, int]:
+    """Give the raw page of session ``name`` an old mtime, so a rewrite shows."""
+    page = next(p for p in fake_repo["out_dir"].glob("*.md") if name in p.read_text(encoding="utf-8"))
+    os.utime(page, (1_700_000_000, 1_700_000_000))
+    return page, page.stat().st_mtime_ns
+
+
+def test_force_one_adapter_keeps_the_other_adapters_stamps(fake_repo):
+    """``--force --adapter X`` leaves adapter Y's sessions unchanged for the next full sync."""
+    codex = fake_repo["root"] / ".codex" / "sessions" / "rollout-one.jsonl"
+    codex.parent.mkdir(parents=True)
+    shutil.copy(FIXTURES_DIR / "codex_token_count_session.jsonl", codex)
+    _run(fake_repo, adapters=["claude_code", "codex_cli"])
+    stamp = _stamp(fake_repo, "session-one.jsonl")
+    assert stamp and _stamp(fake_repo, "rollout-one.jsonl")
+    page, aged = _age_page(fake_repo, "session-one")
+
+    _run(fake_repo, adapters=["codex_cli"], force=True)
+    assert _sync_counters(fake_repo["state_file"])["codex_cli"]["converted"] == 1
+    assert _stamp(fake_repo, "session-one.jsonl") == stamp
+
+    _run(fake_repo, adapters=())
+    assert _sync_counters(fake_repo["state_file"])["claude_code"]["unchanged"] == 1
+    assert page.stat().st_mtime_ns == aged
+
+
+@pytest.mark.parametrize("narrowing", [{"project": "other-proj"}, {"since": "2026-05-01"}])
+def test_narrowed_force_keeps_stamps_of_sessions_it_skipped(fake_repo, narrowing):
+    """``--force`` with ``--project`` or ``--since`` leaves the excluded session unchanged."""
+    newer = _seed_jsonl(fake_repo["root"], "other-proj", "session-two")
+    newer.write_text(newer.read_text().replace("2026-04-26", "2026-06-01"), encoding="utf-8")
+    _run(fake_repo)
+    stamp = _stamp(fake_repo, "session-one.jsonl")
+    assert stamp
+    page, aged = _age_page(fake_repo, "session-one")
+
+    _run(fake_repo, force=True, **narrowing)
+    assert _sync_counters(fake_repo["state_file"])["claude_code"]["converted"] == 1
+    assert _stamp(fake_repo, "session-one.jsonl") == stamp
+
+    _run(fake_repo)
+    assert _sync_counters(fake_repo["state_file"])["claude_code"]["unchanged"] == 2
+    assert page.stat().st_mtime_ns == aged
+
+
+def test_session_that_fails_a_forced_run_is_retried(fake_repo, monkeypatch):
+    """A converted file that fails under ``--force`` is read again by the next plain sync."""
+    _run(fake_repo)
+
+    def unreadable(self, path):
+        raise OSError("disk hiccup")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ClaudeCodeAdapter, "load_records", unreadable)
+        _run(fake_repo, force=True)
+    assert _sync_counters(fake_repo["state_file"])["claude_code"]["errored"] == 1
+
+    _run(fake_repo)
+    counters = _sync_counters(fake_repo["state_file"])["claude_code"]
+    assert counters["unchanged"] == 0
+    assert counters["converted"] == 1

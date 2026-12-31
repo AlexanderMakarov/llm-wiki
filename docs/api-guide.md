@@ -26,7 +26,7 @@ rc = convert_all(
     since=None,            # str | None -- one-run "YYYY-MM-DD"; overrides filters.since / adapters.*.since
     project=None,          # str | None -- substring filter on project slug
     include_current=False, # bool -- include live sessions (< 60 min old)
-    force=False,           # bool -- ignore state file, reconvert everything
+    force=False,           # bool -- reconvert the selected sessions even when unchanged
     dry_run=False,         # bool -- preview without writing
 )
 # Returns: 0 on success, non-zero on error

@@ -11,7 +11,7 @@ Versions below 1.0 are pre-production — API and file formats may change.
 ### Added
 
 - **Gemini conversations import, from Antigravity CLI and Gemini CLI (#475, #329)** — `sync` now reads both tools' conversations under `~/.gemini` as one agent, Gemini: prompts, replies, tool activity, model, project, title, sub-agents, and measured tokens. Scripted `agy -p` runs are skipped by default; Gemini CLI does not mark scripted runs, so those import. The adapter no longer mistakes Antigravity's prompt history and partial transcripts for conversations. Home offers an `agy` launcher for candidate review, and `install-agent-kit --commands-as-skills` installs `/wiki-*` as skills for agents that take slash commands from skills. Docs: [`docs/adapters/gemini-cli.md`](docs/adapters/gemini-cli.md), [`docs/reference/cli.md`](docs/reference/cli.md).
-  - *Release note:* Antigravity CLI and Gemini CLI conversations now import with their tokens. For the `/wiki-*` commands in Antigravity CLI, run `llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills` (#475).
+  - *Release note:* Antigravity CLI and Gemini CLI conversations now import with their tokens. For the `/wiki-*` commands in Antigravity CLI, run `llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills`. If you synced with an earlier version while `~/.gemini` existed, run `llmwiki sync --adapter gemini_cli --force` once (#475, #482).
 
 - **Weekly tokens per agent on Activity (#468)** — Analytics shows **Agents Tokens weekly** directly after **Agents Tokens**: one bar per Sunday-to-Saturday week (UTC), stacked by agent and lined up with the heatmap columns. The legend lists each agent’s total for the last 18 months, and hovering a week shows its dates, total, and per-agent amounts. The chart is hidden when no day has tokens. Each agent has a fixed color from the new `--agent-*` tokens. Docs: [`docs/reference/ui.md`](docs/reference/ui.md#analytics), [`docs/maintainers/brand-system.md`](docs/maintainers/brand-system.md#agent-chart-colors).
   - *Release note:* Analytics now charts tokens per week split by agent, so you can see which agent caused a spike (#468).
@@ -33,6 +33,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
   - *Release note:* Maintainers only: release tags need a message with a theme and a summary, which opens the release page (#457).
 
 ### Fixed
+
+- **A narrowed `sync --force` keeps the other sessions' sync state (#482)** — `sync --force` with `--adapter`, `--project`, or `--since` erased the record of every session it did not handle, so the next plain `sync` converted them all again. It now resets only the sessions it reconverts. Docs: [`docs/reference/cli.md`](docs/reference/cli.md).
+  - *Release note:* `sync --force` limited to one agent, project, or date no longer makes the next sync reconvert everything else (#482).
 
 - **One unreadable conversation no longer stops `sync` (#475)** — when an importer fails on a file, `sync` reports it as an error, quarantines it, and goes on with the rest. An id that contains path separators can no longer place a page outside `raw/sessions/`.
   - *Release note:* A conversation file that an importer cannot handle is reported and skipped instead of ending the whole sync (#475).

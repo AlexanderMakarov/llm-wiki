@@ -3453,7 +3453,7 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument("--since", type=str, help="Only sessions on or after YYYY-MM-DD")
     sync.add_argument("--project", type=str, help="Substring filter on project slug")
     sync.add_argument("--include-current", action="store_true", help="Don't skip live sessions (<60 min)")
-    sync.add_argument("--force", action="store_true", help="Ignore state file, reconvert everything")
+    sync.add_argument("--force", action="store_true", help="Reconvert the selected sessions even when unchanged")
     sync.add_argument(
         "--force-resync", action="store_true",
         help="Override the newer-schema/corrupt-state guard and reconvert "

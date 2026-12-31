@@ -68,7 +68,7 @@ The converter supports flags the user may want:
 python3 -m llmwiki sync --project <substring>       # only one project
 python3 -m llmwiki sync --since 2026-04-01          # only recent
 python3 -m llmwiki sync --include-current           # include <60min live
-python3 -m llmwiki sync --force                     # ignore state, reconvert all
+python3 -m llmwiki sync --force                     # reconvert the selected sessions even when unchanged
 python3 -m llmwiki sync --status                    # last sync + counters (no write)
 ```
 
