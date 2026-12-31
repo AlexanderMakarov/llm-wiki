@@ -39,6 +39,10 @@ Interactive chats stay valuable: outcomes of automation often reappear inside a 
 
 - **Acceptance Criteria:**
   - [x] Given a non-interactive Cursor Agent CLI run, when I sync with the default setting, then it is skipped; the estimate omits it the same way.
+  - [x] Given I chatted with Cursor Agent CLI in the terminal while it approved tool calls through Auto-review, when I sync with the default setting, then the chat is collected and appears on the Sessions page.
+  - [x] Given a nested agent or a wiki-synthesis run started by llmwiki, when I sync with the default setting, then it stays skipped, whichever approval mode I use.
+  - [x] Given an older chat that does not show how it was started, when I sync with the default setting, then it is collected.
+  - [x] Given chats that an earlier version skipped because of Auto-review, when I run the documented recovery and sync, then each chat is collected once, and other sessions are left alone.
   - [x] This change does not claim to fix Cursor IDE `state.vscdb` ingest — that remains [#2](https://github.com/AlexanderMakarov/llm-wiki/issues/2).
   - [x] Docs distinguish Cursor Agent CLI (works) from Cursor IDE (not ingested yet).
 
@@ -101,3 +105,10 @@ Interactive chats stay valuable: outcomes of automation often reappear inside a 
 - Inventing automation detection for Obsidian notes or ChatGPT export
 - New sync UI or per-agent skip dashboard
 - Other roadmap items
+
+## Change Log
+
+### 2026-12-31 — Auto-review chats are not automated runs ([#486](https://github.com/AlexanderMakarov/llm-wiki/issues/486))
+
+- **Why:** Auto-review only decides who approves tool calls. People use it in ordinary chats, and those chats were silently missing from the wiki.
+- **What changed:** R2 now says that Auto-review chats are collected, that nested agents and llmwiki's own synthesis runs stay skipped in every approval mode, that older chats with no launch evidence are kept, and that wrongly skipped chats can be recovered once.

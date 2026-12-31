@@ -31,6 +31,7 @@ from llmwiki import (
     install_agent_kit,
     migrate_broken_provenance,
     migrate_claude_project_slugs,
+    migrate_cursor_auto_review,
     migrate_discarded_topic_links,
     migrate_dismissal_ledger,
     migrate_doc_source_provenance,
@@ -1871,6 +1872,11 @@ _MIGRATIONS: tuple[tuple[str, str, str], ...] = (
         "Preview with --dry-run after upgrading if non-Latin folders appear under a truncated project name. Runs offline and is safe to re-run.",
     ),
     (
+        "cursor-auto-review",
+        "Drop the sync stamps of interactive Cursor CLI chats that sync skipped as automated because they ran with approvalMode auto-review, so the next plain sync imports them.",
+        "Run once after upgrading if you use Cursor CLI with auto-review approvals and those chats are missing from the wiki, then run `llmwiki sync --adapter cursor_cli`. Preview with --dry-run. Writes only llmwiki-state.json; raw/, wiki/ and other sessions are not touched. Safe to re-run.",
+    ),
+    (
         "source-page-paths",
         "Move real wiki/sources pages whose filename differs from the one synth derives for their source_file today to that derived path, rewrite the [[links]] and sources: entries that point at them, and record synth state for those sources.",
         "Run when every synth prints that sources were skipped because a real page already claims them, or when synth --estimate / Home keep counting sources as pending that already have a real page. If document source pages still have a blank source_file, run doc-source-provenance first. Reads only existing wiki pages and raw frontmatter — no LLM call, and raw/ is never written.",
@@ -2123,6 +2129,16 @@ def cmd_migrate_claude_project_slugs(args: argparse.Namespace) -> int:
         print(f"Claude project slug migration blocked: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def cmd_migrate_cursor_auto_review(args: argparse.Namespace) -> int:
+    """Let sync import interactive Cursor CLI chats it skipped as automated (#486)."""
+    report = migrate_cursor_auto_review.run_migration(
+        vault=Path(args.vault),
+        dry_run=bool(getattr(args, "dry_run", False)),
+    )
+    migrate_cursor_auto_review.print_report(report)
+    return 1 if report["errors"] else 0
 
 
 def cmd_migrate_source_page_paths(args: argparse.Namespace) -> int:
@@ -3947,6 +3963,23 @@ def build_parser() -> argparse.ArgumentParser:
     migrate_claude.add_argument("--vault", type=Path, required=True, help="Vault root to repair")
     migrate_claude.add_argument("--dry-run", action="store_true", help="List planned changes without writing")
     migrate_claude.set_defaults(func=cmd_migrate_claude_project_slugs)
+
+    migrate_cursor = add_migration(
+        "cursor-auto-review", *_mig_by_name["cursor-auto-review"],
+        short="Let sync import interactive Cursor CLI chats it skipped as automated",
+    )
+    migrate_cursor.add_argument(
+        "--vault",
+        type=Path,
+        required=True,
+        help="Vault root containing llmwiki-state.json",
+    )
+    migrate_cursor.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="List the sessions that would be released; write nothing",
+    )
+    migrate_cursor.set_defaults(func=cmd_migrate_cursor_auto_review)
 
     migrate_paths = add_migration(
         "source-page-paths", *_mig_by_name["source-page-paths"],

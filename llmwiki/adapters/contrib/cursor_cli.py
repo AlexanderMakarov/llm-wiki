@@ -52,6 +52,8 @@ from llmwiki.cursor_usage_ledger import usage_records_from_ledger_cache
 # ``is_headless_session`` + ``render_session_markdown``.
 _CURSOR_CLI_META_TYPE = "cursor_cli_meta"
 _AUTO_REVIEW_MODE = "auto-review"
+# Store-meta ``mode`` Cursor records for ``--mode ask`` launches.
+_SEARCH_MODE = "search"
 
 # Default store-meta title Cursor writes before the user renames the chat.
 # Exact store spelling plus any casefold match — not a user-assigned name (#249).
@@ -77,6 +79,11 @@ _CURSOR_CHAT_FOLDER_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
     re.IGNORECASE,
 )
+
+
+def is_auto_review(value: Any) -> bool:
+    """True when an ``approvalMode`` value means auto-review (case/space-insensitive)."""
+    return isinstance(value, str) and value.strip().lower() == _AUTO_REVIEW_MODE
 
 
 def _looks_like_cursor_chat_folder(name: str) -> bool:
@@ -123,12 +130,36 @@ class CursorCliAdapter(BaseAdapter):
 
     # ── non-JSONL load: parse the SQLite blob store into ordered messages ──
 
+    @classmethod
+    def read_store_meta(cls, path: Path | str) -> dict[str, Any] | None:
+        """Read one ``store.db``'s launch metadata without loading its messages.
+
+        Opens the store read-only. Returns ``None`` when no meta row decodes;
+        raises ``sqlite3.Error`` when the store cannot be read.
+        """
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        con.text_factory = bytes
+        try:
+            return cls._meta_from_connection(con)
+        finally:
+            con.close()
+
+    @classmethod
+    def _meta_from_connection(cls, con: sqlite3.Connection) -> dict[str, Any] | None:
+        """Decode the launch metadata over an open store connection."""
+        return cls._decode_store_meta(con.execute("SELECT key, value FROM meta").fetchall())
+
+    @classmethod
+    def read_audit_record(cls, path: Path | str) -> dict[str, Any] | None:
+        """Return the ``cursor_cli_meta`` record of one store, without its messages."""
+        return cls._audit_record_for_store(path, cls.read_store_meta(path))
+
     def load_records(self, path: Path) -> list[dict[str, Any]]:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         con.text_factory = bytes
         try:
             blobs = dict(con.execute("SELECT id, data FROM blobs").fetchall())
-            meta_rows = con.execute("SELECT key, value FROM meta").fetchall()
+            store_meta = self._meta_from_connection(con)
         finally:
             con.close()
 
@@ -141,7 +172,6 @@ class CursorCliAdapter(BaseAdapter):
             if isinstance(obj, dict) and ("role" in obj or "content" in obj):
                 json_msgs[bid.decode()] = obj
 
-        store_meta = self._decode_store_meta(meta_rows)
         root_id = (store_meta or {}).get("latestRootBlobId") or None
         ordered_ids = self._order_by_tree(root_id, blobs, set(json_msgs))
         if ordered_ids:
@@ -149,7 +179,15 @@ class CursorCliAdapter(BaseAdapter):
         else:
             # Fallback: no recoverable tree — return messages in arbitrary store order.
             messages = list(json_msgs.values())
-        audit = self._audit_record_from_store_meta(store_meta)
+        audit = self._audit_record_for_store(path, store_meta)
+        return ([audit] + messages) if audit is not None else messages
+
+    @classmethod
+    def _audit_record_for_store(
+        cls, path: Path | str, store_meta: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """Build the audit record, taking a missing session id from the chat folder."""
+        audit = cls._audit_record_from_store_meta(store_meta)
         # Chat-folder UUID is the conversation_id hooks / stream-json use.
         # Only treat parent as a session id when it looks like a Cursor chat
         # folder (UUID), not a pytest tmp dir holding a bare store.db (#325).
@@ -165,7 +203,7 @@ class CursorCliAdapter(BaseAdapter):
                 audit.get("sessionId") or ""
             ).strip():
                 audit["sessionId"] = folder_id
-        return ([audit] + messages) if audit is not None else messages
+        return audit
 
     @staticmethod
     def _decode_store_meta(meta_rows: list[tuple]) -> dict[str, Any] | None:
@@ -215,6 +253,12 @@ class CursorCliAdapter(BaseAdapter):
         am = store_meta.get("approvalMode")
         if am is not None and am != "":
             audit["approvalMode"] = am
+
+        # Launch evidence for ``is_headless_session``; not written to frontmatter.
+        for key in ("lastUsedModel", "mode"):
+            value = store_meta.get(key)
+            if isinstance(value, str) and value.strip():
+                audit[key] = value.strip()
 
         name = store_meta.get("name")
         if name is not None and str(name).strip():
@@ -306,31 +350,35 @@ class CursorCliAdapter(BaseAdapter):
         return out
 
     def is_headless_session(self, records: list[dict[str, Any]]) -> bool:
-        """True for Cursor nested Task/subagents or auto-review launches (#180).
+        """True for Cursor nested agents and scripted ``-p`` launches (#180, #486).
 
-        Headless when store meta has ``subagentInfo`` present **or**
-        ``approvalMode`` equals ``auto-review`` (case-normalized). Interactive
-        top-level Agent sessions (no subagentInfo, not auto-review) stay
-        eligible.
+        The first matching rule decides, over the whole record list:
 
-        ``subagentInfo`` may be a dict, a non-empty string, or another non-None
-        value — presence is enough. Never call ``.keys()`` / ``.get`` on a
-        non-dict value.
+        1. ``subagentInfo`` present — headless (nested Task / subagent). It may
+           be a dict, a string, or another non-None value; presence is enough.
+        2. Non-empty ``lastUsedModel`` — interactive. Cursor writes it only
+           when a prompt is submitted in the interactive UI.
+        3. ``approvalMode`` auto-review, or ``mode`` ``search`` (``--mode
+           ask``) — headless. Without ``lastUsedModel`` these are ``-p`` jobs.
+        4. Otherwise not headless: stores that record none of these fields
+           stay eligible.
 
         Precedence vs ``include_subagents``: Cursor nested agents are gated by
         ``exclude_headless`` (this method), not by Claude's path-based
         ``include_subagents`` filter. ``convert_all`` applies exclude_headless
         first; turning that filter off still includes these sessions.
         """
-        for r in records:
-            if not isinstance(r, dict):
-                continue
-            if "subagentInfo" in r and r.get("subagentInfo") is not None:
-                return True
-            am = r.get("approvalMode")
-            if isinstance(am, str) and am.strip().lower() == _AUTO_REVIEW_MODE:
-                return True
-        return False
+        rows = [r for r in records if isinstance(r, dict)]
+        if any(r.get("subagentInfo") is not None for r in rows):
+            return True
+        for r in rows:
+            model = r.get("lastUsedModel")
+            if isinstance(model, str) and model.strip():
+                return False
+        return any(
+            is_auto_review(r.get("approvalMode")) or r.get("mode") == _SEARCH_MODE
+            for r in rows
+        )
 
     def assigned_session_name(
         self, path: Path | str, records: list[dict[str, Any]]

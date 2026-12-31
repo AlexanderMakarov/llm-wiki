@@ -37,6 +37,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Fixed
 
+- **Interactive Cursor CLI chats with auto-review approvals import again (#486)** — `filters.exclude_headless` took `approvalMode: auto-review` as proof of a scripted run, so sync skipped chats you typed yourself. A chat with a prompt submitted in the interactive UI now always imports. Nested agents and `-p` jobs with `auto-review` stay skipped, and `-p` jobs with `--mode ask` are now skipped too. The new `llmwiki migrate cursor-auto-review` lets sync pick up chats it already skipped. Docs: [`docs/adapters/cursor-cli.md`](docs/adapters/cursor-cli.md#automated-headless-sessions), [`docs/UPGRADING.md`](docs/UPGRADING.md).
+  - *Release note:* Cursor CLI chats you ran with auto-review approvals now import. To recover the ones already skipped, run `llmwiki migrate cursor-auto-review --vault PATH`, then `llmwiki sync --adapter cursor_cli --vault PATH` (#486).
+
 - **A narrowed `sync --force` keeps the other sessions' sync state (#482)** — `sync --force` with `--adapter`, `--project`, or `--since` erased the record of every session it did not handle, so the next plain `sync` converted them all again. It now resets only the sessions it reconverts. Docs: [`docs/reference/cli.md`](docs/reference/cli.md).
   - *Release note:* `sync --force` limited to one agent, project, or date no longer makes the next sync reconvert everything else (#482).
 

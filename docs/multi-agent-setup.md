@@ -32,7 +32,7 @@ Per-adapter detail: [Claude Code](adapters/claude-code.md) · [Codex CLI](adapte
 | Source | Counts as automated (skipped when filter is on) |
 |---|---|
 | Claude Code | `entrypoint` starts with `sdk-` (e.g. `sdk-cli`) **or** `promptSource` is `sdk` — headless `claude -p` / Agent SDK runs |
-| Cursor Agent CLI | Store meta has `subagentInfo` **or** `approvalMode` is `auto-review`. Interactive top-level Agent chats stay eligible. Nested Task/subagent runs are classified under `exclude_headless` (not `include_subagents`) |
+| Cursor Agent CLI | Store meta has `subagentInfo` (nested agents), **or** has no `lastUsedModel` and either `approvalMode` is `auto-review` or `mode` is `search` (`-p` jobs). Interactive chats stay eligible in every approval mode, and so do stores with none of these fields. Nested Task/subagent runs are classified under `exclude_headless` (not `include_subagents`) |
 | Cursor IDE | `composerHeaders.isSubagent` — agents spawned from a parent Composer stay skipped; user-facing Composer chats stay eligible |
 | Codex CLI, OpenCode, Copilot CLI, Copilot Chat | No verified automation markers in the store yet — sessions are treated as **not** headless |
 | OpenClaw | **All** OpenClaw sessions are treated as not headless |
