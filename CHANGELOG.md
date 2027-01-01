@@ -10,6 +10,8 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Added
 
+- `llmwiki synth` can use a local model server or a hosted Chat Completions endpoint with `--backend openai_compatible` (#445).
+
 - **Gemini conversations import, from Antigravity CLI and Gemini CLI (#475, #329)** — `sync` now reads both tools' conversations under `~/.gemini` as one agent, Gemini: prompts, replies, tool activity, model, project, title, sub-agents, and measured tokens. Scripted `agy -p` runs are skipped by default; Gemini CLI does not mark scripted runs, so those import. The adapter no longer mistakes Antigravity's prompt history and partial transcripts for conversations. Home offers an `agy` launcher for candidate review, and `install-agent-kit --commands-as-skills` installs `/wiki-*` as skills for agents that take slash commands from skills. Docs: [`docs/adapters/gemini-cli.md`](docs/adapters/gemini-cli.md), [`docs/reference/cli.md`](docs/reference/cli.md).
   - *Release note:* Antigravity CLI and Gemini CLI conversations now import with their tokens. For the `/wiki-*` commands in Antigravity CLI, run `llmwiki install-agent-kit --dest ~/.gemini/config --commands-as-skills`. If you synced with an earlier version while `~/.gemini` existed, run `llmwiki sync --adapter gemini_cli --force` once (#475, #482).
 

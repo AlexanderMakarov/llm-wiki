@@ -4,6 +4,8 @@
 
 Everything below is measured against the real `source_page.md` prompt via `claude -p - --output-format json`, which returns a `usage` block. Reproduce any row yourself with the recipe at the bottom.
 
+For `openai_compatible`, `--estimate` looks up the configured model on the static rate card. If there is no match, it warns and uses the default pricing model. Set `synthesis.pricing` for the actual service. A local gateway can route to a paid model. Finished requests report tokens when available. Completion tokens already include reasoning tokens. The backend does not infer a dollar amount from usage.
+
 ## How LLM pricing works
 
 Providers bill per **million tokens** (MTok), at different rates for each direction. A token is roughly 4 characters of English prose — the estimator in `llmwiki/cache.py` uses exactly that heuristic (`CHARS_PER_TOKEN = 4`).
@@ -94,6 +96,7 @@ The split is **not** Claude-specific. `split_prompt_template()` lives in `llmwik
 |---|---|---|
 | `claude` CLI | `--system-prompt` | 1h prompt cache, reused across invocations |
 | `cursor_cli` | leading stdin prompt text (stable half first) | Cursor bills cache read/write at the provider layer (hooks / usage APIs expose `cache_read` / `cache_write`); Agent CLI has no usable `--system-prompt` for normal accounts, so the stable half is prepended for correctness and best-effort automatic prefix caching. Lean argv is `-p` + `--mode ask` + `--sandbox enabled` + `--allowed-tools truncated_tool_call` (tiny allowlist cuts tool-schema tokens; agent system prompt remains) |
+| `openai_compatible` | stable prefix as a system message | Caching and rates depend on the endpoint |
 | `ollama` | `system` field on `/api/generate` | KV-cache prefix reuse (no billing) |
 | OpenAI / OpenRouter *(not built)* | leading system message | automatic prefix caching, ~50% off repeated prefixes |
 | Anthropic API *(scaffolded)* | `cache_control` breakpoint after the prefix | explicit, see [`prompt-caching.md`](prompt-caching.md) |

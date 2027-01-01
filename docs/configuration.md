@@ -132,7 +132,7 @@ Minimal config:
 ```jsonc
 {
   "synthesis": {
-    // "dummy" (default) | "ollama" | "claude" | "cursor_cli"
+    // "dummy" (default) | "ollama" | "claude" | "cursor_cli" | "openai_compatible"
     "backend": "cursor_cli",
     "cursor_cli": { "model": "composer-2.5", "timeout": 180 },
     "claude": { "model": "sonnet", "lean": true },
@@ -144,17 +144,60 @@ Minimal config:
 | Backend | What it does | Needs |
 |---|---|---|
 | `dummy` | Canned stub page: metadata summary, one `[[ProjectEntity]]` link, plain-text `## Raw Mentions`. For previews/tests. | nothing |
+| `openai_compatible` | Non-streaming text via [Chat Completions](#chat-completions). | An API root, a model ID and optionally a token. |
 | `ollama` | Local LLM over the Ollama HTTP API. Configure `synthesis.ollama.{model,base_url,timeout,max_retries,usable_body_chars,context_window_tokens}` (flat legacy keys still work for the first four). | running `ollama serve` |
 | `claude` | Synchronous `claude -p` CLI calls (#16). Prefer nested `synthesis.claude.{model,path,timeout,lean,effort,usable_body_chars,context_window_tokens}`; flat `claude_*` keys remain as fallbacks. Default model `sonnet`. `llmwiki install-automation` pins absolute `synthesis.claude.path` when unset so systemd catch-up still finds the binary (#275). | `claude` on `$PATH` (or `synthesis.claude.path` / `claude_path`) |
 | `cursor_cli` | Synchronous Cursor Agent CLI (`agent -p` / `cursor-agent`) (#230). Nested `synthesis.cursor_cli.{model,timeout,usable_body_chars,context_window_tokens}` only (default model `composer-2.5`). Binary from `$PATH` — no path key. Lean flags: `-p`, `--mode ask`, `--sandbox enabled`, `--allowed-tools truncated_tool_call` (shrinks tool schemas; still no empty system-prompt / empty-MCP switch). | `agent` or `cursor-agent` on `$PATH`, authenticated |
 
 **Not the same as session ingest.** `synthesis.backend: cursor_cli` is the *generator* that writes wiki pages. The contrib adapters `cursor_cli` (Agent CLI chats under `~/.cursor/chats/`) and `cursor_ide` (IDE Composer / `state.vscdb`) only *ingest* transcripts into `raw/` — configuring one does not select the other.
 
+### Chat Completions
+
+If you run LM Studio, start its server and copy the ID of a loaded model.
+Set the following block in `config.json`, replacing the example ID.
+
+```json
+{
+  "synthesis": {
+    "backend": "openai_compatible",
+    "openai_compatible": {
+      "base_url": "http://127.0.0.1:1234/v1",
+      "model": "google/gemma-4-e4b",
+      "timeout": 180
+    }
+  }
+}
+```
+
+Run `llmwiki synth --check` to probe `GET /v1/models` without sending a page.
+A successful probe confirms that the server returns a model list. It cannot
+confirm access to your chosen model. Use a small synthetic vault for the
+first run. Match the document budget below to the loaded context window.
+
+For a hosted endpoint, set the complete HTTPS API root including its path
+(for example, `https://openrouter.ai/api/v1`). Set `model` to the provider's ID.
+If the server requires a token, add `"api_key_env": "WIKI_MODEL_KEY"` beside
+`model` and set that variable in the process running llmwiki, including any
+scheduled job. Omit the field for a server without authentication. Only use
+trusted configuration files. Use a dedicated token and keep its value out of
+the vault and config.
+
+Each generation sends the prompt to `/chat/completions` under the API root.
+This can include source text, metadata, candidate names and overview material.
+Even a loopback router may forward those data to a paid service. Check where
+the server sends requests before enabling synthesis. A failed generation
+is never automatically replayed by this backend. Check usage before retrying
+a timeout. Only final assistant text is used for the page.
+
+To try it once, keep your existing `synthesis.backend` and pass
+`--backend openai_compatible` to `llmwiki synth`. Omit the flag on the next
+run to return to your saved backend.
+
 ### Choosing the document body budget
 
 A long document is stored whole and chunked **in memory** at synth time; each chunk is one backend call, and the outputs are stitched into one wiki page. The chunk size is the backend's **usable body budget** — how many raw-body characters one call can carry. It applies to documents only: session and evidence bodies keep the fixed 8,000-character send cap.
 
-Each backend block (`synthesis.claude`, `synthesis.cursor_cli`, `synthesis.ollama`) takes two optional keys:
+Each backend block (`synthesis.claude`, `synthesis.cursor_cli`, `synthesis.ollama`, `synthesis.openai_compatible`) takes two optional keys:
 
 | Key | Meaning |
 |---|---|

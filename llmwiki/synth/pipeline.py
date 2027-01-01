@@ -70,6 +70,7 @@ from llmwiki.synth.claude_cli import ClaudeCLISynthesizer, load_claude_config
 from llmwiki.synth.cursor_cli import CursorCLISynthesizer, load_cursor_cli_config
 from llmwiki.synth.estimate import synthesize_estimate_report
 from llmwiki.synth.ollama import OllamaSynthesizer, load_ollama_config
+from llmwiki.synth.openai_compatible import OpenAICompatibleSynthesizer
 from llmwiki.synth.reporting import print_synth_run_start
 from llmwiki.synth.stitch import stitch_chunk_bodies
 from llmwiki.tags import TagEntry, near_duplicate_tags
@@ -270,6 +271,7 @@ def resolve_backend(
       - ``"ollama"`` — local Ollama HTTP backend (#35)
       - ``"claude"`` — synchronous ``claude -p`` CLI calls (#16).
         Nested ``synthesis.claude`` (flat ``claude_*`` fallback).
+      - ``"openai_compatible"`` — non-streaming HTTP Chat Completions.
       - ``"cursor_cli"`` — Cursor Agent CLI (#230). Nested
         ``synthesis.cursor_cli`` only; binary from ``$PATH``.
 
@@ -278,6 +280,9 @@ def resolve_backend(
     """
     synth_cfg = (cfg or {}).get("synthesis", {}) or {}
     name = (synth_cfg.get("backend") or "dummy").strip().lower()
+
+    if name == "openai_compatible":
+        return OpenAICompatibleSynthesizer(cfg)
 
     if name == "ollama":
         return OllamaSynthesizer(config=load_ollama_config(cfg))
