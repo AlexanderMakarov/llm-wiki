@@ -170,9 +170,16 @@ Set the following block in `config.json`, replacing the example ID.
 ```
 
 Run `llmwiki synth --check` to probe `GET /v1/models` without sending a page.
-A successful probe confirms that the server returns a model list. It cannot
-confirm access to your chosen model. Use a small synthetic vault for the
-first run. Match the document budget below to the loaded context window.
+Some servers publish the list without authentication. If the route returns
+404 or 405, the check reports a reachable server with no model list and
+allows synthesis. Neither result verifies the key, model access or the
+generation route. Test with a small synthetic vault first. Match the
+document budget below to the loaded context window.
+
+Plain HTTP works only on `localhost`, `127.0.0.1` and `[::1]`. Other hosts,
+including LAN machines and Docker host aliases, require HTTPS even when
+there is no key. The client connects directly and ignores `HTTP_PROXY` and
+`HTTPS_PROXY`. It never follows redirects.
 
 For a hosted endpoint, set the complete HTTPS API root including its path
 (for example, `https://openrouter.ai/api/v1`). Set `model` to the provider's ID.
@@ -185,9 +192,15 @@ the vault and config.
 Each generation sends the prompt to `/chat/completions` under the API root.
 This can include source text, metadata, candidate names and overview material.
 Even a loopback router may forward those data to a paid service. Check where
-the server sends requests before enabling synthesis. A failed generation
-is never automatically replayed by this backend. Check usage before retrying
-a timeout. Only final assistant text is used for the page.
+the server sends requests before enabling synthesis. Only final assistant
+text is used for the page. Leading `<think>` blocks are removed.
+
+The default timeout is 180 seconds. For chunks over 8,000 characters the
+budget scales with the body size, up to 86,400 seconds. Two 8,000-character
+units get 360 seconds at the default. The response and any retry share a
+deadline. A 429 with `Retry-After` of 0, 1 or 2 seconds can trigger one
+retry if time remains. Exhausted quota stops the batch. Timeouts and
+server errors are never retried automatically. Check usage before resuming.
 
 To try it once, keep your existing `synthesis.backend` and pass
 `--backend openai_compatible` to `llmwiki synth`. Omit the flag on the next
@@ -208,7 +221,7 @@ An agent-backed call spends much of its window on things other than your body, s
 
 | Backend class | Scaffolding | Working margin | Example: 32,768 / 200,000-token window |
 |---|---|---|---|
-| Ollama (`/api/generate`) | ~500 tokens | `max(2,048, 10% × window)` | 50,003 / 358,545 characters |
+| Ollama (`/api/generate`) and Chat Completions | ~500 tokens | `max(2,048, 10% × window)` | 50,003 / 358,545 characters |
 | Claude, `lean` on (default) | 890 tokens | `max(8,192, 25% × window)` | 39,126 / 296,245 characters |
 | Claude, `lean` off (`synthesis.claude.lean: false` / `claude_lean: false`) and Cursor CLI (never lean) | 35,000 tokens | `max(16,384, 35% × window)` | 1,000 (floor, you set a tiny window) / 185,320 characters |
 
@@ -219,9 +232,20 @@ Resolution order — first hit wins:
 1. `usable_body_chars`;
 2. `context_window_tokens`;
 3. what the backend knows about its model — **Claude:** `haiku`, `sonnet` and `opus` (alias or full id containing the name) are 200,000 tokens, ≈400,000 characters; **Ollama:** the model's `num_ctx` read from `/api/show` (Modelfile parameter), capped by its trained context length — a trained maximum alone is *not* adopted, because the server does not load it by default; **Cursor:** `composer-2.5` and `composer-2.5-fast` are 200,000 tokens (Cursor does not publish Agent CLI windows, so any other id gets the assumed window below);
-4. the assumed window — **200,000 tokens for the agent backends** (Claude with a custom model id, Cursor), which gives ≈296,000 characters for lean Claude and ≈185,000 for non-lean Claude and Cursor; **8,192 tokens for Ollama** when its window cannot be detected, which the Ollama reserves leave at ≈2,100 characters. Set `context_window_tokens` (or `usable_body_chars`) when your model's real window is smaller or larger.
+4. the assumed window — **200,000 tokens for the agent backends** (Claude with a custom model id, Cursor), which gives ≈296,000 characters for lean Claude and ≈185,000 for non-lean Claude and Cursor; **8,192 tokens for Chat Completions and for Ollama** when the window is unknown, which the Ollama reserves leave at ≈2,100 characters. Set `context_window_tokens` (or `usable_body_chars`) when your model's real window is smaller or larger.
 
 The 1,000-character floor is for an explicit tiny value only. A derived default (assumed, alias, or detected window) never lands on it silently: if a window cannot carry the per-call reserves at all, llmwiki logs a warning and uses 8,000 characters (the session cap) for the agent backends, or 1,000 for Ollama, whose window is genuinely that small.
+
+Chat Completions has no standard way to discover the loaded context window.
+The 8,192-token fallback matches the local Ollama baseline and sends no
+window override. Both backends make a direct model call, so we reserve
+500 tokens for framing and at least 2,048 for reasoning and tokenizer
+variation. With prompt and output reserves this leaves about 2,140 body
+characters at the fallback size. The transcript ratio of 2.05 characters
+per token can overestimate what fits, especially with CJK text or emoji.
+Set `context_window_tokens` to the loaded window. For dense text, measure a
+representative sample with the model's tokenizer and set a smaller
+`usable_body_chars` if needed.
 
 Ollama page calls send `options.num_ctx` only when the window came from config (`context_window_tokens` / `usable_body_chars`) or a Modelfile `num_ctx` from `/api/show`. The assumed 8,192-token budget fallback is **not** forced onto the server, so a larger server-level default (`OLLAMA_CONTEXT_LENGTH` or the runtime default) is left alone. An explicit `usable_body_chars` larger than the window raises the requested `num_ctx` to fit, scaffolding and margin included.
 

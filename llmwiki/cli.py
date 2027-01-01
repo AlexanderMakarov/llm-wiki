@@ -2503,6 +2503,8 @@ def cmd_synthesize(args: argparse.Namespace) -> int:
             return 2
         available = backend.is_available()
         print(f"Available: {available}")
+        if available and isinstance(backend, OpenAICompatibleSynthesizer):
+            print(backend.discovery_note)
         if not available and isinstance(backend, OpenAICompatibleSynthesizer):
             print(f"error: {backend_unavailable_message(backend)}", file=sys.stderr)
         return 0 if available else 1

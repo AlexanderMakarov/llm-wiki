@@ -6,17 +6,23 @@ import http.client
 import json
 import os
 import re
+import socket
 import threading
+import time
 import urllib.parse
+from contextlib import suppress
 from typing import Any
 
 from llmwiki.synth.base import (
+    OLLAMA_BUDGET,
     SESSION_BODY_SEND_CAP_CHARS,
     BackendUsageLimitError,
     BaseSynthesizer,
     load_body_budget_config,
+    page_timeout_seconds,
     resolve_usable_body_chars,
     split_prompt_template,
+    usage_limit_from_text,
 )
 from llmwiki.synth.ollama import _render_prompt
 
@@ -32,6 +38,7 @@ def _endpoint(url: str) -> urllib.parse.SplitResult:
         port = parsed.port
     except ValueError:
         raise CompletionError("Check synthesis.openai_compatible.base_url.") from None
+    # Vault text is private even without a token. Keep cleartext on the same machine.
     local = host in {"localhost", "127.0.0.1", "::1"}
     if (
         not host
@@ -62,6 +69,49 @@ def _token_count(usage: Any) -> int | None:
     return None
 
 
+class _NoDiscovery(CompletionError):
+    """The server is reachable but does not expose a model list."""
+
+
+def _interrupt_read(sock: socket.socket) -> None:
+    # HTTPResponse can retain the socket after HTTPConnection drops it.
+    # Interrupt even a buffered read that keeps receiving a byte at a time.
+    with suppress(OSError):
+        sock.shutdown(socket.SHUT_RDWR)
+
+
+def _exchange(
+    endpoint: urllib.parse.SplitResult,
+    path: str,
+    body: bytes | None,
+    headers: dict[str, str],
+    seconds: float,
+    deadline: float,
+) -> tuple[int, str | None, bytes]:
+    secure = endpoint.scheme == "https"
+    connect = http.client.HTTPSConnection if secure else http.client.HTTPConnection
+    port = endpoint.port or (443 if secure else 80)
+    conn = connect(endpoint.hostname, port, timeout=seconds)
+    try:
+        conn.request("GET" if body is None else "POST", endpoint.path.rstrip("/") + path, body, headers)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        alarm = threading.Timer(remaining, _interrupt_read, args=(conn.sock,))
+        alarm.start()
+        try:
+            with conn.getresponse() as response:
+                status = response.status
+                data = response.read() if 200 <= status < 300 else response.read(65536)
+                return status, response.getheader("Retry-After"), data
+        finally:
+            alarm.cancel()
+            if time.monotonic() >= deadline:
+                raise TimeoutError
+    finally:
+        conn.close()
+
+
 class OpenAICompatibleSynthesizer(BaseSynthesizer):
     name = "openai_compatible"
 
@@ -72,6 +122,7 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         self.model = model.strip() if isinstance(model, str) else ""
         self.timeout = self._section.get("timeout", 180)
         self._budget = load_body_budget_config(self._section, self.name)
+        self.discovery_note = ""
         self._reason = ""
         self._lock = threading.Lock()
         self.reset_usage()
@@ -85,7 +136,7 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
             return self._tokens, None
 
     def usable_body_chars(self) -> int:
-        return resolve_usable_body_chars(self._budget)
+        return resolve_usable_body_chars(self._budget, budget_class=OLLAMA_BUDGET)
 
     def _request(
         self, path: str, payload: dict[str, Any] | None = None, timeout: float | None = None
@@ -115,52 +166,56 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
             body = json.dumps(payload).encode()
             headers["Content-Type"] = "application/json"
 
-        # One connection per invocation. Never follow redirects with vault data
-        # or replay a possibly billed generation after an ambiguous failure.
-        connect = http.client.HTTPSConnection if endpoint.scheme == "https" else http.client.HTTPConnection
-        conn = connect(endpoint.hostname, endpoint.port, timeout=seconds)
+        deadline = time.monotonic() + seconds
         try:
-            conn.request("GET" if body is None else "POST", endpoint.path.rstrip("/") + path, body, headers)
-            response = conn.getresponse()
-            status = response.status
-            if status in (401, 403):
-                raise CompletionError(f"HTTP {status}: check api_key_env and model access.")
-            if status == 402:
-                raise BackendUsageLimitError("HTTP 402: check account credit before resuming.")
-            if status == 429:
-                try:
-                    failure = json.loads(response.read(65536))
-                except (ValueError, RecursionError):
-                    failure = None
-                error = failure.get("error") if isinstance(failure, dict) else None
-                if isinstance(error, dict) and "insufficient_quota" in (error.get("code"), error.get("type")):
-                    raise BackendUsageLimitError("HTTP 429: check the account quota before resuming.")
-            if status == 429 or 500 <= status < 600:
-                raise CompletionError(f"HTTP {status}: service busy or rate limited. Check usage before retrying.")
-            if not 200 <= status < 300:
+            for attempt in range(2):
+                status, retry_after, data = _exchange(endpoint, path, body, headers, seconds, deadline)
+                if 200 <= status < 300:
+                    break
+                if status == 402 or usage_limit_from_text(data.decode("utf-8", errors="replace")):
+                    raise BackendUsageLimitError(f"HTTP {status}: check the account quota before resuming.")
+                if status in (401, 403):
+                    raise CompletionError(f"HTTP {status}: check api_key_env and model access.")
+                if body is None and status in (404, 405):
+                    raise _NoDiscovery("Model discovery unavailable.")
+                # Only retry an explicit refusal with a short server-specified wait.
+                # Never replay a timeout, redirect or ambiguous service failure.
+                if status == 429 and attempt == 0 and len(data) < 65536 and retry_after in ("0", "1", "2"):
+                    wait = int(retry_after)
+                    if time.monotonic() + wait < deadline:
+                        time.sleep(wait)
+                        seconds = deadline - time.monotonic()
+                        if seconds <= 0:
+                            raise TimeoutError
+                        continue
+                if status == 429 or 500 <= status < 600:
+                    raise CompletionError(f"HTTP {status}: service busy or rate limited. Check usage before retrying.")
                 raise CompletionError(f"HTTP {status} on {path}: check the API root and model.")
-            result = json.loads(response.read())
+            result = json.loads(data)
         except TimeoutError:
             raise CompletionError("Request timed out. Check service status and usage before retrying.") from None
         except (OSError, http.client.HTTPException):
             raise CompletionError("Connection failed. Check base_url, TLS and server availability.") from None
         except (ValueError, RecursionError):
             raise CompletionError(f"Invalid JSON on {path}. Check the API root.") from None
-        finally:
-            conn.close()
         if not isinstance(result, dict):
             raise CompletionError(f"Expected a JSON object on {path}.")
         return result
 
     def is_available(self) -> bool:
+        self.discovery_note = ""
+        self._reason = ""
         try:
             result = self._request("/models", timeout=5)
             if not isinstance(result.get("data"), list):
                 raise CompletionError("Expected a model list in /models data.")
+        except _NoDiscovery:
+            self.discovery_note = "Server reachable. Model list unavailable. Key and model access unverified."
+            return True
         except (CompletionError, BackendUsageLimitError) as exc:
             self._reason = str(exc)
             return False
-        self._reason = ""
+        self.discovery_note = "Model list returned. Key and model access unverified."
         return True
 
     def unavailable_reason(self) -> str:
@@ -194,9 +249,14 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
             raise CompletionError("Expected an assistant message. Check the selected model.")
         text = message.get("content")
-        if not isinstance(text, str) or not text.strip():
+        if isinstance(text, str):
+            text = text.strip()
+            while text.startswith("<think>"):
+                _, _, text = text.partition("</think>")
+                text = text.lstrip()
+        if not isinstance(text, str) or not text:
             raise CompletionError("Missing assistant text. Check the model and output budget.")
-        return text.strip()
+        return text
 
     def synthesize_document_chunk(self, chunk: str, meta: dict[str, Any], prompt_template: str) -> str:
         return self.synthesize_source_page(chunk, meta, prompt_template, body_cap=self.usable_body_chars())
@@ -211,7 +271,11 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         timeout: float | None = None,
     ) -> str:
         stable, tail = split_prompt_template(prompt_template)
-        prompt = _render_prompt(tail, raw_body=raw_body[:body_cap], meta=meta)
+        body = raw_body[:body_cap]
+        if timeout is None and len(body) > SESSION_BODY_SEND_CAP_CHARS:
+            if type(self.timeout) in (int, float) and 0 < self.timeout <= 86400:
+                timeout = min(86400, page_timeout_seconds(self.timeout, len(body)))
+        prompt = _render_prompt(tail, raw_body=body, meta=meta)
         messages = [{"role": "system", "content": stable}] if stable else []
         messages.append({"role": "user", "content": prompt})
         return self._complete(messages, timeout=timeout)
