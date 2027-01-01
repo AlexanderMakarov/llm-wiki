@@ -60,6 +60,10 @@ def split_prompt_template(template: str) -> tuple[str, str]:
     return template[:cut].rstrip(), template[cut:]
 
 
+class BackendConfigurationError(RuntimeError):
+    """A broken backend configuration makes further page requests futile."""
+
+
 class BackendUsageLimitError(RuntimeError):
     """The backend's account or session quota is exhausted (#181).
 
@@ -68,8 +72,9 @@ class BackendUsageLimitError(RuntimeError):
     sources and defers the remainder to the next run. ``reset`` carries the
     provider's reset time as text when it gave one.
 
-    Every backend (Claude CLI, Cursor Agent CLI, Ollama) raises it when the
-    provider's error message carries account-quota wording, as recognised by
+    Claude CLI, Cursor Agent CLI, Ollama and Chat Completions
+    (openai_compatible) raise it when the provider's error message carries
+    account-quota wording, as recognised by
     :func:`usage_limit_from_text`. A bare HTTP 429 or short-lived rate-limit
     throttling is not a usage limit and stays a per-page error.
     """

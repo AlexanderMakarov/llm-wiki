@@ -16,6 +16,7 @@ from typing import Any
 from llmwiki.synth.base import (
     OLLAMA_BUDGET,
     SESSION_BODY_SEND_CAP_CHARS,
+    BackendConfigurationError,
     BackendUsageLimitError,
     BaseSynthesizer,
     load_body_budget_config,
@@ -80,36 +81,42 @@ def _interrupt_read(sock: socket.socket) -> None:
         sock.shutdown(socket.SHUT_RDWR)
 
 
-def _exchange(
-    endpoint: urllib.parse.SplitResult,
-    path: str,
-    body: bytes | None,
-    headers: dict[str, str],
-    seconds: float,
-    deadline: float,
-) -> tuple[int, str | None, bytes]:
-    secure = endpoint.scheme == "https"
-    connect = http.client.HTTPSConnection if secure else http.client.HTTPConnection
-    port = endpoint.port or (443 if secure else 80)
-    conn = connect(endpoint.hostname, port, timeout=seconds)
+def _quota_exhausted(status: int, data: bytes) -> bool:
+    if status == 402:
+        return True
+    if status not in (400, 403, 429):
+        return False
     try:
-        conn.request("GET" if body is None else "POST", endpoint.path.rstrip("/") + path, body, headers)
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError
-        alarm = threading.Timer(remaining, _interrupt_read, args=(conn.sock,))
-        alarm.start()
-        try:
-            with conn.getresponse() as response:
-                status = response.status
-                data = response.read() if 200 <= status < 300 else response.read(65536)
-                return status, response.getheader("Retry-After"), data
-        finally:
-            alarm.cancel()
-            if time.monotonic() >= deadline:
-                raise TimeoutError
-    finally:
-        conn.close()
+        payload = json.loads(data)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    # Validation errors can contain the entire user prompt under detail/input.
+    for error in (payload, payload.get("error")):
+        if isinstance(error, dict):
+            for field in ("code", "type", "message"):
+                value = error.get(field)
+                if isinstance(value, str) and usage_limit_from_text(value):
+                    return True
+    return False
+
+
+def _read_error(response: http.client.HTTPResponse) -> tuple[str | None, bytes]:
+    """Keep the status and received bytes even when the error stream breaks."""
+    data = bytearray()
+    try:
+        while len(data) < 65536:
+            part = response.read1(65536 - len(data))
+            if not part:
+                # Do not retry a rate limit on a short body.
+                return (None if response.length else response.getheader("Retry-After")), bytes(data)
+            data.extend(part)
+    except http.client.IncompleteRead as exc:
+        data.extend(exc.partial)
+    except (OSError, http.client.HTTPException):
+        pass
+    return None, bytes(data)
 
 
 class OpenAICompatibleSynthesizer(BaseSynthesizer):
@@ -125,6 +132,7 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         self.discovery_note = ""
         self._reason = ""
         self._lock = threading.Lock()
+        self._sockets: set[socket.socket] = set()
         self.reset_usage()
 
     def reset_usage(self) -> None:
@@ -137,6 +145,54 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
 
     def usable_body_chars(self) -> int:
         return resolve_usable_body_chars(self._budget, budget_class=OLLAMA_BUDGET)
+
+    def kill_in_flight(self) -> int:
+        with self._lock:
+            sockets = tuple(self._sockets)
+        for sock in sockets:
+            _interrupt_read(sock)
+        return len(sockets)
+
+    def _exchange(
+        self,
+        endpoint: urllib.parse.SplitResult,
+        path: str,
+        body: bytes | None,
+        headers: dict[str, str],
+        seconds: float,
+        deadline: float,
+    ) -> tuple[int, str | None, bytes]:
+        secure = endpoint.scheme == "https"
+        connect = http.client.HTTPSConnection if secure else http.client.HTTPConnection
+        port = endpoint.port or (443 if secure else 80)
+        conn = connect(endpoint.hostname, port, timeout=seconds)
+        try:
+            conn.connect()
+            sock = conn.sock
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            alarm = threading.Timer(remaining, _interrupt_read, args=(sock,))
+            alarm.start()
+            with self._lock:
+                self._sockets.add(sock)
+            try:
+                conn.request("GET" if body is None else "POST", endpoint.path.rstrip("/") + path, body, headers)
+                with conn.getresponse() as response:
+                    status = response.status
+                    if not 200 <= status < 300:
+                        retry, data = _read_error(response)
+                        return status, retry, data
+                    data = response.read()
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError
+                    return status, None, data
+            finally:
+                with self._lock:
+                    self._sockets.discard(sock)
+                alarm.cancel()
+        finally:
+            conn.close()
 
     def _request(
         self, path: str, payload: dict[str, Any] | None = None, timeout: float | None = None
@@ -169,18 +225,22 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         deadline = time.monotonic() + seconds
         try:
             for attempt in range(2):
-                status, retry_after, data = _exchange(endpoint, path, body, headers, seconds, deadline)
+                status, retry_after, data = self._exchange(endpoint, path, body, headers, seconds, deadline)
                 if 200 <= status < 300:
                     break
-                if status == 402 or usage_limit_from_text(data.decode("utf-8", errors="replace")):
+                if _quota_exhausted(status, data):
                     raise BackendUsageLimitError(f"HTTP {status}: check the account quota before resuming.")
                 if status in (401, 403):
                     raise CompletionError(f"HTTP {status}: check api_key_env and model access.")
-                if body is None and status in (404, 405):
-                    raise _NoDiscovery("Model discovery unavailable.")
+                if status in (404, 405):
+                    if body is None:
+                        raise _NoDiscovery("Model discovery unavailable.")
+                    raise BackendConfigurationError(
+                        f"HTTP {status} on {path}. Check the path in base_url and the model ID."
+                    )
                 # Only retry an explicit refusal with a short server-specified wait.
                 # Never replay a timeout, redirect or ambiguous service failure.
-                if status == 429 and attempt == 0 and len(data) < 65536 and retry_after in ("0", "1", "2"):
+                if status == 429 and attempt == 0 and retry_after in ("0", "1", "2"):
                     wait = int(retry_after)
                     if time.monotonic() + wait < deadline:
                         time.sleep(wait)
@@ -210,7 +270,10 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
             if not isinstance(result.get("data"), list):
                 raise CompletionError("Expected a model list in /models data.")
         except _NoDiscovery:
-            self.discovery_note = "Server reachable. Model list unavailable. Key and model access unverified."
+            self.discovery_note = (
+                "Server reachable. Model list unavailable. The path in base_url may be wrong. "
+                "Key and model access unverified."
+            )
             return True
         except (CompletionError, BackendUsageLimitError) as exc:
             self._reason = str(exc)
@@ -251,6 +314,10 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         text = message.get("content")
         if isinstance(text, str):
             text = text.strip()
+            # Some templates include the opening tag in the assistant prefix.
+            before, closing, after = text.partition("</think>")
+            if closing and "<think>" not in before:
+                text = after.lstrip()
             while text.startswith("<think>"):
                 _, _, text = text.partition("</think>")
                 text = text.lstrip()
@@ -283,5 +350,5 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
     def overview_completion(self, prompt: str, *, model: str | None = None) -> str:
         try:
             return self._complete([{"role": "user", "content": prompt}], model=model)
-        except BackendUsageLimitError as exc:
+        except (BackendUsageLimitError, BackendConfigurationError) as exc:
             raise CompletionError(str(exc)) from None

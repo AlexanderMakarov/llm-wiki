@@ -17,6 +17,7 @@ from llmwiki.synth.base import PER_PAGE_MARKER, BackendUsageLimitError
 from llmwiki.synth.openai_compatible import CompletionError
 from llmwiki.synth.pipeline import resolve_backend
 from llmwiki.topics_consolidate import load_cache, prepare_known_names
+from tests.synth import test_parallel as parallel_tests
 from tests.test_topics import _make_wiki
 
 
@@ -52,7 +53,17 @@ def api():
             if "retry_after" in response:
                 self.send_header("Retry-After", response["retry_after"])
             self.send_header("Location", "/unexpected")
+            if response.get("incomplete"):
+                self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
+            if "hold" in response:
+                response["started"].set()
+                response["hold"].wait(4)
+            if response.get("incomplete"):
+                # One complete chunk followed by an incomplete chunk header.
+                chunk = json.dumps(response["chat"]).encode()
+                self.wfile.write(b"%x\r\n" % len(chunk) + chunk + b"\r\n")
+                return
             data = response["chat" if body else "models"]
             if response.get("trickle"):
                 for _ in range(40):
@@ -358,7 +369,7 @@ def test_ipv6_default_port(api, monkeypatch, scheme, port):
         addresses.append((connection.host, connection.port))
         raise ConnectionRefusedError
 
-    monkeypatch.setattr("http.client.HTTPConnection.request", observe)
+    monkeypatch.setattr("http.client.HTTPConnection.connect", observe)
     assert not resolve_backend(cfg).is_available()
     assert addresses == [("::1", port)]
 
@@ -375,9 +386,96 @@ def test_context_budget_and_page_deadline(api, monkeypatch):
         timeouts.append(connection.timeout)
         raise ConnectionRefusedError
 
-    monkeypatch.setattr("http.client.HTTPConnection.request", observe)
+    monkeypatch.setattr("http.client.HTTPConnection.connect", observe)
     with pytest.raises(CompletionError):
         backend.synthesize_document_chunk("x" * 16000, {}, "{body}")
     with pytest.raises(CompletionError):
         backend.synthesize_source_page("x" * 16000, {}, "{body}", body_cap=16000, timeout=3)
     assert timeouts == [360, 3]
+
+
+@pytest.mark.parametrize(
+    "status,reply",
+    [
+        (422, {"detail": [{"input": "I hit your usage limit yesterday"}]}),
+        (400, {"error": {"message": "Invalid request", "input": "out of credits"}}),
+        (403, {"error": {"details": {"message": "quota exceeded"}}}),
+        (500, {"error": {"message": "usage limit"}}),
+    ],
+)
+def test_echoed_input_does_not_defer_other_sources(api, status, reply):
+    cfg, _, calls, response = api
+    response.update(status=status, chat=reply)
+    with pytest.raises(CompletionError, match=str(status)):
+        resolve_backend(cfg).synthesize_source_page("private", {}, "{body}")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("status", [402, 429])
+def test_error_status_and_received_chunks_survive_incomplete_read(api, status):
+    cfg, _, calls, response = api
+    error = {} if status == 402 else {"type": "insufficient_quota"}
+    response.update(status=status, chat={"error": error}, incomplete=True, retry_after="0")
+    with pytest.raises(BackendUsageLimitError, match=str(status)):
+        resolve_backend(cfg).synthesize_source_page("text", {}, "{body}")
+    assert len(calls) == 1
+
+
+def test_prefilled_opening_tag(api):
+    cfg, _, _, response = api
+    message = response["chat"]["choices"][0]["message"]
+    backend = resolve_backend(cfg)
+    message["content"] = "private reasoning\n</think>\n\n## Summary"
+    assert backend.synthesize_source_page("text", {}, "{body}") == "## Summary"
+    message["content"] = "Example: <think>...</think>."
+    assert backend.synthesize_source_page("text", {}, "{body}") == message["content"]
+
+
+@pytest.mark.parametrize("status", [404, 405])
+def test_missing_generation_route_stops_batch_without_reporting_quota(api, tmp_path, status):
+    cfg, _, calls, response = api
+    backend = resolve_backend(cfg)
+    response.update(status=status)
+    assert backend.is_available()
+    assert "base_url" in backend.discovery_note
+    vault = parallel_tests._mk_vault(tmp_path)
+    parallel_tests._seed_docs(vault, ("first", "second", "third"))
+    summary = parallel_tests._run_synth(vault, backend, concurrency=1)
+    assert len([call for call in calls if call[2]]) == 1
+    assert "usage_limit" not in summary
+    assert summary["deferred"] == 2
+    assert len(summary["errors"]) == 1
+    assert "base_url" in summary["errors"][0]
+
+
+def test_interrupt_pending_response(api):
+    cfg, _, calls, response = api
+    backend = resolve_backend(cfg)
+    started, hold = threading.Event(), threading.Event()
+    response.update(started=started, hold=hold)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        task = pool.submit(backend.synthesize_source_page, "text", {}, "{body}")
+        try:
+            assert started.wait(2)
+            assert backend.kill_in_flight() == 1
+            with pytest.raises(CompletionError):
+                task.result(timeout=2)
+        finally:
+            hold.set()
+    assert backend.kill_in_flight() == 0
+    assert len(calls) == 1
+
+
+def test_missing_route_during_vocabulary_prep_defers_entire_queue(api, tmp_path, monkeypatch):
+    cfg, _, calls, response = api
+    response.update(status=404)
+    vault = parallel_tests._mk_vault(tmp_path)
+    parallel_tests._seed_docs(vault, ("one", "two"))
+    monkeypatch.setattr(
+        "llmwiki.topics_consolidate.build_candidates", lambda wiki_dir=None: [{"name": "X", "sessions": 2}]
+    )
+    monkeypatch.setattr("llmwiki.topics_consolidate.render_consolidation_prompt", lambda *a, **kw: "prompt")
+    summary = parallel_tests._run_synth(vault, resolve_backend(cfg), concurrency=2)
+    assert summary["deferred"] == 2
+    assert len([call for call in calls if call[2]]) == 1
+    assert "base_url" in summary["errors"][0]

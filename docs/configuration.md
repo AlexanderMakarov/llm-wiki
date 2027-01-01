@@ -172,7 +172,10 @@ Set the following block in `config.json`, replacing the example ID.
 Run `llmwiki synth --check` to probe `GET /v1/models` without sending a page.
 Some servers publish the list without authentication. If the route returns
 404 or 405, the check reports a reachable server with no model list and
-allows synthesis. Neither result verifies the key, model access or the
+allows synthesis. Check the path in `base_url` first. For example, a missing
+`/v1` can give the same result. A 404 or 405 on `/chat/completions` stops
+new page requests. Fix the API root or model ID and rerun to pick up the
+pending pages. Neither discovery result verifies the key, model access or the
 generation route. Test with a small synthetic vault first. Match the
 document budget below to the loaded context window.
 
@@ -188,6 +191,22 @@ If the server requires a token, add `"api_key_env": "WIKI_MODEL_KEY"` beside
 scheduled job. Omit the field for a server without authentication. Only use
 trusted configuration files. Use a dedicated token and keep its value out of
 the vault and config.
+
+The scheduled wrapper imports only `PATH` from your login profile. For a
+systemd user timer, create a private file outside the vault at
+`.config/llmwiki/wiki.env` relative to your home directory (mode `0600`) with one line
+`WIKI_MODEL_KEY=replace_with_your_token`. Run
+`systemctl --user edit llmwiki-maintain-<id>.service` with the actual
+service name for your vault. Add this drop-in to the service that the
+timer starts.
+
+```ini
+[Service]
+EnvironmentFile=%h/.config/llmwiki/wiki.env
+```
+
+The next service start reads the file. A successful check in your
+interactive shell tests only the shell's environment.
 
 Each generation sends the prompt to `/chat/completions` under the API root.
 This can include source text, metadata, candidate names and overview material.

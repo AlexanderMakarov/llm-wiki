@@ -62,6 +62,7 @@ from llmwiki.state_store import read_state as _read_unified_state
 from llmwiki.state_store import resolve_state_file as _resolve_state_file
 from llmwiki.state_store import update_state as _update_unified_state
 from llmwiki.synth.base import (
+    BackendConfigurationError,
     BackendUsageLimitError,
     BaseSynthesizer,
     DummySynthesizer,
@@ -1575,7 +1576,7 @@ def _synthesize_one(
                     else meta
                 )
                 synthesized = send(chunk, send_meta, prompt_template)
-            except BackendUsageLimitError:
+            except (BackendUsageLimitError, BackendConfigurationError):
                 result["failed_chunk"] = idx
                 raise
             except Exception as e:
@@ -1630,6 +1631,10 @@ def _synthesize_one(
         # Read once per source, after all chunks succeed: the caller stores it
         # as this source's state entry.
         result["mtime"] = p.stat().st_mtime
+    except BackendConfigurationError as e:
+        stop_event.set()
+        result["configuration_error"] = True
+        result["error"] = str(e)
     except BackendUsageLimitError as e:
         # Not this source's fault: it stays pending with no state entry, and
         # no worker that has not reached the backend yet calls it.
@@ -1703,6 +1708,9 @@ def _print_stop_line(
             f"\nInterrupted after {completed}/{total} source(s) — "
             f"waiting for {in_flight} page(s) already in flight."
         )
+        return
+    if reason == "configuration":
+        print(f"Check the backend configuration before resuming. Waiting for {in_flight} page(s).")
         return
     resets = f" (resets {reset})" if reset else ""
     print(
@@ -2048,6 +2056,10 @@ def synthesize_new_sessions(
     if new_items and getattr(backend, "is_llm", False):
         try:
             prepare_known_names(wiki_dir, backend)
+        except BackendConfigurationError as e:
+            stop_reason = "configuration"
+            summary["errors"].append(str(e))
+            summary["deferred"] = total
         except BackendUsageLimitError as e:
             # The quota is already gone: no page would get through, so the
             # whole queue is deferred before a single page call.
@@ -2096,7 +2108,7 @@ def synthesize_new_sessions(
                 pool.shutdown(wait=False, cancel_futures=True)
                 if reason == "interrupt":
                     summary["interrupted"] = True
-                else:
+                elif reason == "usage_limit":
                     summary["usage_limit"] = {"reset": reset}
                 in_flight = sum(
                     1 for f in futures if not f.cancelled() and f not in handled
@@ -2189,6 +2201,9 @@ def synthesize_new_sessions(
                 if res["error"] is None:
                     _record_source(res)
                 handled.add(future)
+                if res.get("configuration_error") and stop_reason is None:
+                    _stop("configuration")
+                    return True
                 return False
 
             def _drain_results() -> None:
@@ -2245,7 +2260,11 @@ def synthesize_new_sessions(
             projects_touched[it["project"]] = projects_touched.get(it["project"], 0) + 1
         title = f"{summary['synthesized']} sessions across {len(projects_touched)} projects"
         if stop_reason is not None:
-            cause = "interrupted" if stop_reason == "interrupt" else "backend usage limit"
+            cause = {
+                "interrupt": "interrupted",
+                "usage_limit": "backend usage limit",
+                "configuration": "backend configuration",
+            }[stop_reason]
             title += f" — stopped early ({cause})"
         # The entry belongs to the wiki whose pages this run wrote, which is
         # the one `sources_out` points into — the same directory the index
