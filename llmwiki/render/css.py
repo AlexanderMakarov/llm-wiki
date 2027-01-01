@@ -487,7 +487,9 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
 .palette-results li.active { background: var(--accent-bg); border-left-color: var(--accent); }
 .palette-results li:hover { background: var(--bg-alt); }
 .palette-results .result-title { font-weight: 500; font-size: 0.88rem; color: var(--text); }
-.palette-results .result-meta { display: block; font-size: 0.72rem; color: var(--text-muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The details text gives way with an ellipsis; the control never shrinks. */
+.palette-results .result-details { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-top: 1px; font-size: 0.72rem; }
+.palette-results .result-meta { min-width: 0; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette-results .result-type { display: inline-block; padding: 1px 6px; background: var(--bg-code); border-radius: 3px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0; color: var(--accent); flex-shrink: 0; }
 /* #393: type badge + title share one line (title truncates), so a row is
    head, path, then at most two matching lines. */
@@ -518,7 +520,13 @@ kbd { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-si
 .palette-results .result-lines { display: block; margin-top: 2px; padding-left: 8px; border-left: 2px solid var(--border-subtle); }
 .palette-results .result-line { display: block; font-family: var(--mono); font-size: 0.72rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-results .result-line-no { display: inline-block; min-width: 2.75em; color: var(--text-muted); }
-.palette-results .result-line-more { font-family: var(--font); font-style: italic; color: var(--text-muted); }
+.palette-results .result-lines-extra { display: block; }
+.palette-results .result-lines-extra[hidden] { display: none; }
+.palette-results .result-more { position: relative; flex-shrink: 0; margin-left: auto; padding: 0 2px; border: none; background: none; font: inherit; font-weight: 500; white-space: nowrap; color: var(--accent); cursor: pointer; }
+.palette-results .result-more:hover { text-decoration: underline; }
+.palette-results .result-more:focus-visible { outline-offset: 0; }
+/* Widens the tap area past the text without making the row taller. */
+.palette-results .result-more::after { content: ""; position: absolute; inset: -4px -6px; }
 .palette-footer { display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 0.75rem; background: var(--bg-alt); }
 
 /* Help dialog */

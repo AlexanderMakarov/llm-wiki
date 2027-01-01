@@ -14,8 +14,13 @@ list contents.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
+
+from llmwiki import build as build_mod
+from tests.e2e.conftest import _seed_raw, _seed_wiki
 
 
 def _open_palette(page: Page) -> None:
@@ -243,7 +248,8 @@ def test_a_wiki_page_with_no_reader_page_is_listed_but_inert(page: Page, site_ur
             if (!li) return null;
             return {
                 static: li.classList.contains('palette-row-static'),
-                disabled: li.getAttribute('aria-disabled'),
+                disabled: li.hasAttribute('aria-disabled'),
+                label: li.querySelector('.result-nolink')?.textContent || '',
                 hasIndex: li.hasAttribute('data-i'),
                 anchors: li.querySelectorAll('a').length,
             };
@@ -251,7 +257,8 @@ def test_a_wiki_page_with_no_reader_page_is_listed_but_inert(page: Page, site_ur
     )
     assert row is not None, "wiki/overview.md is missing from the WIKI group"
     assert row["static"] is True
-    assert row["disabled"] == "true"
+    assert row["disabled"] is False
+    assert row["label"] == "no page on this site"
     assert row["hasIndex"] is False
     assert row["anchors"] == 0
 
@@ -267,3 +274,177 @@ def test_arrow_keys_skip_the_rows_that_cannot_open(page: Page, site_url: str) ->
     )
     assert highlighted, "no row is highlighted after ArrowDown"
     assert all(highlighted), "an unopenable row took the highlight"
+
+
+# ── expanding a row in place ──────────────────────────────────────────────
+# @spec: 390-search-progressive-disclosure @regression
+
+_DEEP_PAGE = "wiki/entities/Quokka" + "LongName" * 12 + ".md"
+_INERT_PAGE = "wiki/overview.md"
+
+
+@pytest.fixture(scope="module")
+def folded_site_url(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """A site where `quokka` matches five lines of a page that opens, whose
+    path is wider than the palette, and five lines of a page that does not."""
+    workspace = tmp_path_factory.mktemp("palette_folded")
+    sessions, wiki = workspace / "raw" / "sessions", workspace / "wiki"
+    _seed_raw(sessions)
+    _seed_wiki(wiki)
+    body = "\n\n".join(f"Sighting {n} of a quokka <b>here</b>." for n in range(1, 6))
+    Path(workspace, _DEEP_PAGE).write_text(
+        f'---\ntitle: "Marsupial"\ntype: entity\n---\n\n{body}\n', encoding="utf-8")
+    with Path(workspace, _INERT_PAGE).open("a", encoding="utf-8") as fh:
+        fh.write(f"\n{body}\n")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(build_mod, "RAW_DIR", sessions.parent)
+        mp.setattr(build_mod, "RAW_SESSIONS", sessions)
+        out = workspace / "site"
+        assert build_mod.build_site(out_dir=out, synthesize=False, wiki_dir=wiki) == 0
+    return out.as_uri()
+
+
+def _wiki_row(page: Page, path: str) -> Locator:
+    return page.locator("#palette-results li.palette-row").filter(
+        has=page.locator(".result-meta", has_text=path))
+
+
+def _expect_lines(row: Locator, count: int) -> None:
+    expect(row.locator(".result-line:visible")).to_have_count(count)
+
+
+@pytest.mark.parametrize("path", [_DEEP_PAGE, _INERT_PAGE])
+def test_clicking_the_control_expands_the_row_and_opens_nothing(
+    page: Page, folded_site_url: str, path: str
+) -> None:
+    """The control shows and hides the other matching lines in place, on rows
+    that open a page and on rows that have none."""
+    _search(page, folded_site_url, "quokka")
+    start = page.url
+    row = _wiki_row(page, path)
+    more = row.get_by_role("button", name="Show 3 more matching lines")
+    expect(more).to_have_text("+3 lines")
+    expect(more).to_be_enabled()
+    _expect_lines(row, 2)
+
+    more.click()
+    less = row.get_by_role("button", name="Show less")
+    expect(less).to_have_text("Show less")
+    expect(less).to_have_attribute("aria-expanded", "true")
+    _expect_lines(row, 5)
+    expect(row.locator(".result-line mark:visible")).to_have_count(5)
+
+    less.click()
+    expect(more).to_have_attribute("aria-expanded", "false")
+    _expect_lines(row, 2)
+    assert page.url == start
+    expect(page.locator("#palette")).to_be_visible()
+
+
+@pytest.mark.parametrize("key", ["Enter", "Space"])
+def test_the_control_works_from_the_keyboard(
+    page: Page, folded_site_url: str, key: str
+) -> None:
+    """Tab reaches the control, and Enter or Space toggles it without
+    opening the page."""
+    _search(page, folded_site_url, "quokka")
+    start = page.url
+    row = _wiki_row(page, _DEEP_PAGE)
+    for _ in range(4):
+        page.keyboard.press("Tab")
+        if row.locator(".result-more:focus").count():
+            break
+    expect(row.locator(".result-more")).to_be_focused()
+    page.keyboard.press(key)
+    _expect_lines(row, 5)
+    page.keyboard.press(key)
+    _expect_lines(row, 2)
+    assert page.url == start
+
+
+def test_changing_the_search_text_collapses_every_row(
+    page: Page, folded_site_url: str
+) -> None:
+    """An expanded row starts collapsed again after the text changes."""
+    _search(page, folded_site_url, "quokk")
+    row = _wiki_row(page, _DEEP_PAGE)
+    row.locator(".result-more").click()
+    _expect_lines(row, 5)
+    page.locator("#palette-input").fill("quokka")
+    _expect_lines(row, 2)
+    expect(row.locator(".result-more")).to_have_attribute("aria-expanded", "false")
+
+
+@pytest.mark.parametrize("how", ["click", "enter"])
+def test_the_row_still_opens_its_page(page: Page, folded_site_url: str, how: str) -> None:
+    """Clicking a row away from its control, and Enter in the search box,
+    open the page."""
+    _search(page, folded_site_url, "marsupial" if how == "enter" else "quokka")
+    row = _wiki_row(page, _DEEP_PAGE)
+    expect(row).to_be_visible()
+    if how == "click":
+        row.locator(".result-title").click()
+    else:
+        page.keyboard.press("Enter")
+    page.wait_for_url("**/topics/**", timeout=5000)
+
+
+def test_page_shortcuts_stay_quiet_while_a_control_has_focus(
+    page: Page, folded_site_url: str
+) -> None:
+    """Single-key shortcuts do not act on the page behind the palette, while
+    Cmd/Ctrl+K and Escape keep working from a control."""
+    _search(page, folded_site_url, "quokka")
+    start = page.url
+    box = page.locator("#palette-input")
+    more = _wiki_row(page, _DEEP_PAGE).locator(".result-more")
+    more.focus()
+    for key in ("/", "?", "g", "s"):
+        page.keyboard.press(key)
+    page.wait_for_timeout(200)
+    assert page.url == start
+    expect(box).to_have_value("quokka")
+    expect(page.locator("#help-dialog")).not_to_be_visible()
+    expect(more).to_be_focused()
+
+    page.keyboard.press("ControlOrMeta+k")
+    expect(box).to_have_value("")
+    expect(box).to_be_focused()
+
+    box.press_sequentially("quokka")
+    more.focus()
+    page.keyboard.press("Escape")
+    expect(page.locator("#palette")).not_to_be_visible()
+    assert page.url == start
+
+
+@pytest.mark.parametrize("width", [1280, 360])
+def test_a_collapsed_row_takes_at_most_four_lines(
+    page: Page, folded_site_url: str, width: int
+) -> None:
+    """Title, details and two matching lines each stay on one visual line, and
+    a long path gives way before the control does."""
+    page.set_viewport_size({"width": width, "height": 800})
+    _search(page, folded_site_url, "quokka")
+    row = _wiki_row(page, _DEEP_PAGE)
+    got = row.evaluate(
+        """li => {
+            const more = li.querySelector('.result-more');
+            const meta = li.querySelector('.result-meta');
+            const m = more.getBoundingClientRect(), l = li.getBoundingClientRect();
+            const label = document.createRange();
+            label.selectNodeContents(more);
+            const px = (el, p) => parseFloat(getComputedStyle(el)[p]);
+            return {
+                lines: (l.height - px(li, 'paddingTop') - px(li, 'paddingBottom')) /
+                       li.querySelector('.result-head').getBoundingClientRect().height,
+                pathCut: meta.scrollWidth > meta.clientWidth,
+                controlWhole: label.getClientRects().length === 1 &&
+                              label.getBoundingClientRect().width <= m.width,
+                rightGap: l.right - px(li, 'paddingRight') - m.right,
+            };
+        }"""
+    )
+    assert got["lines"] <= 4, got
+    assert got["pathCut"] and got["controlWhole"], got
+    assert abs(got["rightGap"]) < 1, got

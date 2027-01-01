@@ -1864,22 +1864,43 @@ var LLMWIKI_MATCH = (function () {
 
   function linesHtml(lines, termLower) {
     if (!lines || !lines.length) return "";
-    var shown = lines.slice(0, LINES_SHOWN);
-    var more = lines.length - shown.length;
-    var html = shown.map(function (ln) {
+    var html = lines.map(function (ln) {
       return '<span class="result-line"><span class="result-line-no">' +
         esc(ln[0]) + '</span>' + markTerm(visibleLine(ln[1], termLower), termLower) + '</span>';
-    }).join("");
-    if (more > 0) {
-      html += '<span class="result-line result-line-more">+' + more +
-        ' more matching line' + (more === 1 ? '' : 's') + '</span>';
-    }
-    return '<span class="result-lines">' + html + '</span>';
+    });
+    var extra = html.slice(LINES_SHOWN).join("");
+    return '<span class="result-lines">' + html.slice(0, LINES_SHOWN).join("") +
+      (extra ? '<span class="result-lines-extra" hidden>' + extra + '</span>' : '') +
+      '</span>';
+  }
+
+  // Wording of the control that shows and hides a row's extra lines: the
+  // visible text, and the accessible name that says what using it does.
+  function moreLabel(count, expanded) {
+    var noun = count === 1 ? "line" : "lines";
+    return expanded
+      ? { text: "Show less", name: "Show less, hide " + count + " matching " + noun }
+      : { text: "+" + count + " " + noun,
+          name: "Show " + count + " more matching " + noun };
+  }
+
+  // The row's second line: where the result lives, then the control when
+  // lines are folded. The control keeps its line even with no details text.
+  function detailsHtml(text, lines, termLower) {
+    var more = Math.max(0, (lines || []).length - LINES_SHOWN);
+    if (!text && !more) return "";
+    var label = moreLabel(more, false);
+    return '<span class="result-details">' +
+      (text ? '<span class="result-meta">' + markTerm(text, termLower) + '</span>' : '') +
+      (more ? '<button type="button" class="result-more" aria-expanded="false" data-count="' +
+        more + '" aria-label="' + esc(label.name) + '">' + esc(label.text) + '</button>' : '') +
+      '</span>';
   }
 
   // A wiki page with no reader page is still listed — that is how the group
   // keeps MCP's full coverage — but it is inert: no `data-i`, so a click
-  // and the arrow keys both pass it by, and nothing in it is a link.
+  // and the arrow keys both pass it by, and nothing in it is a link. Its
+  // folded lines still expand, so the row is not marked disabled.
   // Title and path are both highlighted because a name match is
   // `term in title` OR `term in path` — marking only the body would leave a
   // path-only match looking unexplained.
@@ -1891,13 +1912,13 @@ var LLMWIKI_MATCH = (function () {
     // curated rows around it. Presentation only.
     var muted = kind.toLowerCase() === "source" ? ' palette-row-source' : '';
     return '<li class="palette-row' + muted + (clickable ? '' : ' palette-row-static') + '"' +
-      (clickable ? ' data-i="' + index + '"' : ' aria-disabled="true"') + '>' +
+      (clickable ? ' data-i="' + index + '"' : '') + '>' +
       '<span class="result-head">' +
       '<span class="result-type">' + esc(kind) + '</span>' +
       '<span class="result-title">' + markTerm(m.title || m.path, termLower) + '</span>' +
       (clickable ? '' : '<span class="result-nolink">no page on this site</span>') +
       '</span>' +
-      '<span class="result-meta">' + markTerm(m.path, termLower) + '</span>' +
+      detailsHtml(m.path, m.lines, termLower) +
       linesHtml(m.lines, termLower) +
       '</li>';
   }
@@ -1911,7 +1932,7 @@ var LLMWIKI_MATCH = (function () {
       '<span class="result-type">' + esc(entry.kind || entry.type || 'page') + '</span>' +
       '<span class="result-title">' + markTerm(entry.title, termLower) + '</span>' +
       '</span>' +
-      (meta ? '<span class="result-meta">' + markTerm(meta, termLower) + '</span>' : '') +
+      detailsHtml(meta, entry.matchLines, termLower) +
       // #393: body-only hits show the matching lines, like Wiki rows do.
       linesHtml(entry.matchLines, termLower) +
       '</li>';
@@ -1986,6 +2007,7 @@ var LLMWIKI_MATCH = (function () {
     matchesFilters: matchesFilters,
     siteResults: siteResults,
     corpusIncompleteMessage: corpusIncompleteMessage,
+    moreLabel: moreLabel,
     buildHtml: buildHtml
   };
   if (typeof window !== "undefined") window.__llmwikiMatch = api;
@@ -2205,7 +2227,11 @@ var LLMWIKI_MATCH = (function () {
     const ul = document.getElementById("palette-results");
     if (!ul) return;
     const built = LLMWIKI_MATCH.buildHtml(view);
+    // Replacing the rows destroys a focused control; keep focus in the dialog.
+    const input = document.getElementById("palette-input");
+    const refocus = input && ul.contains(document.activeElement);
     ul.innerHTML = built.html;
+    if (refocus) input.focus();
     currentResults = built.openable;
     activeIdx = 0;
     ul.querySelectorAll("li[data-i]").forEach(function (li) {
@@ -2213,7 +2239,22 @@ var LLMWIKI_MATCH = (function () {
         openResult(parseInt(li.getAttribute("data-i"), 10));
       });
     });
+    ul.querySelectorAll(".result-more").forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation(); // the row's own click opens the page
+        toggleLines(btn);
+      });
+    });
     updateActive();
+  }
+
+  function toggleLines(btn) {
+    const expanded = btn.getAttribute("aria-expanded") !== "true";
+    const label = LLMWIKI_MATCH.moreLabel(Number(btn.getAttribute("data-count")), expanded);
+    btn.closest("li").querySelector(".result-lines-extra").hidden = !expanded;
+    btn.setAttribute("aria-expanded", String(expanded));
+    btn.setAttribute("aria-label", label.name);
+    btn.textContent = label.text;
   }
 
   function openResult(i) {
@@ -2412,6 +2453,9 @@ var LLMWIKI_MATCH = (function () {
 
     // Shortcuts only work when not typing in an input
     if (inInput) return;
+    // …nor while the palette is open: its row controls take focus, and keys
+    // pressed there must not act on the page behind it.
+    if (__isDialogOpen(document.getElementById("palette"))) return;
 
     if (e.key === "/") { e.preventDefault(); openPalette(); return; }
     if (e.key === "?") { e.preventDefault(); openHelp(); return; }

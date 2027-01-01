@@ -27,7 +27,9 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections import deque
+from collections.abc import Hashable, Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -238,6 +240,70 @@ def extract_query(args: dict[str, Any]) -> str | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class SearchListing:
+    """The pages one search answer listed.
+
+    ``search`` identifies a search that continues over several answers, and
+    ``offset`` is where this answer starts in it. ``None`` means the search
+    always answers in one piece.
+    """
+
+    paths: tuple[str, ...]
+    search: Hashable | None = None
+    offset: int = 0
+
+
+#: Searches a server keeps in memory to recognise a page opened from one.
+FOLLOWED_SEARCHES = 50
+
+
+@dataclass(slots=True)
+class _FollowedSearch:
+    search: Hashable | None
+    paths: set[str | None]
+    opened: bool = False
+
+
+class SearchFollowups:
+    """Links page reads to the recent searches that listed them.
+
+    Held in memory only, for the last :data:`FOLLOWED_SEARCHES` searches.
+    """
+
+    def __init__(self) -> None:
+        self._searches: deque[_FollowedSearch] = deque(maxlen=FOLLOWED_SEARCHES)
+
+    def note_search(self, listing: SearchListing) -> bool:
+        """Follow a search answer. True when it starts a new followed search.
+
+        A later answer of a search already followed adds its pages to it.
+        """
+        paths = {normalize_read_path(path) for path in listing.paths}
+        if not paths:
+            return False
+        if listing.search is not None and listing.offset > 0:
+            for followed in reversed(self._searches):
+                if followed.search == listing.search:
+                    followed.paths |= paths
+                    return False
+        self._searches.append(_FollowedSearch(listing.search, paths))
+        return True
+
+    def note_read(self, path: str | None) -> bool:
+        """True when this read is the first opened from the newest search
+        that listed ``path``."""
+        target = normalize_read_path(path)
+        if target is None:
+            return False
+        for followed in reversed(self._searches):
+            if target in followed.paths:
+                first = not followed.opened
+                followed.opened = True
+                return first
+        return False
+
+
 class UsageRecorder:
     """One instance per server process; owns exactly one JSONL file.
 
@@ -256,6 +322,7 @@ class UsageRecorder:
         self.pid = pid if pid is not None else os.getpid()
         self.started = started or _iso_now()
         self.path = self.dir / f"mcp-{self.pid}-{_fs_safe(self.started)}.jsonl"
+        self.followups = SearchFollowups()
 
     def record(
         self,
@@ -268,11 +335,16 @@ class UsageRecorder:
         ts: str | None = None,
         caller_project: str | None = None,
         caller_source: str | None = None,
+        search_listed: bool = False,
+        opened_from_search: bool = False,
+        offset: int = 0,
     ) -> None:
         """Append one call. Attribution is a *per-call* argument: one process
         serves many sessions over its lifetime, so a value fixed at
-        construction cannot tell them apart (#51)."""
-        record = {
+        construction cannot tell them apart (#51). The two search flags and
+        ``offset`` — how far into the results or the page the call started —
+        are written only when set."""
+        record: dict[str, Any] = {
             "ts": ts or _iso_now(),
             "tool": tool,
             "query": query,
@@ -284,6 +356,12 @@ class UsageRecorder:
             "server_pid": self.pid,
             "server_started": self.started,
         }
+        if search_listed:
+            record["search_listed"] = True
+        if opened_from_search:
+            record["opened_from_search"] = True
+        if offset:
+            record["offset"] = offset
         line = json.dumps(record, ensure_ascii=False)
         # Telemetry is strictly best-effort: a full disk or a clobbered
         # usage/ path must never break a tool call.
@@ -335,6 +413,7 @@ def _empty_totals() -> dict[str, Any]:
         "per_tool": {},
         "per_project": {},
         "per_project_tool": {},
+        "search_followup": {"searches": 0, "opened": 0},
     }
 
 
@@ -358,6 +437,26 @@ def attributed_project(record: dict[str, Any]) -> str:
     return UNATTRIBUTED
 
 
+def with_continuations(
+    records: Iterable[dict[str, Any]],
+) -> Iterator[tuple[dict[str, Any], bool]]:
+    """Yield each record with whether it continues an earlier call.
+
+    A call that starts at an offset continues one when the same server process
+    already handled the same query. Without that earlier call it is a first
+    look, such as a page opened at a line a search reported.
+    """
+    seen: set[tuple[Any, ...]] = set()
+    for r in records:
+        tool = backport_tool_name(str(r.get("tool") or "unknown"))
+        query = r.get("query")
+        if tool == "wiki_read_page":
+            query = normalize_read_path(query)
+        key = (r.get("server_pid"), r.get("server_started"), tool, query)
+        yield r, bool(r.get("offset")) and key in seen
+        seen.add(key)
+
+
 def aggregate(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Fold raw records into totals: calls + bytes + zero-hit counts per
     tool and per attributed caller project.
@@ -366,10 +465,15 @@ def aggregate(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     knowledge gap or noise (raw material for ``/wiki-reflect``). A missing
     ``hits`` (the tool couldn't report a count) is *unknown*, not a miss,
     so it is never counted as zero-hit.
+
+    ``search_followup`` counts the searches that listed pages and how many of
+    them led to an opened page. ``continued`` counts a tool's calls that only
+    fetched the next part of an earlier answer.
     """
     totals = _empty_totals()
+    followup = totals["search_followup"]
     proc_sets: dict[str, set] = {}
-    for r in records:
+    for r, continued in with_continuations(records):
         tool = backport_tool_name(str(r.get("tool") or "unknown"))
         project = attributed_project(r)
         resp_bytes = int(r.get("resp_bytes") or 0)
@@ -379,7 +483,9 @@ def aggregate(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             tool, {"calls": 0, "zero_hits": 0, "resp_bytes": 0, "items_returned": 0})
         tstat["calls"] += 1
         tstat["resp_bytes"] += resp_bytes
-        if hits == 0:
+        if continued:
+            tstat["continued"] = tstat.get("continued", 0) + 1
+        elif hits == 0:
             tstat["zero_hits"] += 1
 
         pstat = totals["per_project"].setdefault(
@@ -402,6 +508,11 @@ def aggregate(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
         started = r.get("server_started")
         if pid is not None and started is not None:
             proc_sets.setdefault(project, set()).add((pid, started))
+
+        if r.get("search_listed") is True:
+            followup["searches"] += 1
+        if r.get("opened_from_search") is True:
+            followup["opened"] += 1
 
         totals["total_calls"] += 1
         totals["total_resp_bytes"] += resp_bytes
@@ -427,6 +538,9 @@ def merge_aggregates(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     out["total_server_processes"] = (
         a.get("total_server_processes", 0) + b.get("total_server_processes", 0))
     for side in (a, b):
+        for key, count in (side.get("search_followup") or {}).items():
+            if key in out["search_followup"]:
+                out["search_followup"][key] += int(count or 0)
         for tool, stats in side.get("per_tool", {}).items():
             tool = backport_tool_name(str(tool))
             dst = out["per_tool"].setdefault(
@@ -435,6 +549,8 @@ def merge_aggregates(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
             dst["zero_hits"] += stats.get("zero_hits", 0)
             dst["resp_bytes"] += stats.get("resp_bytes", 0)
             dst["items_returned"] += stats.get("items_returned", 0)
+            if stats.get("continued"):
+                dst["continued"] = dst.get("continued", 0) + stats["continued"]
         for project, stats in side.get("per_project", {}).items():
             dst = out["per_project"].setdefault(
                 project, {"calls": 0, "resp_bytes": 0, "items_returned": 0, "server_processes": 0})
@@ -724,7 +840,7 @@ def day_buckets_from_records(
 ) -> dict[str, dict[str, Any]]:
     """Fold raw records into per-``YYYY-MM-DD`` buckets."""
     days: dict[str, dict[str, Any]] = {}
-    for r in records:
+    for r, continued in with_continuations(records):
         day = _day_key(r.get("ts"))
         if day is None:
             continue
@@ -733,11 +849,11 @@ def day_buckets_from_records(
         bucket["mcp_calls"] += 1
         by_tool = bucket["by_tool"]
         by_tool[tool] = int(by_tool.get(tool, 0) or 0) + 1
-        if tool in RETRIEVAL_TOOLS:
+        if tool in RETRIEVAL_TOOLS and not continued:
             bucket["retrievals"] += 1
         if tool in WRITE_TOOLS:
             bucket["writes"] += 1
-        if tool == "wiki_read_page":
+        if tool == "wiki_read_page" and not continued:
             kind = classify_read_kind(
                 r.get("query") if isinstance(r.get("query"), str) else None,
                 wiki_root=wiki_root,
@@ -947,7 +1063,7 @@ def value_summary(
     for tool, stats in per_tool.items():
         if not isinstance(stats, dict):
             continue
-        calls = int(stats.get("calls", 0) or 0)
+        calls = int(stats.get("calls", 0) or 0) - int(stats.get("continued", 0) or 0)
         if tool in RETRIEVAL_TOOLS:
             retrievals += calls
         if tool in WRITE_TOOLS:
@@ -966,6 +1082,7 @@ def value_summary(
     ]
     unattributed_calls = int(
         (per_project.get(UNATTRIBUTED) or {}).get("calls", 0) or 0)
+    followup = totals.get("search_followup") or {}
     return {
         "retrievals": retrievals,
         "writes": writes,
@@ -975,6 +1092,8 @@ def value_summary(
         "attributed_project_count": len(attributed),
         "unattributed_calls": unattributed_calls,
         "total_calls": int(totals.get("total_calls", 0) or 0),
+        "searches_followed": int(followup.get("searches", 0) or 0),
+        "searches_opened": int(followup.get("opened", 0) or 0),
     }
 
 
@@ -998,8 +1117,8 @@ def normalize_read_path(query: str | None) -> str | None:
 def page_retrievals(records: Iterable[dict[str, Any]]) -> dict[str, int]:
     """Count ``wiki_read_page`` hits per normalized wiki path."""
     counts: dict[str, int] = {}
-    for r in records:
-        if backport_tool_name(str(r.get("tool") or "")) != "wiki_read_page":
+    for r, continued in with_continuations(records):
+        if continued or backport_tool_name(str(r.get("tool") or "")) != "wiki_read_page":
             continue
         path = normalize_read_path(r.get("query") if isinstance(r.get("query"), str) else None)
         if not path:

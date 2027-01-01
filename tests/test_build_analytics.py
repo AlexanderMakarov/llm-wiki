@@ -4,6 +4,8 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
+import pytest
+
 from llmwiki import REPO_ROOT
 from llmwiki import build as build_mod
 from llmwiki.build import build_site, render_analytics
@@ -157,6 +159,24 @@ def test_wiki_value_section_renders_cards_without_chart():
     assert "<h3>Dead stock" not in out
     assert "10 MCP calls" in out
     assert "mcp-usage-table" in out
+
+
+@pytest.mark.parametrize(("followup", "value", "sub"), [
+    ({"searches": 4, "opened": 1}, "25%", "1 of 4 searches"),
+    ({"searches": 1, "opened": 0}, "0%", "0 of 1 search"),
+    ({"searches": 0, "opened": 0}, "—", "no searches recorded yet"),
+    (None, "—", "no searches recorded yet"),
+])
+def test_searches_opened_card(followup, value, sub):
+    """The card gives the share of searches that led to an opened page, and
+    says so when no search was recorded, as with totals older than the count."""
+    totals = {"total_calls": 9, "per_tool": {}, "per_project": {}}
+    if followup is not None:
+        totals["search_followup"] = followup
+    out = render_wiki_value_section(totals)
+    card = out.split("Searches opened</div>")[1].split("</div></div>")[0]
+    assert f'token-stat-value">{value}</div>' in card
+    assert card.endswith(f">{sub}")
 
 
 def test_wiki_value_section_empty_without_data():

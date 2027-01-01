@@ -18,12 +18,14 @@ from llmwiki.lint.rules.frontmatter_validity import FrontmatterValidity
 from llmwiki.mcp.server import (
     TOOL_IMPLS,
     TOOLS,
+    handle_tools_call,
     handle_tools_list,
     tool_wiki_health,
     tool_wiki_search,
 )
 from llmwiki.schema import ALL_PAGE_KINDS, PAGE_KINDS, SYSTEM_PAGE_KINDS
 from llmwiki.search import DEFAULT_HIT_CAP, DEFAULT_PAGE_CAP
+from llmwiki.search.disclosure import HITS_PER_PAGE, READ_CHARS, SEARCH_CHARS
 
 
 def _search_schema() -> dict:
@@ -68,6 +70,12 @@ def test_search_and_read_descriptions_point_at_each_other():
     assert "wiki_search" in read["description"]
     assert f"{DEFAULT_PAGE_CAP} pages" in search["description"]
     assert f"{DEFAULT_HIT_CAP} matching lines" in search["description"]
+    assert f"{HITS_PER_PAGE} pages at a time" in search["description"]
+    assert f"{SEARCH_CHARS:,} characters" in search["description"]
+    assert f"{READ_CHARS:,} characters" in read["description"]
+    # Each also says how to get the rest.  @spec: 390-search-progressive-disclosure
+    assert "`offset`" in search["description"]
+    assert "how to continue" in read["description"]
     assert search["inputSchema"]["required"] == []
     assert "vault" in read["inputSchema"]["properties"]["path"]["description"]
 
@@ -307,14 +315,14 @@ def test_search_results_are_page_level(tmp_path: Path):
     wiki = tmp_path / "wiki"
     (wiki / "concepts").mkdir(parents=True)
     (wiki / "concepts" / "Tides.md").write_text(
-        '---\ntitle: "Tides"\ntype: concept\n---\n\n'
-        "# Tides\n\nspring tide\nneap tide\n",
+        '---\ntitle: "Flow"\ntype: concept\n---\n\n'
+        "# Ebb and flow\n\nspring tide\nneap tide\n",
         encoding="utf-8",
     )
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "tide"})
     text = _search_text(result)
-    assert "wiki/concepts/Tides.md — Tides" in text
+    assert "wiki/concepts/Tides.md — Flow [concept]" in text
     assert "  :8: spring tide" in text
     assert "  :9: neap tide" in text
 
@@ -493,6 +501,226 @@ def test_search_reports_result_rows_to_telemetry(tmp_path: Path):
     assert result["_hits"] == 3
 
 
+# ─── one answer holds a short page of results ────────────────────────
+
+
+@pytest.fixture(scope="module")
+def many_matches(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """25 pages with the word, in title and body, five lines each. Long Cyrillic
+    lines keep ten results from fitting in one answer. Read-only."""
+    root = tmp_path_factory.mktemp("many-matches")
+    concepts = root / "wiki" / "concepts"
+    concepts.mkdir(parents=True)
+    for i in range(25):
+        name = f"Lantern{i:02d}" if i % 5 == 0 else f"Page{i:02d}"
+        lines = [f"строка {n} {'длинный текст ' * 20} lantern {'хвост ' * 40}" for n in range(5)]
+        (concepts / f"{name}.md").write_text(
+            f'---\ntitle: "Заметка {i}"\ntype: concept\n---\n\n' + "\n".join(lines) + "\n",
+            encoding="utf-8",
+        )
+    return root
+
+
+#: Names first, then body-only matches, each group by path.
+MANY_MATCHES_ORDER = (
+    [f"wiki/concepts/Lantern{i:02d}.md" for i in range(0, 25, 5)]
+    + [f"wiki/concepts/Page{i:02d}.md" for i in range(25) if i % 5]
+)
+
+
+def _call(name: str, **args) -> dict:
+    return handle_tools_call({"name": name, "arguments": args})
+
+
+def _next_offset(text: str, fmt: str) -> int | None:
+    if fmt == "json":
+        return json.loads(text)["next_offset"]
+    found = re.search(r"repeat this search with offset=(\d+)", text)
+    return int(found.group(1)) if found else None
+
+
+def _listed(result: dict, fmt: str) -> list[str]:
+    if fmt == "json":
+        return [pg["path"] for pg in json.loads(_search_text(result))["pages"]]
+    return _pages_in_order(result)
+
+
+@pytest.mark.parametrize("fmt", ["text", "json"])
+def test_following_the_offset_lists_every_page_once_in_order(
+    many_matches: Path, monkeypatch, fmt: str,
+):
+    """Each answer stays in its limits, and together they give the whole result."""
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", many_matches)
+    monkeypatch.setattr("llmwiki.mcp.server.TELEMETRY_ENABLED", False)
+    seen: list[str] = []
+    offset: int | None = 0
+    while offset is not None:
+        result = _call("wiki_search", term="lantern", format=fmt, offset=offset)
+        listed = _listed(result, fmt)
+        assert 1 <= len(listed) <= HITS_PER_PAGE
+        assert len(_search_text(result)) <= SEARCH_CHARS
+        seen += listed
+        offset = _next_offset(_search_text(result), fmt)
+    assert seen == MANY_MATCHES_ORDER
+
+
+def test_text_answer_shows_kind_two_lines_and_what_is_left(many_matches: Path):
+    with patch("llmwiki.mcp.server.REPO_ROOT", many_matches):
+        text = _search_text(tool_wiki_search({"term": "lantern"}))
+    assert text.startswith("25 page(s) matching 'lantern':")
+    first = text.split("\n\n")[1].splitlines()
+    assert first[0] == "wiki/concepts/Lantern00.md — Заметка 0 [concept]"
+    assert [ln.split()[0] for ln in first[1:3]] == [":6:", ":7:"]
+    assert all("lantern" in ln and len(ln) < 220 for ln in first[1:3])
+    assert first[3:] == ["  +3 more matching lines"]
+    shown = text.count("[concept]")
+    assert f"Showing 1–{shown} of 25 pages." in text
+    assert "wiki_read_page" in text
+
+
+def test_json_answer_carries_kind_and_what_is_left(many_matches: Path):
+    with patch("llmwiki.mcp.server.REPO_ROOT", many_matches):
+        payload = json.loads(_search_text(tool_wiki_search({"term": "lantern", "format": "json"})))
+    assert payload["total_pages"] == 25
+    assert payload["total_is_minimum"] is False
+    assert payload["truncated"] is False
+    assert payload["next_offset"] == len(payload["pages"])
+    first = payload["pages"][0]
+    assert (first["kind"], first["more_lines"]) == ("concept", 3)
+    assert [ln["line"] for ln in first["lines"]] == [6, 7]
+
+
+def test_complete_answer_does_not_suggest_more(tmp_path: Path):
+    _seed_kinds_vault(tmp_path)
+    with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
+        text = _search_text(tool_wiki_search({"term": "harbour"}))
+    assert text.startswith("3 page(s)")
+    assert "Showing" not in text and "offset" not in text
+
+
+@pytest.mark.parametrize("fmt", ["text", "json"])
+def test_offset_past_the_end_is_not_a_miss(many_matches: Path, fmt: str):
+    with patch("llmwiki.mcp.server.REPO_ROOT", many_matches):
+        result = tool_wiki_search({"term": "lantern", "format": fmt, "offset": 25})
+    text = _search_text(result)
+    assert result["isError"] is False
+    assert _listed(result, fmt) == [] and _next_offset(text, fmt) is None
+    if fmt == "json":
+        assert json.loads(text)["total_pages"] == 25
+    else:
+        assert text.startswith("25 page(s)") and "No more results" in text
+    assert result["_hits"] is None
+
+
+@pytest.mark.parametrize("cap", ["_SEARCH_PAGE_CAP", "_MCP_SCAN_AGGREGATE_BYTES"])
+def test_stopped_count_is_called_a_minimum(many_matches: Path, monkeypatch, cap: str):
+    """A search that stopped early, on either limit, says "at least"."""
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", many_matches)
+    monkeypatch.setattr(f"llmwiki.mcp.server.{cap}", 20 if cap == "_SEARCH_PAGE_CAP" else 100_000)
+    text = _search_text(tool_wiki_search({"term": "lantern"}))
+    payload = json.loads(_search_text(tool_wiki_search({"term": "lantern", "format": "json"})))
+    assert payload["total_is_minimum"] is True
+    assert f"of at least {payload['total_pages']} pages." in text
+
+
+def test_line_count_is_a_minimum_when_the_line_cap_was_hit(many_matches: Path, monkeypatch):
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", many_matches)
+    monkeypatch.setattr("llmwiki.mcp.server._SEARCH_HIT_CAP", 4)
+    text = _search_text(tool_wiki_search({"term": "lantern"}))
+    assert "  +2 or more matching lines" in text.splitlines()
+
+
+@pytest.mark.parametrize("value", [-1, True, 1.5, "10"])
+def test_invalid_offset_is_an_error(many_matches: Path, value):
+    with patch("llmwiki.mcp.server.REPO_ROOT", many_matches):
+        result = tool_wiki_search({"term": "lantern", "offset": value})
+    assert result["isError"] is True
+    assert "offset must be a whole number, 0 or more" in _search_text(result)
+
+
+# ─── wiki_read_page in parts ─────────────────────────────────────────
+
+LONG_PAGE = "raw/sessions/2026-01-02T09-00-long.md"
+
+
+@pytest.fixture(scope="module")
+def long_page(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A session with odd line breaks, a line over the read limit, and the word
+    "marker" once, on line 840. Read-only."""
+    root = tmp_path_factory.mktemp("long-page")
+    lines = [f"entry {n} some words" for n in range(1, 2001)]
+    lines[99] = "one\x0ctwo\u2028three"  # three lines by the search rule
+    lines[837] = "here is the marker"  # so this is line 840
+    lines[1499] = "я" * (READ_CHARS * 2 + 50)
+    path = root / LONG_PAGE
+    path.parent.mkdir(parents=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    (root / "wiki").mkdir()
+    (root / "wiki" / "short.md").write_text("no newline at the end", encoding="utf-8")
+    return root
+
+
+_FOOTER = re.compile(r"\n\n\[(Lines? [^\n]*)\]\Z")
+
+
+def _read_to_the_end(start_line: int = 1) -> tuple[str, list[str]]:
+    """Follow the footers from ``start_line``: the joined text and the footers."""
+    text, footers, args = "", [], {"start_line": start_line}
+    while args:
+        assert len(footers) < 100, "the footers never reach the end of the page"
+        result = _call("wiki_read_page", path=LONG_PAGE, **args)
+        assert result["isError"] is False
+        answer = _search_text(result)
+        assert len(answer) <= READ_CHARS
+        footer = _FOOTER.search(answer)
+        text += answer[: footer.start()]
+        footers.append(footer.group(1))
+        args = {k: int(v) for k, v in re.findall(r"(start_\w+)=(\d+)", footer.group(1))}
+    return text, footers
+
+
+def test_following_the_footer_reads_the_whole_page(long_page: Path, monkeypatch):
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", long_page)
+    monkeypatch.setattr("llmwiki.mcp.server.TELEMETRY_ENABLED", False)
+    text, footers = _read_to_the_end()
+    assert text == (long_page / LONG_PAGE).read_text(encoding="utf-8")
+    assert footers[0].startswith("Lines 1–") and "of 2002" in footers[0]
+    assert any("start_char=" in f for f in footers)
+    assert footers[-1].endswith("of 2002. End of page.")
+
+
+def test_line_number_from_a_search_opens_that_line(long_page: Path, monkeypatch):
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", long_page)
+    monkeypatch.setattr("llmwiki.mcp.server.TELEMETRY_ENABLED", False)
+    found = json.loads(_search_text(
+        _call("wiki_search", term="marker", include_raw=True, format="json")))
+    line = found["pages"][0]["lines"][0]["line"]
+    assert line == 840
+    answer = _search_text(_call("wiki_read_page", path=LONG_PAGE, start_line=line))
+    assert answer.startswith("here is the marker\n")
+
+
+def test_short_page_is_returned_unchanged(long_page: Path, monkeypatch):
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", long_page)
+    assert _search_text(_call("wiki_read_page", path="wiki/short.md")) == "no newline at the end"
+
+
+@pytest.mark.parametrize(("args", "message"), [
+    ({"start_line": 2003}, "the page has 2002 line(s)"),
+    ({"start_line": 1, "start_char": 500}, "start_char=500 is past the end of line 1"),
+    ({"start_line": 0}, "start_line must be a whole number, 1 or more"),
+    ({"start_line": True}, "start_line must be a whole number"),
+    ({"start_line": "5"}, "start_line must be a whole number"),
+    ({"start_char": -1}, "start_char must be a whole number, 0 or more"),
+    ({"start_char": 1.5}, "start_char must be a whole number"),
+])
+def test_invalid_read_position_is_an_error(long_page: Path, monkeypatch, args, message):
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", long_page)
+    result = _call("wiki_read_page", path=LONG_PAGE, **args)
+    assert result["isError"] is True
+    assert message in _search_text(result)
+
+
 # ─── missed phrase ───────────────────────────────────────────────────
 
 
@@ -521,7 +749,7 @@ def test_missed_word_or_found_term_gets_no_hint(tmp_path: Path, term: str):
     assert "distinctive word" not in text
 
 
-def test_missed_phrase_leaves_json_unchanged(tmp_path: Path):
+def test_missed_phrase_adds_no_hint_to_json(tmp_path: Path):
     _seed_kinds_vault(tmp_path)
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "harbour quota", "format": "json"})
@@ -529,6 +757,10 @@ def test_missed_phrase_leaves_json_unchanged(tmp_path: Path):
         "term": "harbour quota",
         "kind": None,
         "include_raw": False,
+        "total_pages": 0,
+        "total_is_minimum": False,
+        "offset": 0,
+        "next_offset": None,
         "pages": [],
         "truncated": False,
         "budget_exhausted": False,

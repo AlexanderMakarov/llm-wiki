@@ -1,7 +1,7 @@
 # Technical Specification: Search shows a short first page, then opens more on request
 
 - **Functional Specification:** [functional-spec.md](functional-spec.md)
-- **Status:** Approved
+- **Status:** Completed
 - **Author(s):** Alexander Makarov
 
 ---
@@ -111,12 +111,15 @@ The added page weight is bounded by the existing 200-line cap per group.
 - A successful read is matched to the newest search that listed its path. Only the first match per search counts.
 - No page list is written to disk.
 
-**On disk.** Two optional fields in `usage/mcp-*.jsonl`, written only when true:
+**On disk.** Three optional fields in `usage/mcp-*.jsonl`, written only when set:
 
 | Field | On | Meaning |
 |---|---|---|
 | `search_listed` | search | This search found something and is being followed |
 | `opened_from_search` | read | First open of a page that a followed search listed |
+| `offset` | search, read | How far into the results or the page the call started |
+
+A call with an `offset` continues an earlier one when the same server process already handled the same query. Such calls count as calls, but not as retrievals, page reads, or answers. A page first opened at a reported line has no earlier call, so it counts.
 
 `aggregate` and `merge_aggregates` gain `search_followup: {searches, opened}`. It therefore survives monthly compaction in `rollup.json`. Older records lack the fields and are left out.
 

@@ -37,12 +37,34 @@ Literal substring search over wiki pages (and optionally `raw/sessions/`). One d
 | `kind` | no | Restrict to one frontmatter `type` (`source`, `entity`, `concept`, `project`, `synthesis`) |
 | `include_raw` | no | Also scan `raw/sessions/` (default `false`) |
 | `format` | no | `text` (default) or `json` |
+| `offset` | no | Number of results to skip (default `0`). Each answer names the value for the next results |
 
 \* Not required when `list_sources=true`.
 
-**The site's quick search mirrors this mode.** The `⌘K` command palette's **Wiki** result group uses the same deterministic, containment-checked corpus walk — every readable `.md` under `wiki/` except `archive/`, with the same 4 MiB per-file and 50 MiB aggregate input limits — and the same matching rules: literal case-insensitive substring, name matches (title or path) before body-only matches, each sorted by path, the same `kind` filter, and the same 200-page / 200-matching-line output caps. A term typed on the site and the same term given to `wiki_search` return the same retained pages in the same order. The site warns when its built corpus hit an input limit.
+#### Search, then open
 
-What still differs is reach and presentation, not results: the site never scans `raw/sessions/` (the browser has no `include_raw`), it searches the corpus as of the last `llmwiki build` rather than the vault on disk, and a result row folds its matching lines after the third. A wiki page the site has no reader page for is listed but is not clickable. `mode=extract` and `mode=filter` have no site equivalent and stay assistant-only. See [UI reference](ui.md) for the palette's two-group layout.
+A term search answers with a short first page. Read it, then open what looks useful.
+
+1. **Search.** One answer lists up to 10 pages and never exceeds 6,000 characters. Fewer pages are listed when 10 would not fit. Each shows its path, title, kind, up to 2 matching lines of about 200 characters, and how many more lines match.
+2. **Get more results.** When results are left out, the answer says how many pages matched and which `offset` comes next. It says "at least" when the search stopped at its own limits: 200 pages, 200 matching lines, or the corpus size limits.
+3. **Open a page** with [`wiki_read_page`](#wiki_read_page). Pass a line number from the results as `start_line` to begin there.
+
+The same limits apply to `format=json`:
+
+| Key | Meaning |
+|---|---|
+| `total_pages` | Pages matched, across all answers |
+| `total_is_minimum` | `true` when the search stopped early, so more pages may match |
+| `offset`, `next_offset` | Where this answer starts, and where the next one starts. `next_offset` is `null` on the last answer |
+| `pages[].kind` | The page's frontmatter `type`, empty when it has none |
+| `pages[].more_lines` | Matching lines not shown. A minimum when `truncated` is `true` |
+| `truncated` | The search hit its 200-page or 200-line limit. It does not mean that more answers follow; use `next_offset` for that |
+
+Results are ordered by name match, then path, not by relevance. For a common word, search for a rarer one or pass `kind`.
+
+**The site's quick search mirrors this mode.** The `⌘K` command palette's **Wiki** result group uses the same deterministic, containment-checked corpus walk — every readable `.md` under `wiki/` except `archive/`, with the same 4 MiB per-file and 50 MiB aggregate input limits — and the same matching rules: literal case-insensitive substring, name matches (title or path) before body-only matches, each sorted by path, the same `kind` filter, and the same limits of 200 pages and 200 matching lines. A term typed on the site and the same term given to `wiki_search` find the same pages in the same order; the site lists them at once, and the assistant gets them in parts. The site warns when its built corpus hit an input limit.
+
+What still differs is reach and presentation, not results: the site never scans `raw/sessions/` (the browser has no `include_raw`), it searches the corpus as of the last `llmwiki build` rather than the vault on disk, and a result row folds its matching lines after the second until you expand it. A wiki page the site has no reader page for is listed but is not clickable. `mode=extract` and `mode=filter` have no site equivalent and stay assistant-only. See [UI reference](ui.md) for the palette's two-group layout.
 
 ### `mode=extract`
 
@@ -62,6 +84,24 @@ Metadata filters over loaded wiki pages.
 | `confidence` | — | `min_confidence` (default `0.0`), `max_confidence` (default `1.0`) |
 | `lifecycle` | `state` | — |
 | `tag` | — | `tag` (drill into one tag), `min_count` (default `1`) |
+
+## `wiki_read_page`
+
+Read one page or raw session by path.
+
+| Argument | Required | Description |
+|---|---|---|
+| `path` | yes | Path relative to the vault, as `wiki_search` returns it |
+| `start_line` | no | First line to return (default `1`) |
+| `start_char` | no | Characters to skip in that line (default `0`). Needed only when an answer stopped inside a very long line |
+
+One answer holds at most 20,000 characters. A shorter page read from the start comes back whole and unchanged. Any other answer ends with a footer that names the lines shown and how to continue:
+
+```text
+[Lines 1–412 of 3980. To continue, call wiki_read_page with start_line=413.]
+```
+
+Following the footers returns the whole page without gaps or repeats.
 
 ## `wiki_health`
 

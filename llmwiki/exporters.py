@@ -462,7 +462,7 @@ If you have MCP access, the llmwiki MCP server exposes six tools
 (see docs/reference/mcp.md):
 
 - `wiki_search(mode, …)` — unified match, extract, and filter search
-- `wiki_read_page(path)` — read one page
+- `wiki_read_page(path, start_line?, start_char?)` — read one page; a long one comes in parts
 - `wiki_health(rules?, min_refs?)` — lint report + headline totals
 - `wiki_sync(dry_run?, confirm?)` — trigger the converter
 - `wiki_export(format)` — export the whole wiki in a named format

@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from llmwiki import usage
 from llmwiki.mcp import server
 from llmwiki.usage import ENTITY_TOOLS, aggregate, is_entity_tool, merge_aggregates
@@ -478,3 +480,196 @@ def test_merge_sums_per_project_tool_and_legacy_defaults_empty():
     }
     merged = merge_aggregates(legacy, live)
     assert merged["per_project_tool"]["a"]["wiki_search"] == {"calls": 1, "items_returned": 3}
+
+
+# ─── searches that led to an opened page ───────────────────────────────────
+
+
+@pytest.fixture
+def followed(tmp_path: Path, monkeypatch) -> Path:
+    """A vault whose server records telemetry: 12 pages with "quartz", two of
+    them also with "feldspar"."""
+    _reset_server_telemetry()
+    monkeypatch.setattr(server, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(server, "TELEMETRY_ENABLED", True)
+    concepts = tmp_path / "wiki" / "concepts"
+    concepts.mkdir(parents=True)
+    for n in range(12):
+        extra = "feldspar\n" if n < 2 else ""
+        (concepts / f"P{n:02d}.md").write_text(f"quartz\n{extra}", encoding="utf-8")
+    return tmp_path
+
+
+def _search(**args) -> dict:
+    return server.handle_tools_call({"name": "wiki_search", "arguments": args})
+
+
+def _open(path: str, **args) -> dict:
+    return server.handle_tools_call(
+        {"name": "wiki_read_page", "arguments": {"path": path, **args}})
+
+
+def _followup(root: Path) -> dict[str, int]:
+    return usage.combined_totals(root)["search_followup"]
+
+
+def test_several_opens_from_one_search_count_once(followed: Path):
+    for _ in range(4):
+        _search(term="quartz")
+    for n in range(3):
+        _open(f"wiki/concepts/P{n:02d}.md")
+    assert _followup(followed) == {"searches": 4, "opened": 1}
+
+
+def test_a_later_answer_of_a_search_is_not_a_new_search(followed: Path):
+    _search(term="quartz")
+    _search(term="Quartz", offset=10, format="json")
+    _search(term="quartz", offset=12)  # past the end
+    _open("./wiki/concepts/P11.md")  # listed only by the second answer
+    assert _followup(followed) == {"searches": 1, "opened": 1}
+
+
+@pytest.mark.parametrize("other", [
+    {"term": "feldspar"}, {"term": "quartz", "include_raw": True},
+])
+def test_a_later_answer_of_another_search_does_not_join_it(followed: Path, other: dict):
+    _search(term="quartz")
+    _search(**other, offset=1)
+    assert _followup(followed)["searches"] == 2
+
+
+def test_question_search_counts(followed: Path):
+    _search(question="feldspar")
+    _open("wiki/concepts/P01.md")
+    assert _followup(followed) == {"searches": 1, "opened": 1}
+
+
+def test_newest_search_that_listed_the_page_gets_the_open(followed: Path):
+    """An open never falls through to an older search of the same page."""
+    _search(term="quartz")
+    _search(term="feldspar")
+    _open("wiki/concepts/P00.md")
+    _open("wiki/concepts/P01.md")
+    assert _followup(followed)["opened"] == 1
+    _open("wiki/concepts/P05.md")  # only the older search listed this one
+    assert _followup(followed)["opened"] == 2
+
+
+def test_misses_failed_reads_and_unlisted_pages_do_not_count(followed: Path):
+    _search(term="absent")
+    _search(term="feldspar")
+    _open("wiki/concepts/P00.md", start_line=99)  # fails
+    _open("wiki/concepts/P05.md")  # not listed by that search
+    assert _followup(followed) == {"searches": 1, "opened": 0}
+
+
+def test_only_recent_searches_are_followed(followed: Path):
+    _search(term="quartz")
+    for _ in range(usage.FOLLOWED_SEARCHES):
+        _search(term="feldspar")
+    _open("wiki/concepts/P05.md")
+    assert _followup(followed)["opened"] == 0
+
+
+@pytest.mark.parametrize("fmt", ["text", "json"])
+def test_past_the_end_is_an_unknown_count(followed: Path, fmt: str):
+    """Running out of results must not lower the answer rate."""
+    _search(term="quartz", offset=50, format=fmt)
+    records = list(usage.iter_records(followed))
+    assert [r["hits"] for r in records] == [None]
+    assert usage.aggregate(records)["per_tool"]["wiki_search"]["zero_hits"] == 0
+
+
+def test_records_carry_flags_only_when_true_and_no_page_list(followed: Path):
+    _search(term="feldspar")
+    _search(term="absent")
+    _open("wiki/concepts/P00.md")
+    _open("wiki/concepts/P01.md")
+    flags = [
+        {k: v for k, v in r.items() if k in ("search_listed", "opened_from_search")}
+        for r in usage.iter_records(followed)
+    ]
+    assert flags == [{"search_listed": True}, {}, {"opened_from_search": True}, {}]
+    log = next((followed / "usage").glob("mcp-*.jsonl")).read_text(encoding="utf-8")
+    assert log.count("P00.md") == 1  # the read's own query
+
+
+@pytest.mark.parametrize("args", [
+    {"term": "quartz"}, {"term": "quartz", "format": "json"}, {"question": "quartz"},
+])
+def test_listed_pages_channel_never_reaches_the_client(followed: Path, args: dict):
+    assert set(_search(**args)) == {"content", "isError"}
+
+
+def test_followup_failure_does_not_break_a_call(followed: Path, monkeypatch):
+    def _boom(self, _):
+        raise RuntimeError("no memory")
+    monkeypatch.setattr(usage.SearchFollowups, "note_search", _boom)
+    monkeypatch.setattr(usage.SearchFollowups, "note_read", _boom)
+    assert _search(term="quartz")["isError"] is False
+    assert _open("wiki/concepts/P00.md")["isError"] is False
+
+
+def test_later_parts_count_as_one_retrieval(followed: Path):
+    """Paging through a search and reading a page in parts are one search and
+    one read; every call still counts as a call."""
+    page = "raw/sessions/2026-01-01T00-00-long.md"
+    (followed / page).parent.mkdir(parents=True, exist_ok=True)
+    (followed / page).write_text("granite line\n" * 5_000, encoding="utf-8")
+    _search(term="quartz")
+    _search(term="quartz", offset=10)
+    _open(page, start_line=840)  # a first look, though not from the top
+    _open(page, start_line=2000)
+    _open(page, start_line=3500)
+
+    records = list(usage.iter_records(followed))
+    summary = usage.value_summary(usage.aggregate(records), wiki_page_count=1)
+    assert (summary["retrievals"], summary["total_calls"]) == (2, 5)
+    assert list(usage.page_retrievals(records).values()) == [1]
+    [day] = usage.day_buckets_from_records(records).values()
+    assert (day["retrievals"], day["session_reads"], day["mcp_calls"]) == (2, 1, 5)
+
+    usage.compact(followed, now_month="9999-01")
+    assert usage.value_summary(usage.load_rollup(followed))["retrievals"] == 2
+
+
+def test_later_parts_do_not_raise_the_answer_rate(followed: Path):
+    _search(term="absent")
+    _search(term="quartz")
+    _search(term="quartz", offset=10)
+    totals = usage.aggregate(usage.iter_records(followed))
+    assert usage.value_summary(totals)["answer_rate"] == 0.5
+
+
+def test_opening_a_page_again_from_the_top_is_a_new_read(followed: Path):
+    for _ in range(2):
+        _open("wiki/concepts/P00.md")
+    assert usage.value_summary(usage.aggregate(usage.iter_records(followed)))["retrievals"] == 2
+
+
+def test_call_with_a_rejected_position_is_still_recorded(followed: Path):
+    _search(term="quartz", offset=-1)
+    assert [r["hits"] for r in usage.iter_records(followed)] == [0]
+
+
+def test_followup_totals_survive_compaction(tmp_path: Path):
+    """Folded months keep their counts, join live ones, and older rollups or
+    records without the fields add nothing."""
+    def record(pid: int, month: str, **flags) -> None:
+        usage.UsageRecorder(tmp_path, pid=pid, started=f"{month}-10T09:00:00Z").record(
+            tool="wiki_search", hits=1, ts=f"{month}-10T09:00:00Z", **flags)
+
+    record(1, "2026-05")
+    usage.compact(tmp_path, now_month="2026-06")
+    rollup_path = tmp_path / "usage" / usage.ROLLUP_NAME
+    old = json.loads(rollup_path.read_text(encoding="utf-8"))
+    del old["search_followup"]
+    rollup_path.write_text(json.dumps(old), encoding="utf-8")
+
+    record(2, "2026-06", search_listed=True)
+    record(2, "2026-06", opened_from_search=True)
+    usage.compact(tmp_path, now_month="2026-07")
+    record(3, "2026-07", search_listed=True)
+
+    assert usage.load_rollup(tmp_path)["search_followup"] == {"searches": 1, "opened": 1}
+    assert _followup(tmp_path) == {"searches": 2, "opened": 1}

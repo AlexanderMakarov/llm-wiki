@@ -397,7 +397,8 @@ def test_a_page_with_no_reader_page_is_listed_but_not_clickable(node_runner, cor
     rows = built["html"].split('<li class="palette-row')
     inert = next(r for r in rows if "wiki/overview.md" in r)
     assert "palette-row-static" in inert
-    assert 'aria-disabled="true"' in inert
+    assert "aria-disabled" not in inert
+    assert "no page on this site" in inert
     assert "data-i=" not in inert
     assert "<a " not in inert and "<a>" not in inert
     assert "wiki/overview.md" in inert
@@ -719,3 +720,55 @@ def test_wiki_and_site_rows_both_wrap_badge_and_title_in_result_head(node_runner
     assert built["html"].count('<span class="result-head">') >= 2, (
         "both wiki and site rows must contain a result-head wrapper"
     )
+
+
+# ── expanding a row in place ──────────────────────────────────────────────
+#
+# @layer: unit
+# @spec: 390-search-progressive-disclosure
+# @regression
+
+def _folded_row(node_runner, corpus, group: str, count: int) -> str:
+    """Render one row with ``count`` matching lines in ``group``."""
+    lines = [[n, f"widget <b>{n}</b>"] for n in range(1, count + 1)]
+    if group == "wiki":
+        row = _wiki_row(corpus[1], name_match=False, lines=lines)
+    else:
+        row = {"title": "Bare page", "url": "docs/bare.html", "type": "page",
+               "matchLines": lines}
+    html = node_runner({"op": "html", "view": _view(
+        **{group: {"rows": [row]}}, term="widget")})["html"]
+    return _row_for(html, 'result-head"')
+
+
+@pytest.mark.parametrize("group", ["wiki", "site"])
+@pytest.mark.parametrize(
+    ("count", "label", "name"),
+    [(3, "+1 line", "Show 1 more matching line"),
+     (5, "+3 lines", "Show 3 more matching lines")],
+)
+def test_lines_past_the_second_are_folded_behind_a_control(
+    node_runner, corpus, group, count, label, name
+):
+    """A row carries every matching line, marked and escaped, with those past
+    the second hidden and a closed control on the details line saying how many."""
+    row = _folded_row(node_runner, corpus, group, count)
+    shown, extra = row.split('<span class="result-lines-extra" hidden>')
+    assert shown.count('class="result-line"') == 2
+    assert extra.count('class="result-line"') == count - 2
+    assert f"<mark>widget</mark> &lt;b&gt;{count}&lt;/b&gt;" in extra
+
+    details = shown[shown.index('class="result-details"'):shown.index('class="result-lines"')]
+    assert '<button type="button" class="result-more" aria-expanded="false"' in details
+    assert f'aria-label="{name}"' in details
+    assert f">{label}</button>" in details
+
+
+@pytest.mark.parametrize("group", ["wiki", "site"])
+@pytest.mark.parametrize("count", [1, 2])
+def test_a_row_with_nothing_folded_has_no_control(node_runner, corpus, group, count):
+    """With two or fewer matching lines there is nothing to expand."""
+    row = _folded_row(node_runner, corpus, group, count)
+    assert row.count('class="result-line"') == count
+    assert "<button" not in row
+    assert "hidden" not in row

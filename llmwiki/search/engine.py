@@ -157,6 +157,7 @@ def search_match(
                     title=matched.title,
                     name_match=matched.name_match,
                     lines=lines,
+                    kind=matched.kind,
                 )
             if not (matched.lines or matched.name_match):
                 continue

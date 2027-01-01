@@ -1,7 +1,7 @@
 # Functional Specification: Search shows a short first page, then opens more on request
 
 - **Roadmap Item:** GitHub issue [#390](https://github.com/AlexanderMakarov/llm-wiki/issues/390) — progressive disclosure for assistant and site search results
-- **Status:** Approved
+- **Status:** Completed
 - **Author:** Alexander Makarov
 
 ---
@@ -33,20 +33,20 @@ People have the opposite problem on the site. Quick search says "+12 more matchi
 - One answer holds at most 10 results and at most 6,000 characters. If 10 results would not fit, fewer are listed.
 - Matching rules and result order stay as they are now.
 - **Acceptance Criteria:**
-  - [ ] Given a word found on more than 10 pages, when the assistant searches for it, then it receives at most 10 results in at most 6,000 characters.
-  - [ ] Given a page with 5 matching lines, when it appears in the results, then 2 lines are shown along with a note that 3 more match.
-  - [ ] Given a word found on 3 pages, when the assistant searches for it, then all 3 are listed and nothing suggests that results are missing.
-  - [ ] Given any result, when it is listed, then its kind (for example source, concept, or project) is shown.
-  - [ ] The same limits apply whether the assistant asks for readable text or structured output.
+  - [x] Given a word found on more than 10 pages, when the assistant searches for it, then it receives at most 10 results in at most 6,000 characters.
+  - [x] Given a page with 5 matching lines, when it appears in the results, then 2 lines are shown along with a note that 3 more match.
+  - [x] Given a word found on 3 pages, when the assistant searches for it, then all 3 are listed and nothing suggests that results are missing.
+  - [x] Given any result, when it is listed, then its kind (for example source, concept, or project) is shown.
+  - [x] The same limits apply whether the assistant asks for readable text or structured output.
 
 ### 2.2 The assistant can ask for the next results
 
 - When results are left out, the answer says how many pages matched and how to get the next ones. If search stopped counting at its existing upper limit, it says "at least" that many.
 - The answer also tells the assistant how to open a result.
 - **Acceptance Criteria:**
-  - [ ] Given 25 matching pages, when the assistant follows the instruction for more until the end, then it sees all 25 exactly once, in the same order as today.
-  - [ ] Given the last results are shown, then the answer does not offer more.
-  - [ ] Given the assistant asks for results past the end, then it is told there are no more results, not that nothing matched.
+  - [x] Given 25 matching pages, when the assistant follows the instruction for more until the end, then it sees all 25 exactly once, in the same order as today.
+  - [x] Given the last results are shown, then the answer does not offer more.
+  - [x] Given the assistant asks for results past the end, then it is told there are no more results, not that nothing matched.
 
 ### 2.3 Long pages open in parts
 
@@ -54,24 +54,24 @@ People have the opposite problem on the site. Quick search says "+12 more matchi
 - A longer page stops at a line break where possible. The answer then says which lines are shown, how many the page has, and how to continue.
 - The assistant can start at a chosen line, such as a line number shown in a search result.
 - **Acceptance Criteria:**
-  - [ ] Given a page under the limit, when it is opened, then its full text appears with nothing added.
-  - [ ] Given a page over the limit, when the assistant follows the instruction to continue until the end, then it has received the whole page with no gaps or repeats.
-  - [ ] Given a search result showing line 840 of a long session, when the assistant opens the session at line 840, then the text begins there.
-  - [ ] Given a start line past the end of the page, when it is opened, then the answer says how many lines the page has.
+  - [x] Given a page under the limit, when it is opened, then its full text appears with nothing added.
+  - [x] Given a page over the limit, when the assistant follows the instruction to continue until the end, then it has received the whole page with no gaps or repeats.
+  - [x] Given a search result showing line 840 of a long session, when the assistant opens the session at line 840, then the text begins there.
+  - [x] Given a start line past the end of the page, when it is opened, then the answer says how many lines the page has.
 
 ### 2.4 Site quick search expands in place
 
 - Each row in the Wiki and Site groups starts collapsed and takes at most 4 lines: title, details, and up to 2 highlighted lines.
 - The separate "+N more matching lines" line goes away. A "+N lines" control at the right end of the details line replaces it. Using it shows the other matching lines in the same row, and using it again hides them.
 - **Acceptance Criteria:**
-  - [ ] Given a row with more than 2 matching lines, when I click "+N lines", then the rest appear in that row with the searched word highlighted, and search stays open.
-  - [ ] Given any collapsed row, then it takes at most 4 lines.
-  - [ ] Given an expanded row, when I click the control again, then the row returns to 2 lines.
-  - [ ] Given a row whose page cannot be opened on the site, when I use its control, then it still expands.
-  - [ ] Given I use only the keyboard, when I move to the control with Tab and press Enter or Space, then the row expands or collapses and no page opens.
-  - [ ] Given a row with 2 or fewer matching lines, then it has no control.
-  - [ ] Given I change the search text, then all rows start collapsed again.
-  - [ ] Clicking elsewhere on a row, and pressing Enter in the search box, still open the page as before.
+  - [x] Given a row with more than 2 matching lines, when I click "+N lines", then the rest appear in that row with the searched word highlighted, and search stays open.
+  - [x] Given any collapsed row, then it takes at most 4 lines.
+  - [x] Given an expanded row, when I click the control again, then the row returns to 2 lines.
+  - [x] Given a row whose page cannot be opened on the site, when I use its control, then it still expands.
+  - [x] Given I use only the keyboard, when I move to the control with Tab and press Enter or Space, then the row expands or collapses and no page opens.
+  - [x] Given a row with 2 or fewer matching lines, then it has no control.
+  - [x] Given I change the search text, then all rows start collapsed again.
+  - [x] Clicking elsewhere on a row, and pressing Enter in the search box, still open the page as before.
 
 ### 2.5 Analytics shows whether searches lead somewhere
 
@@ -79,16 +79,16 @@ People have the opposite problem on the site. Quick search says "+12 more matchi
 - A search counts once, however many of its results are opened. Opening a page that no recent search listed does not count.
 - Searches made before this change are left out of the figure.
 - **Acceptance Criteria:**
-  - [ ] Given 4 searches with results, of which 1 led to opening a listed page, when the site is rebuilt, then Analytics shows 1 of 4 (25%).
-  - [ ] Given an assistant opens 3 pages from one search, then that search counts once.
-  - [ ] Given no searches since this change, then Analytics shows that there is no data yet rather than 0%.
+  - [x] Given 4 searches with results, of which 1 led to opening a listed page, when the site is rebuilt, then Analytics shows 1 of 4 (25%).
+  - [x] Given an assistant opens 3 pages from one search, then that search counts once.
+  - [x] Given no searches since this change, then Analytics shows that there is no data yet rather than 0%.
 
 ### 2.6 The two steps are documented
 
 - **Acceptance Criteria:**
-  - [ ] The assistant-tool and site reference pages describe the search-then-open steps and the limits.
-  - [ ] The assistant's own tool descriptions state the limits and how to get more.
-  - [ ] The upgrade guide says that search answers and long pages now arrive in parts.
+  - [x] The assistant-tool and site reference pages describe the search-then-open steps and the limits.
+  - [x] The assistant's own tool descriptions state the limits and how to get more.
+  - [x] The upgrade guide says that search answers and long pages now arrive in parts.
 
 ---
 
