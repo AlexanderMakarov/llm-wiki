@@ -1,5 +1,6 @@
 """Local Chat Completions protocol and CLI regression tests."""
 
+import http.client
 import json
 import secrets
 import threading
@@ -46,6 +47,9 @@ def api():
         def handle_request(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             calls.append((self.path, self.headers.get("Authorization"), json.loads(body) if body else None))
+            if "silent" in response:
+                response["silent"].wait(3)
+                return
             status = response["status"]
             if response.get("throttle") and len(calls) == 1:
                 status = 429
@@ -400,6 +404,7 @@ def test_context_budget_and_page_deadline(api, monkeypatch):
         (422, {"detail": [{"input": "I hit your usage limit yesterday"}]}),
         (400, {"error": {"message": "Invalid request", "input": "out of credits"}}),
         (403, {"error": {"details": {"message": "quota exceeded"}}}),
+        (400, ["quota exceeded", {"detail": {"input": "quota exceeded"}}]),
         (500, {"error": {"message": "usage limit"}}),
     ],
 )
@@ -479,3 +484,83 @@ def test_missing_route_during_vocabulary_prep_defers_entire_queue(api, tmp_path,
     assert summary["deferred"] == 2
     assert len([call for call in calls if call[2]]) == 1
     assert "base_url" in summary["errors"][0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "## Summary\nThe parser strips a stray `</think>` tag.\n\n## Key Claims",
+        "## Summary\nExample:\n</think>\n\n## Key Claims",
+        "The literal </think> is part of this sentence.",
+    ],
+)
+def test_closing_tag_in_page_is_not_a_reasoning_prefix(api, text):
+    cfg, _, _, response = api
+    response["chat"]["choices"][0]["message"]["content"] = text
+    assert resolve_backend(cfg).synthesize_source_page("text", {}, "{body}") == text
+
+
+def test_silent_server_is_a_timeout_not_a_bad_address(api, monkeypatch):
+    connect = http.client.HTTPConnection.connect
+
+    def connect_with_long_socket_timeout(conn):
+        connect(conn)
+        # Make the overall deadline interrupt the read before the socket timer.
+        conn.sock.settimeout(5)
+
+    monkeypatch.setattr(http.client.HTTPConnection, "connect", connect_with_long_socket_timeout)
+    cfg, _, calls, response = api
+    response["silent"] = threading.Event()
+    try:
+        with pytest.raises(CompletionError, match="Request timed out"):
+            resolve_backend(cfg).synthesize_source_page("text", {}, "{body}", timeout=0.2)
+    finally:
+        response["silent"].set()
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        [{"error": {"message": "You exceeded your current quota"}}],
+        {"error": "You exceeded your current quota"},
+    ],
+)
+def test_alternate_quota_envelopes_stop_before_retry(api, body):
+    cfg, _, calls, response = api
+    response.update(status=429, chat=body, retry_after="0")
+    with pytest.raises(BackendUsageLimitError):
+        resolve_backend(cfg).synthesize_source_page("text", {}, "{body}")
+    assert len(calls) == 1
+
+
+def test_interrupt_during_connect_never_sends_the_page(api, monkeypatch):
+    cfg, _, calls, _ = api
+    backend = resolve_backend(cfg)
+    connect = http.client.HTTPConnection.connect
+
+    def interrupt(conn):
+        connect(conn)
+        backend.kill_in_flight()
+
+    monkeypatch.setattr(http.client.HTTPConnection, "connect", interrupt)
+    with pytest.raises(CompletionError, match="cancelled"):
+        backend.synthesize_source_page("text", {}, "{body}")
+    assert not calls
+
+
+def test_interrupt_before_retry_does_not_replay_the_page(api, monkeypatch):
+    cfg, _, calls, response = api
+    backend = resolve_backend(cfg)
+    response.update(throttle=True, retry_after="1")
+    exchange = backend._exchange
+
+    def interrupt(*args, **kwargs):
+        result = exchange(*args, **kwargs)
+        backend.kill_in_flight()
+        return result
+
+    monkeypatch.setattr(backend, "_exchange", interrupt)
+    with pytest.raises(CompletionError, match="cancelled"):
+        backend.synthesize_source_page("text", {}, "{body}")
+    assert len(calls) == 1

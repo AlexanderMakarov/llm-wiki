@@ -212,7 +212,9 @@ Each generation sends the prompt to `/chat/completions` under the API root.
 This can include source text, metadata, candidate names and overview material.
 Even a loopback router may forward those data to a paid service. Check where
 the server sends requests before enabling synthesis. Only final assistant
-text is used for the page. Leading `<think>` blocks are removed.
+text is used for the page. Leading `<think>` blocks are removed. Some servers
+prefill the opening tag. A lone `</think>` ends that prefix only on a line
+of its own before the first `## ` heading. Inline examples stay in the page.
 
 The default timeout is 180 seconds. For chunks over 8,000 characters the
 budget scales with the body size, up to 86,400 seconds. Two 8,000-character

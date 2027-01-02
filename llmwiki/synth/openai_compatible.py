@@ -78,7 +78,18 @@ def _interrupt_read(sock: socket.socket) -> None:
     # HTTPResponse can retain the socket after HTTPConnection drops it.
     # Interrupt even a buffered read that keeps receiving a byte at a time.
     with suppress(OSError):
-        sock.shutdown(socket.SHUT_RDWR)
+        # Interrupt the transport without changing a TLS wrapper's state.
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)
+
+
+def _has_quota_message(error: Any) -> bool:
+    if not isinstance(error, dict):
+        return False
+    for field in ("code", "type", "message"):
+        value = error.get(field)
+        if isinstance(value, str) and usage_limit_from_text(value):
+            return True
+    return False
 
 
 def _quota_exhausted(status: int, data: bytes) -> bool:
@@ -90,15 +101,16 @@ def _quota_exhausted(status: int, data: bytes) -> bool:
         payload = json.loads(data)
     except (ValueError, RecursionError):
         return False
-    if not isinstance(payload, dict):
-        return False
     # Validation errors can contain the entire user prompt under detail/input.
-    for error in (payload, payload.get("error")):
-        if isinstance(error, dict):
-            for field in ("code", "type", "message"):
-                value = error.get(field)
-                if isinstance(value, str) and usage_limit_from_text(value):
-                    return True
+    # Inspect only explicit error fields, including batched provider responses.
+    for item in payload if isinstance(payload, list) else [payload]:
+        if not isinstance(item, dict):
+            continue
+        nested = item.get("error")
+        if isinstance(nested, str) and usage_limit_from_text(nested):
+            return True
+        if _has_quota_message(item) or _has_quota_message(nested):
+            return True
     return False
 
 
@@ -133,6 +145,7 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         self._reason = ""
         self._lock = threading.Lock()
         self._sockets: set[socket.socket] = set()
+        self._cancelled = threading.Event()
         self.reset_usage()
 
     def reset_usage(self) -> None:
@@ -148,6 +161,9 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
 
     def kill_in_flight(self) -> int:
         with self._lock:
+            # Include requests still connecting or waiting for Retry-After.
+            self._cancelled.set()
+            self._cancelled = threading.Event()
             sockets = tuple(self._sockets)
         for sock in sockets:
             _interrupt_read(sock)
@@ -161,6 +177,7 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         headers: dict[str, str],
         seconds: float,
         deadline: float,
+        cancelled: threading.Event,
     ) -> tuple[int, str | None, bytes]:
         secure = endpoint.scheme == "https"
         connect = http.client.HTTPSConnection if secure else http.client.HTTPConnection
@@ -173,10 +190,12 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
             if remaining <= 0:
                 raise TimeoutError
             alarm = threading.Timer(remaining, _interrupt_read, args=(sock,))
-            alarm.start()
             with self._lock:
+                if cancelled.is_set():
+                    raise CompletionError("Request cancelled.")
                 self._sockets.add(sock)
             try:
+                alarm.start()
                 conn.request("GET" if body is None else "POST", endpoint.path.rstrip("/") + path, body, headers)
                 with conn.getresponse() as response:
                     status = response.status
@@ -187,6 +206,11 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
                     if time.monotonic() >= deadline:
                         raise TimeoutError
                     return status, None, data
+            except (OSError, http.client.HTTPException):
+                # The deadline alarm can wake getresponse/read with an EOF or reset.
+                if time.monotonic() >= deadline:
+                    raise TimeoutError from None
+                raise
             finally:
                 with self._lock:
                     self._sockets.discard(sock)
@@ -222,10 +246,12 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
             body = json.dumps(payload).encode()
             headers["Content-Type"] = "application/json"
 
+        with self._lock:
+            cancelled = self._cancelled
         deadline = time.monotonic() + seconds
         try:
             for attempt in range(2):
-                status, retry_after, data = self._exchange(endpoint, path, body, headers, seconds, deadline)
+                status, retry_after, data = self._exchange(endpoint, path, body, headers, seconds, deadline, cancelled)
                 if 200 <= status < 300:
                     break
                 if _quota_exhausted(status, data):
@@ -243,7 +269,8 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
                 if status == 429 and attempt == 0 and retry_after in ("0", "1", "2"):
                     wait = int(retry_after)
                     if time.monotonic() + wait < deadline:
-                        time.sleep(wait)
+                        if cancelled.wait(wait):
+                            raise CompletionError("Request cancelled.")
                         seconds = deadline - time.monotonic()
                         if seconds <= 0:
                             raise TimeoutError
@@ -315,9 +342,11 @@ class OpenAICompatibleSynthesizer(BaseSynthesizer):
         if isinstance(text, str):
             text = text.strip()
             # Some templates include the opening tag in the assistant prefix.
-            before, closing, after = text.partition("</think>")
-            if closing and "<think>" not in before:
-                text = after.lstrip()
+            closing = re.search(r"(?m)^[ \t]*</think>[ \t]*\r?$", text)
+            if closing:
+                before = text[: closing.start()]
+                if "<think>" not in before and not re.search(r"(?m)^## ", before):
+                    text = text[closing.end() :].lstrip()
             while text.startswith("<think>"):
                 _, _, text = text.partition("</think>")
                 text = text.lstrip()
