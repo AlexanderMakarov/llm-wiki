@@ -61,6 +61,17 @@ def test_match_backend_unavailable_summary(name: str) -> None:
     assert result.entry["id"] == "synth.backend_unavailable"
 
 
+@pytest.mark.parametrize("text", [
+    "Synthesis backend: dummy — wiki/sources/ stays stub-only until you set synthesis.backend to ollama",
+    "Unknown synthesis.backend 'missing' — falling back to dummy",
+])
+def test_match_explicit_dummy_backend(text: str) -> None:
+    """A dummy status or an actual fallback still gets dummy-backend advice."""
+    result = match_symptom(text)
+    assert result.entry is not None
+    assert result.entry["id"] == "synth.backend_dummy"
+
+
 def test_match_current_pattern_markitdown() -> None:
     result = match_symptom(
         "converting .pdf needs markitdown — install the optional extra"

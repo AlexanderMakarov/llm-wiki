@@ -98,7 +98,7 @@ User paste is messy and will drift as we reword exceptions. Strategy (stdlib onl
    - replace long hex/uuids/numbers with placeholders where helpful;
    - strip ANSI and quotation noise.
 2. **Exact / structured hooks first:** if the paste contains a known stable token (`rule=index_sync`, catalog id, `error: …` code we document), resolve by id.
-3. **Pattern match:** each KB entry lists `patterns[]` (literal substrings and/or regexes) for **current** package wording only. First hit in catalog order wins (document order = priority). Stable `id`s persist across rewords; `patterns` are rewritten to the new strings in the same PR — not accumulated as a history log.
+3. **Pattern match:** each KB entry lists `patterns[]` (literal substrings and/or regexes) for **current** package wording only. First hit in catalog order wins (document order = priority). Match the symptom, not a setting named in its remediation hint: `Set synthesis.backend` is not evidence of a dummy backend. Stable `id`s persist across rewords; `patterns` are rewritten to the new strings in the same PR — not accumulated as a history log.
 4. **Optional cheap lexical fallback (no embeddings):** if nothing hits, score entries by token overlap (e.g. Jaccard / shared significant tokens after stopword drop) against current `patterns` + entry `message`. Accept only above a high threshold; otherwise treat as **unknown** (R5). This is a tie-break aid, not “semantic search,” and must not invent a runner on weak scores.
 5. **Unknown:** issue draft + AI prompt with links to `AGENTS.md` + `heal_kb.json`; `runner = null`. Doctor does not execute a guessed fix. Includes pastes that only matched a previous package’s wording.
 

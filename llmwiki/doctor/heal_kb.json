@@ -213,7 +213,8 @@
       "area": "F",
       "patterns": [
         "dummy backend",
-        "synthesis.backend",
+        "synthesis backend: dummy",
+        "falling back to dummy",
         "DummySynthesizer",
         "backend is dummy",
         "synth.backend_dummy"
