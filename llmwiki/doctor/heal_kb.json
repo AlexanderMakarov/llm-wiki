@@ -231,14 +231,14 @@
       "patterns": [
         "is not available:",
         "backend not available",
-        "re:\\bbackend (?:ollama|claude-cli|cursor-cli) is not available\\b",
+        "re:\\bbackend (?:ollama|claude-cli|cursor-cli|openai_compatible) is not available\\b",
         "claude: command not found",
         "ollama not running",
         "agent: command not found",
         "synth.backend_unavailable"
       ],
       "message": "Configured synthesis backend is set but not available in this environment.",
-      "fix": "Follow the reason after \"is not available:\" — install/start the configured backend (claude, ollama, or Cursor agent), point synthesis.claude.path at the claude launcher, or switch synthesis.backend to a working value.",
+      "fix": "Follow the reason after \"is not available:\" — install/start the configured backend (claude, ollama, or Cursor agent), point synthesis.claude.path at the claude launcher, check synthesis.openai_compatible.base_url, model and api_key_env for Chat Completions, or switch synthesis.backend to a working value.",
       "actionable": true,
       "severity": "error",
       "tier": "guided",
