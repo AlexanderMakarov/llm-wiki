@@ -419,7 +419,7 @@ def _empty_totals() -> dict[str, Any]:
 
 def _finalize_rates(totals: dict[str, Any]) -> dict[str, Any]:
     for stats in totals["per_tool"].values():
-        calls = stats["calls"]
+        calls = stats["calls"] - stats.get("continued", 0)
         stats["zero_hit_rate"] = (stats["zero_hits"] / calls) if calls else 0.0
     return totals
 
@@ -444,7 +444,8 @@ def with_continuations(
 
     A call that starts at an offset continues one when the same server process
     already handled the same query. Without that earlier call it is a first
-    look, such as a page opened at a line a search reported.
+    look, such as a page opened at a line a search reported. So is the first
+    page opened from a search, whatever was read before.
     """
     seen: set[tuple[Any, ...]] = set()
     for r in records:
@@ -453,7 +454,11 @@ def with_continuations(
         if tool == "wiki_read_page":
             query = normalize_read_path(query)
         key = (r.get("server_pid"), r.get("server_started"), tool, query)
-        yield r, bool(r.get("offset")) and key in seen
+        yield r, (
+            bool(r.get("offset"))
+            and key in seen
+            and not r.get("opened_from_search")
+        )
         seen.add(key)
 
 

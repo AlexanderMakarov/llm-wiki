@@ -960,7 +960,11 @@ def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
                 "title": clip(pg.title),
                 "kind": clip_kind(pg.kind),
                 "name_match": pg.name_match,
-                "lines": [{"line": n, "text": t} for n, t in lines],
+                "lines": [
+                    {"line": ln.number, "text": ln.text}
+                    | ({"start_char": ln.start_char} if ln.start_char else {})
+                    for ln in lines
+                ],
                 "more_lines": more,
             })
         # Indentation and ASCII escapes would spend the answer's budget.
@@ -985,7 +989,9 @@ def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
             header = f"{pg.rel_path} — {clip(pg.title)}" if pg.title else pg.rel_path
             out.append(f"{header} [{clip_kind(pg.kind)}]" if pg.kind else header)
             lines, more = shown_lines(pg, term)
-            out.extend(f"  :{num}: {text_}" for num, text_ in lines)
+            for ln in lines:
+                deep = f" (start_char={ln.start_char})" if ln.start_char else ""
+                out.append(f"  :{ln.number}{deep}: {ln.text}")
             if more:
                 # Past the engine's line cap a page's own lines may be cut too.
                 least = " or more" if match_result.truncated else ""
@@ -995,15 +1001,17 @@ def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
         count = f"at least {total}" if total_is_minimum else str(total)
         if past_end:
             out.append(f"No more results. This search matched {count} page(s).")
-        elif hits and (offset or next_offset is not None):
+        elif hits and (offset or next_offset is not None or total_is_minimum):
             showing = f"Showing {offset + 1}–{offset + len(hits)} of {count} pages."
             if next_offset is not None:
                 showing += f" For more, repeat this search with offset={next_offset}."
             out.append(showing)
+        if total_is_minimum:
+            out.append("The search stopped at its limits, so more pages may match.")
         if hits:
             out.append(
                 "Open a result with wiki_read_page; pass start_line to begin "
-                "at a line shown above."
+                "at a line shown above, with start_char where one is given."
             )
         if not total and _is_phrase(term):
             out.append(_PHRASE_MISS_HINT)

@@ -51,8 +51,8 @@ def test_shown_line_keeps_the_match_in_view():
     page = MatchedPage("wiki/a.md", "A", False, ((7, line), (8, "needle"), (9, "needle")))
     lines, more = shown_lines(page, "NEEDLE")
     assert len(lines) == LINES_PER_HIT and more == 1
-    assert lines[0][0] == 7 and "Needle" in lines[0][1]
-    assert len(lines[0][1]) <= LINE_CHARS + 2  # a cut mark on each side
+    assert lines[0].number == 7 and "Needle" in lines[0].text
+    assert len(lines[0].text) <= LINE_CHARS + 2  # a cut mark on each side
 
 
 @pytest.mark.parametrize("text", [

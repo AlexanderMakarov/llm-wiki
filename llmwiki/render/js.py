@@ -2240,6 +2240,9 @@ var LLMWIKI_MATCH = (function () {
       });
     });
     ul.querySelectorAll(".result-more").forEach(function (btn) {
+      // A mouse click leaves focus in the search box, so typing and the arrow
+      // keys go on working. Tab still reaches the control.
+      btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
       btn.addEventListener("click", function (e) {
         e.stopPropagation(); // the row's own click opens the page
         toggleLines(btn);

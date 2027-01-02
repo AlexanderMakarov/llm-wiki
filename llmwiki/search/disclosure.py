@@ -41,14 +41,30 @@ def clip_kind(kind: str) -> str:
     return clip(kind, _KIND_CHARS)
 
 
-def shown_lines(page: MatchedPage, term: str) -> tuple[list[tuple[int, str]], int]:
+@dataclass(frozen=True, slots=True)
+class ShownLine:
+    """One matching line of a search result."""
+
+    number: int
+    text: str
+    #: Where to start reading in the line. Above 0 only when a read from the
+    #: start of the line would end before the match.
+    start_char: int = 0
+
+
+def shown_lines(page: MatchedPage, term: str) -> tuple[list[ShownLine], int]:
     """Return the matching lines to show for ``page`` and how many more it has."""
     # A matched line may hold only the start of a very long term.
     token = term.lower()[: LINE_CHARS // 2]
-    lines = [
-        (num, extract_snippet(text, [token], max_chars=LINE_CHARS))
-        for num, text in page.lines[:LINES_PER_HIT]
-    ]
+    lines = []
+    for i, (num, text) in enumerate(page.lines[:LINES_PER_HIT]):
+        start = page.starts[i] if i < len(page.starts) else 0
+        out_of_reach = start + len(term) > READ_CHARS - _READ_FOOTER_CHARS
+        lines.append(ShownLine(
+            number=num,
+            text=extract_snippet(text, [token], max_chars=LINE_CHARS),
+            start_char=max(0, start - LINE_CHARS // 2) if out_of_reach else 0,
+        ))
     return lines, len(page.lines) - len(lines)
 
 

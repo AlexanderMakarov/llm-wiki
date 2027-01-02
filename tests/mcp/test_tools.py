@@ -638,6 +638,45 @@ def test_invalid_offset_is_an_error(many_matches: Path, value):
     assert "offset must be a whole number, 0 or more" in _search_text(result)
 
 
+@pytest.mark.parametrize("budget_hit", [False, True], ids=["line-cap", "corpus-budget"])
+def test_short_answer_from_a_stopped_search_does_not_look_complete(
+    many_matches: Path, monkeypatch, budget_hit: bool,
+):
+    """Few pages can be listed because the search stopped, not because few match."""
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", many_matches)
+    if budget_hit:
+        first = sorted((many_matches / "wiki").rglob("*.md"))[0]
+        monkeypatch.setattr(
+            "llmwiki.mcp.server._MCP_SCAN_AGGREGATE_BYTES", first.stat().st_size + 1)
+    else:
+        monkeypatch.setattr("llmwiki.mcp.server._SEARCH_HIT_CAP", 4)
+    text = _search_text(tool_wiki_search({"term": "lantern"}))
+    assert _next_offset(text, "text") is None
+    count = int(text.split()[0])
+    assert 0 < count < 25
+    assert f"of at least {count} pages." in text and "more pages may match" in text
+
+
+@pytest.mark.parametrize("fmt", ["text", "json"])
+@pytest.mark.parametrize("depth", [100, 19_795, 60_000])
+def test_search_position_opens_at_a_match_deep_in_a_long_line(
+    tmp_path: Path, monkeypatch, fmt: str, depth: int,
+):
+    monkeypatch.setattr("llmwiki.mcp.server.REPO_ROOT", tmp_path)
+    page = tmp_path / "wiki" / "deep.md"
+    page.parent.mkdir()
+    page.write_text("top\n" + "a" * depth + "needle" + "b" * 30_000 + "\n", encoding="utf-8")
+    answer = _search_text(tool_wiki_search({"term": "needle", "format": fmt}))
+    if fmt == "json":
+        found = json.loads(answer)["pages"][0]["lines"][0]
+        args = {"start_line": found["line"], "start_char": found.get("start_char", 0)}
+    else:
+        line, char = re.search(r"^  :(\d+)(?: \(start_char=(\d+)\))?:", answer, re.M).groups()
+        args = {"start_line": int(line), "start_char": int(char or 0)}
+    assert ("start_char" in answer.split("Open a result")[0]) is (depth > 1_000)
+    assert "needle" in _search_text(_call("wiki_read_page", path="wiki/deep.md", **args))
+
+
 # ─── wiki_read_page in parts ─────────────────────────────────────────
 
 LONG_PAGE = "raw/sessions/2026-01-02T09-00-long.md"

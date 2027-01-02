@@ -58,3 +58,8 @@
 
 - Link keyword: `Closes #390` — the response limits, opening in parts, site expand, Analytics count, docs, and tests the issue asks for are all delivered. Ranked search belongs to #392.
 - Next: rebase on main, static gate, push, open PR, watch checks.
+
+## second review on PR #490 (2027-01-02)
+
+- Independent review: approve, 5 minor findings. The user asked to fix all. Fixed: a stopped search with few results says "at least"; a match deep in a long line gets `start_char`; zero-hit rate leaves out later parts; the first open from each search is a read; a mouse click on `+N lines` keeps focus in the search box.
+- Left out, already on main: reads of invalid UTF-8, the global 200-line cap.

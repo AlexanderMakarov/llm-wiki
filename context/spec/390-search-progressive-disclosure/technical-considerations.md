@@ -61,7 +61,8 @@ budget_exhausted: false
 skipped_oversize_files: 0
 ```
 
-- The "Showing" line appears only when results were left out or `offset` is above 0. It says "at least 25" when `truncated` or `budget_exhausted` is true.
+- The "Showing" line appears when results were left out, `offset` is above 0, or the search stopped early. It says "at least 25" when `truncated` or `budget_exhausted` is true, and a second line says that more pages may match.
+- A match too deep in a long line for a read from its start gets a `start_char` beside the line number.
 - An `offset` past the end returns the header and "No more results".
 
 **JSON output.** Existing keys keep their meaning. `truncated` still reports the engine caps only.
@@ -119,7 +120,7 @@ The added page weight is bounded by the existing 200-line cap per group.
 | `opened_from_search` | read | First open of a page that a followed search listed |
 | `offset` | search, read | How far into the results or the page the call started |
 
-A call with an `offset` continues an earlier one when the same server process already handled the same query. Such calls count as calls, but not as retrievals, page reads, or answers. A page first opened at a reported line has no earlier call, so it counts.
+A call with an `offset` continues an earlier one when the same server process already handled the same query. Such calls count as calls, but not as retrievals, page reads, or answers. A page first opened at a reported line has no earlier call, so it counts. So does the first page opened from each search.
 
 `aggregate` and `merge_aggregates` gain `search_followup: {searches, opened}`. It therefore survives monthly compaction in `rollup.json`. Older records lack the fields and are left out.
 

@@ -158,6 +158,7 @@ def search_match(
                     name_match=matched.name_match,
                     lines=lines,
                     kind=matched.kind,
+                    starts=matched.starts[: len(lines)],
                 )
             if not (matched.lines or matched.name_match):
                 continue

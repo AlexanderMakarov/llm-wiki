@@ -639,6 +639,19 @@ def test_later_parts_do_not_raise_the_answer_rate(followed: Path):
     _search(term="quartz", offset=10)
     totals = usage.aggregate(usage.iter_records(followed))
     assert usage.value_summary(totals)["answer_rate"] == 0.5
+    assert totals["per_tool"]["wiki_search"]["zero_hit_rate"] == 0.5
+
+
+def test_page_opened_from_another_search_is_a_new_read(followed: Path):
+    """A page can answer two searches; opening it from each is a read, wherever
+    in the page it starts."""
+    page = "wiki/concepts/P00.md"
+    for term in ("quartz", "feldspar"):
+        _search(term=term)
+        _open(page, start_line=2)
+    records = list(usage.iter_records(followed))
+    assert _followup(followed)["opened"] == 2
+    assert usage.page_retrievals(records) == {page: 2}
 
 
 def test_opening_a_page_again_from_the_top_is_a_new_read(followed: Path):

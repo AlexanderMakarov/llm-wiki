@@ -47,7 +47,7 @@ A term search answers with a short first page. Read it, then open what looks use
 
 1. **Search.** One answer lists up to 10 pages and never exceeds 6,000 characters. Fewer pages are listed when 10 would not fit. Each shows its path, title, kind, up to 2 matching lines of about 200 characters, and how many more lines match.
 2. **Get more results.** When results are left out, the answer says how many pages matched and which `offset` comes next. It says "at least" when the search stopped at its own limits: 200 pages, 200 matching lines, or the corpus size limits.
-3. **Open a page** with [`wiki_read_page`](#wiki_read_page). Pass a line number from the results as `start_line` to begin there.
+3. **Open a page** with [`wiki_read_page`](#wiki_read_page). Pass a line number from the results as `start_line` to begin there. When a match sits deep in a very long line, the result also gives a `start_char` to pass along.
 
 The same limits apply to `format=json`:
 
@@ -57,6 +57,7 @@ The same limits apply to `format=json`:
 | `total_is_minimum` | `true` when the search stopped early, so more pages may match |
 | `offset`, `next_offset` | Where this answer starts, and where the next one starts. `next_offset` is `null` on the last answer |
 | `pages[].kind` | The page's frontmatter `type`, empty when it has none |
+| `pages[].lines[].start_char` | Present only when the match is too deep in its line to show from `start_line` alone |
 | `pages[].more_lines` | Matching lines not shown. A minimum when `truncated` is `true` |
 | `truncated` | The search hit its 200-page or 200-line limit. It does not mean that more answers follow; use `next_offset` for that |
 

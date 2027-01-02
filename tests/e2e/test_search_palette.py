@@ -341,6 +341,16 @@ def test_clicking_the_control_expands_the_row_and_opens_nothing(
     expect(page.locator("#palette")).to_be_visible()
 
 
+def test_typing_goes_on_after_clicking_the_control(page: Page, folded_site_url: str) -> None:
+    _search(page, folded_site_url, "quokka")
+    row = _wiki_row(page, _DEEP_PAGE)
+    row.locator(".result-more").click()
+    _expect_lines(row, 5)
+    expect(page.locator("#palette-input")).to_be_focused()
+    page.keyboard.type("zzz")
+    expect(page.locator("#palette-input")).to_have_value("quokkazzz")
+
+
 @pytest.mark.parametrize("key", ["Enter", "Space"])
 def test_the_control_works_from_the_keyboard(
     page: Page, folded_site_url: str, key: str
