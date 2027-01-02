@@ -371,7 +371,7 @@ python3 -m llmwiki doctor --vault /path/to/vault --check
 | *(default)* | Heal loop: diagnose, confirm each automatic fix, apply, re-check. |
 | `--check` | Diagnose only — print findings and suggested fixes; apply nothing (wins over heal apply even with `--error`). |
 | `--dry-run` | Alias for `--check`. |
-| `--error TEXT` | Look up one pasted symptom in the heal catalog (no full lint pass for the lookup itself). Matched runnable fixes still go through the same confirm / `--yes` path afterward unless `--check`. |
+| `--error TEXT` | Look up one pasted symptom in the heal catalog. You can paste the entire `add --synthesize` error, including its configuration hint, to diagnose an unavailable backend. The lookup does not run a full lint pass. Matched runnable fixes still go through the same confirm / `--yes` path afterward unless `--check`. |
 | `--yes` | Auto-apply **safe** fixes without per-item prompts; dangerous tiers still ask on a TTY (and are skipped on non-TTY unless confirmed later). |
 | `--kit-dest DIR` | Optional agent-kit destination so area N (`install_agent_kit`) can diagnose / heal against that directory (same idea as `install-agent-kit --dest`). |
 | `--vault PATH` | Operate on this vault root (must contain `wiki/`). |

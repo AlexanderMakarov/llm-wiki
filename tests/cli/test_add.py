@@ -9,6 +9,7 @@ from pathlib import Path
 
 import llmwiki.add_pipeline as pipe
 from llmwiki._frontmatter import parse_frontmatter
+from llmwiki.doctor.kb import match_symptom
 from tests.cli._add_helpers import add_vault, fake_claude, run_add, scratch_vault
 
 
@@ -249,12 +250,12 @@ def test_add_unavailable_backend_rolls_back_raw_docs(tmp_path, monkeypatch, caps
     src.write_text("# Orphan Doc\n\nbody\n")
 
     class _Unavailable:
-        name = "offline"
+        name = "claude-cli"
         def is_available(self):
             return False
 
     monkeypatch.setattr(pipe, "_load_sessions_config", lambda: {
-        "synthesis": {"backend": "dummy"},
+        "synthesis": {"backend": "claude"},
     })
     monkeypatch.setattr(pipe, "resolve_backend", lambda _cfg: _Unavailable())
     monkeypatch.setattr(pipe, "build_site", lambda **kw: 0)
@@ -264,6 +265,9 @@ def test_add_unavailable_backend_rolls_back_raw_docs(tmp_path, monkeypatch, caps
     assert rc == 2
     assert "omit --synthesize" in out.err
     assert "olled back" in out.err
+    diagnosis = match_symptom(out.err)
+    assert diagnosis.entry is not None
+    assert diagnosis.entry["id"] == "synth.backend_unavailable"
     assert not (vault / "raw" / "docs" / "orphan-doc").exists()
     log = vault / "wiki" / "log.md"
     assert not log.exists() or "Orphan Doc" not in log.read_text()
