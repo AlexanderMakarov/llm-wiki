@@ -10,6 +10,15 @@ How to upgrade between `llmwiki` releases. Most releases are drop-in (`pip insta
 
 The canonical per-release detail is [CHANGELOG.md](https://github.com/AlexanderMakarov/llm-wiki/blob/main/CHANGELOG.md) — this guide focuses on "what might break".
 
+## Unreleased — Assistant searches and long pages arrive in parts (#390)
+
+Nothing to migrate. Restart your agent so it loads the new tool descriptions. Check any script of your own that calls the MCP tools:
+
+- `wiki_search` with `term` lists up to 10 pages per answer, in `text` and `json`. Repeat the call with `offset` set to `next_offset` until it is `null`.
+- `wiki_read_page` returns at most 20,000 characters. Follow the footer's `start_line` to read on.
+
+The `llmwiki search` command still prints every result. Details: [mcp.md](reference/mcp.md#search-then-open).
+
 ## Unreleased — Interactive Cursor CLI chats with auto-review import (#486)
 
 Sync skipped interactive Cursor CLI chats that ran with `auto-review` approvals. New and changed chats now import. Chats that were already skipped need one repair:

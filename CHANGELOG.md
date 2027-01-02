@@ -27,6 +27,9 @@ Versions below 1.0 are pre-production — API and file formats may change.
 
 ### Changed
 
+- **Search answers start short and open up on request (#390)** — a `wiki_search` term search lists up to 10 pages in at most 6,000 characters, in `text` and `json`, and names the `offset` for the next ones. `wiki_read_page` returns at most 20,000 characters and continues from `start_line`, which also accepts a line number from a search. In `⌘K`, a collapsed row takes at most 4 lines and `+N lines` shows the rest in place. Analytics adds **Searches opened**, the share of searches that led to opening a listed page. What matches and its order are unchanged, and `llmwiki search` still prints everything. Docs: [MCP reference](docs/reference/mcp.md#search-then-open), [UI reference](docs/reference/ui.md).
+  - *Release note:* Agents now get a short first page of search results and open more when they need it, so a common word no longer fills their context. Quick search on the site expands matching lines in place. Scripts that call `wiki_search` or `wiki_read_page` must follow `next_offset` and the page footer (#390).
+
 - **Faster Cursor CLI token coverage refresh (#484)** — sync reuses parsed usage files across conversations, cutting repeated file reads in large histories. Docs: [Cursor CLI adapter](docs/adapters/cursor-cli.md).
   - *Release note:* Sync finishes its Cursor CLI token coverage refresh faster on large histories (#484).
 

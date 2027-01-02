@@ -37,6 +37,9 @@ class MatchedPage:
     title: str
     name_match: bool
     lines: tuple[tuple[int, str], ...]
+    kind: str = ""
+    #: Where the match starts in each of ``lines``, in characters.
+    starts: tuple[int, ...] = ()
 
 
 #: Added when the whole title equals the query (casefolded, trimmed) (#417).
@@ -112,16 +115,17 @@ def match_page(
     Line text uses :func:`extract_snippet` (same ~400-char centred window
     as phrase mode).
     """
-    if kind:
-        page_kind = str(page.meta.get("type", "")).strip().lower()
-        if page_kind != kind:
-            return None
+    page_kind = str(page.meta.get("type") or "").strip().lower()
+    if kind and page_kind != kind:
+        return None
     name_match = term_lower in page.title.lower() or term_lower in page.rel_path.lower()
     lines: list[tuple[int, str]] = []
+    starts: list[int] = []
     for i, line in enumerate(page.text.splitlines(), start=1):
         stripped = line.strip()
         if term_lower in stripped.lower():
             lines.append((i, extract_snippet(stripped, [term_lower])))
+            starts.append(line.lower().find(term_lower))
     if not (lines or name_match):
         return None
     return MatchedPage(
@@ -129,4 +133,6 @@ def match_page(
         title=page.title,
         name_match=name_match,
         lines=tuple(lines),
+        kind=page_kind,
+        starts=tuple(starts),
     )

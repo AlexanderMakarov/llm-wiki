@@ -128,6 +128,22 @@ def _render_mcp_usage_inner(
     )
 
 
+def _render_searches_opened_card(summary: Mapping[str, Any]) -> str:
+    """Share of searches that led to opening one of their results."""
+    searches = int(summary["searches_followed"])
+    opened = int(summary["searches_opened"])
+    if searches:
+        value = f"{opened / searches * 100:.0f}%"
+        sub = f"{opened} of {searches} search{'' if searches == 1 else 'es'}"
+    else:
+        value, sub = "—", "no searches recorded yet"
+    return (
+        '<div class="token-stat"><div class="token-stat-label muted">Searches opened</div>'
+        f'<div class="token-stat-value">{value}</div>'
+        f'<div class="token-stat-sub muted">{sub}</div></div>'
+    )
+
+
 def render_wiki_value_section(
     usage_totals: dict[str, Any],
     *,
@@ -169,6 +185,7 @@ def render_wiki_value_section(
         f'<div class="token-stat"><div class="token-stat-label muted">Answer rate</div>'
         f'<div class="token-stat-value">{summary["answer_rate"] * 100:.0f}%</div>'
         f'<div class="token-stat-sub muted">entity tools with hits</div></div>'
+        f'{_render_searches_opened_card(summary)}'
         f'<div class="token-stat"><div class="token-stat-label muted">Payoff / page</div>'
         f'<div class="token-stat-value">{summary["payoff_per_page"]:.2f}</div>'
         f'<div class="token-stat-sub muted">retrievals ÷ {summary["wiki_page_count"]} pages</div></div>'

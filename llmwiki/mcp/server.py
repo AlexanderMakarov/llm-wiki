@@ -8,7 +8,8 @@ Production tool surface (6 tools, #196):
 
 - `wiki_search` — unified search: ``mode=match`` (term / list_sources),
   ``mode=extract`` (question), or ``mode=filter`` (confidence / lifecycle / tag)
-- `wiki_read_page(path)` — return the full content of a single wiki page
+- `wiki_read_page(path, start_line?, start_char?)` — return a single wiki
+  page; a long one comes in parts
 - `wiki_health(rules?, min_refs?)` — lint JSON report plus headline totals
 - `wiki_sync(dry_run?, confirm?)` — trigger a converter sync
 - `wiki_export(format)` — return an AI-consumable export file
@@ -29,7 +30,7 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,18 @@ from llmwiki.search import (
     search_extract,
     search_match,
 )
+from llmwiki.search.disclosure import (
+    HITS_PER_PAGE,
+    LINES_PER_HIT,
+    READ_CHARS,
+    SEARCH_CHARS,
+    clip,
+    clip_kind,
+    fit_hits,
+    render_read,
+    shown_lines,
+)
+from llmwiki.search.scoring import MatchedPage
 from llmwiki.vault_settings import (
     DEFAULT_MIN_REFS,
     VaultSettingsError,
@@ -249,11 +262,24 @@ def _hit_count_from_text(is_error: bool, text: str) -> int | None:
 
 def _resolve_hits(result: dict[str, Any], text: str) -> int | None:
     """Prefer the exact count a tool reported out-of-band (``_hits``); fall
-    back to inferring it from the serialized payload."""
-    explicit = result.get("_hits")
-    if isinstance(explicit, int):
-        return explicit
+    back to inferring it from the serialized payload. A tool reports
+    ``_hits: None`` when its empty answer is not a miss."""
+    if "_hits" in result:
+        return result["_hits"]
     return _hit_count_from_text(bool(result.get("isError")), text)
+
+
+def _call_offset(args: dict[str, Any]) -> int:
+    """How far into the results (pages) or the page (lines, then characters) a
+    call started; 0 at the beginning, and for a position the tool rejects."""
+    try:
+        return (
+            _int_arg(args, "offset", default=0, minimum=0)
+            + _int_arg(args, "start_line", default=1, minimum=1) - 1
+            + _int_arg(args, "start_char", default=0, minimum=0)
+        )
+    except ValueError:
+        return 0
 
 
 def _record_usage(
@@ -268,6 +294,12 @@ def _record_usage(
         text = _result_text(result)
         project, source = _usage.resolve_caller(
             args, client_roots=client_roots(), content_root=_root())
+        listing = result.get("_listed")
+        opened = (
+            name == "wiki_read_page"
+            and not result.get("isError")
+            and recorder.followups.note_read(args.get("path"))
+        )
         recorder.record(
             tool=name,
             query=_usage.extract_query(args),
@@ -276,6 +308,11 @@ def _record_usage(
             duration_ms=duration_ms,
             caller_project=project,
             caller_source=source,
+            search_listed=(
+                listing is not None and recorder.followups.note_search(listing)
+            ),
+            opened_from_search=opened,
+            offset=_call_offset(args),
         )
     except Exception:
         pass
@@ -302,8 +339,11 @@ TOOLS = [
             "acting when the right choice may depend on past work, even if the "
             "user does not mention a wiki. Pass `term`: text matches literally, "
             "so one distinctive word works best. Then open a hit with "
-            "`wiki_read_page`. Changes nothing. A term search returns at most "
-            f"{DEFAULT_PAGE_CAP} pages and {DEFAULT_HIT_CAP} matching lines. "
+            "`wiki_read_page`. Changes nothing. A term search shows up to "
+            f"{HITS_PER_PAGE} pages at a time, with {LINES_PER_HIT} matching "
+            f"lines each, in at most {SEARCH_CHARS:,} characters; pass `offset` "
+            "for the next ones. It stops at "
+            f"{DEFAULT_PAGE_CAP} pages or {DEFAULT_HIT_CAP} matching lines. "
             "Other modes: `extract` ranks pages for a question; `filter` lists "
             "pages by confidence, lifecycle state, or tag."
         ),
@@ -367,6 +407,16 @@ TOOLS = [
                     "description": "Match mode: `text` (default) or `json` payload.",
                     "default": "text",
                 },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": (
+                        "Match mode with `term`: number of results to skip "
+                        "(default 0). The answer names the value for the next "
+                        "results."
+                    ),
+                    "default": 0,
+                },
                 "filter_by": {
                     "type": "string",
                     "enum": list(_SEARCH_FILTER_BY),
@@ -404,7 +454,8 @@ TOOLS = [
         "description": (
             "Open one page of the user's wiki, or one raw session, in full when "
             "you know its path. To find the path, use `wiki_search` first. "
-            "Changes nothing."
+            f"Changes nothing. A page over {READ_CHARS:,} characters comes in "
+            "parts; each part ends with how to continue."
         ),
         "annotations": {"readOnlyHint": True},
         "inputSchema": {
@@ -418,6 +469,25 @@ TOOLS = [
                         "'wiki/sources/clever-munching-parnas.md'). Other paths, "
                         "such as `docs/`, are read from the llmwiki install."
                     ),
+                },
+                "start_line": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": (
+                        "First line to return (default 1), such as a line "
+                        "number shown by `wiki_search`."
+                    ),
+                    "default": 1,
+                },
+                "start_char": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": (
+                        "Characters to skip in `start_line` (default 0). "
+                        "Needed only when an answer stopped inside a very "
+                        "long line."
+                    ),
+                    "default": 0,
                 },
             },
             "required": ["path"],
@@ -761,6 +831,7 @@ def _wiki_search_extract(args: dict[str, Any]) -> dict[str, Any]:
     # before the result is sent to the client.
     result = _ok("\n".join(out))
     result["_hits"] = len(top)
+    result["_listed"] = _usage.SearchListing(tuple(hit.rel_path for hit in top))
     return result
 
 
@@ -798,14 +869,26 @@ def _is_phrase(term: str) -> bool:
     return sum(any(ch.isalnum() for ch in part) for part in term.split()) > 1
 
 
+def _int_arg(args: dict[str, Any], name: str, *, default: int, minimum: int) -> int:
+    """Read an optional whole-number argument. Raises ``ValueError`` on any other value."""
+    value = args.get(name)
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise ValueError(f"{name} must be a whole number, {minimum} or more")
+    return value
+
+
 def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
     """Search wiki pages (and optionally raw sessions) for a literal term.
 
-    Results are page-level: ``path — title`` with the matching lines
-    indented beneath it. Pages whose title or path matches the term sort
-    above pages that match only in the body, and each group sorts by path
-    so repeated calls return the same order. A title/path match with no
-    body hit still returns its page.
+    Results are page-level: ``path — title [kind]`` with the first matching
+    lines indented beneath it. One answer holds a short page of results
+    (:mod:`llmwiki.search.disclosure`); ``offset`` skips to later ones.
+    Pages whose title or path matches the term sort above pages that match
+    only in the body, and each group sorts by path so repeated calls return
+    the same order. A title/path match with no body hit still returns its
+    page.
 
     ``include_raw`` selects the corpora to scan; ``kind`` filters on
     frontmatter ``type`` within whatever is scanned. They compose:
@@ -834,6 +917,10 @@ def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
         return _err(f"unknown format {fmt!r} (expected one of {_SEARCH_FORMATS})")
     if kind and kind not in PAGE_KINDS:
         return _err(f"unknown kind {kind!r} (expected one of {list(PAGE_KINDS)})")
+    try:
+        offset = _int_arg(args, "offset", default=0, minimum=0)
+    except ValueError as exc:
+        return _err(str(exc))
 
     wiki_root = _root() / "wiki"
     roots = [wiki_root]
@@ -858,61 +945,102 @@ def _wiki_search_match(args: dict[str, Any]) -> dict[str, Any]:
         page_cap=_SEARCH_PAGE_CAP,
         hit_cap=_SEARCH_HIT_CAP,
     )[term]
-    pages = [
-        {
-            "path": pg.rel_path,
-            "title": pg.title,
-            "name_match": pg.name_match,
-            "lines": list(pg.lines),
-        }
-        for pg in match_result.pages
-    ]
-    truncated = match_result.truncated
+    pages = match_result.pages
+    total = len(pages)
+    past_end = 0 < total <= offset
     budget_exhausted = walk_stats.budget_exhausted
-    skipped_oversize = walk_stats.skipped_oversize
+    total_is_minimum = match_result.truncated or budget_exhausted
 
-    if fmt == "json":
-        result = _ok(json.dumps({
-            "term": term,
+    def render_json(hits: Sequence[MatchedPage], next_offset: int | None) -> str:
+        rows = []
+        for pg in hits:
+            lines, more = shown_lines(pg, term)
+            rows.append({
+                "path": pg.rel_path,
+                "title": clip(pg.title),
+                "kind": clip_kind(pg.kind),
+                "name_match": pg.name_match,
+                "lines": [
+                    {"line": ln.number, "text": ln.text}
+                    | ({"start_char": ln.start_char} if ln.start_char else {})
+                    for ln in lines
+                ],
+                "more_lines": more,
+            })
+        # Indentation and ASCII escapes would spend the answer's budget.
+        return json.dumps({
+            "term": clip(term),
             "kind": kind or None,
             "include_raw": include_raw,
-            "pages": [
-                {
-                    "path": pg["path"],
-                    "title": pg["title"],
-                    "name_match": pg["name_match"],
-                    "lines": [{"line": n, "text": t} for n, t in pg["lines"]],
-                }
-                for pg in pages
-            ],
-            "truncated": truncated,
+            "total_pages": total,
+            "total_is_minimum": total_is_minimum,
+            "offset": offset,
+            "next_offset": next_offset,
+            "pages": rows,
+            "truncated": match_result.truncated,
             "budget_exhausted": budget_exhausted,
-            "skipped_oversize_files": skipped_oversize,
-        }, indent=2))
-    else:
+            "skipped_oversize_files": walk_stats.skipped_oversize,
+        }, indent=0, ensure_ascii=False)
+
+    def render_text(hits: Sequence[MatchedPage], next_offset: int | None) -> str:
         scope = f" (kind: {kind})" if kind else ""
-        out = [f"{len(pages)} page(s) matching {term!r}{scope}:", ""]
-        for pg in pages:
-            header = f"{pg['path']} — {pg['title']}" if pg["title"] else pg["path"]
-            out.append(header)
-            out.extend(f"  :{num}: {text_}" for num, text_ in pg["lines"])
+        out = [f"{total} page(s) matching {clip(term)!r}{scope}:", ""]
+        for pg in hits:
+            header = f"{pg.rel_path} — {clip(pg.title)}" if pg.title else pg.rel_path
+            out.append(f"{header} [{clip_kind(pg.kind)}]" if pg.kind else header)
+            lines, more = shown_lines(pg, term)
+            for ln in lines:
+                deep = f" (start_char={ln.start_char})" if ln.start_char else ""
+                out.append(f"  :{ln.number}{deep}: {ln.text}")
+            if more:
+                # Past the engine's line cap a page's own lines may be cut too.
+                least = " or more" if match_result.truncated else ""
+                noun = "line" if more == 1 and not least else "lines"
+                out.append(f"  +{more}{least} {'' if least else 'more '}matching {noun}")
             out.append("")
-        if not pages and _is_phrase(term):
+        count = f"at least {total}" if total_is_minimum else str(total)
+        if past_end:
+            out.append(f"No more results. This search matched {count} page(s).")
+        elif hits and (offset or next_offset is not None or total_is_minimum):
+            showing = f"Showing {offset + 1}–{offset + len(hits)} of {count} pages."
+            if next_offset is not None:
+                showing += f" For more, repeat this search with offset={next_offset}."
+            out.append(showing)
+        if total_is_minimum:
+            out.append("The search stopped at its limits, so more pages may match.")
+        if hits:
+            out.append(
+                "Open a result with wiki_read_page; pass start_line to begin "
+                "at a line shown above, with start_char where one is given."
+            )
+        if not total and _is_phrase(term):
             out.append(_PHRASE_MISS_HINT)
-        out.append(f"truncated: {str(truncated).lower()}")
+        out.append(f"truncated: {str(match_result.truncated).lower()}")
         # A scan that ran out of budget never reached the rest of the
         # corpus — say so instead of implying the result is complete.
         out.append(f"budget_exhausted: {str(budget_exhausted).lower()}")
         # #483: surface the skipped-oversize count so callers know we didn't
         # silently miss content from huge files.
-        out.append(f"skipped_oversize_files: {skipped_oversize}")
-        result = _ok("\n".join(out))
+        out.append(f"skipped_oversize_files: {walk_stats.skipped_oversize}")
+        return "\n".join(out)
+
+    answer, hits = fit_hits(
+        pages, offset=offset, render=render_json if fmt == "json" else render_text
+    )
+    result = _ok(answer)
 
     # `hits` is one number across the whole persisted usage series, so keep
     # it in the unit that series already uses: result rows returned. Every
     # row is a matching line, except a page matched by name alone, which
-    # renders as its header (#26).
-    result["_hits"] = sum(len(pg["lines"]) or 1 for pg in pages)
+    # renders as its header (#26). Paging past the end is not a miss.
+    result["_hits"] = None if past_end else sum(
+        min(len(pg.lines), LINES_PER_HIT) or 1 for pg in hits
+    )
+    result["_listed"] = _usage.SearchListing(
+        paths=tuple(pg.rel_path for pg in hits),
+        search=(term.lower(), kind, include_raw),
+        offset=offset,
+    )
     return result
 
 
@@ -942,6 +1070,7 @@ def _wiki_search_list_sources(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def tool_wiki_read_page(args: dict[str, Any]) -> dict[str, Any]:
+    """Return one readable page, or one part of it when it is long."""
     rel = args.get("path")
     if not rel:
         return _err("path is required")
@@ -963,10 +1092,18 @@ def tool_wiki_read_page(args: dict[str, Any]) -> dict[str, Any]:
     if not p.is_file():
         return _err(f"path is not a file: {rel}")
     try:
+        start_line = _int_arg(args, "start_line", default=1, minimum=1)
+        start_char = _int_arg(args, "start_char", default=0, minimum=0)
+    except ValueError as exc:
+        return _err(str(exc))
+    try:
         content = p.read_text(encoding="utf-8")
     except OSError as e:
         return _err(f"read error: {e}")
-    return _ok(content)
+    try:
+        return _ok(render_read(content, start_line=start_line, start_char=start_char))
+    except ValueError as exc:
+        return _err(str(exc))
 
 
 def _lint_rule_selection(args: dict[str, Any]) -> list[str] | None:
@@ -1494,8 +1631,9 @@ def handle_tools_call(params: dict[str, Any]) -> dict[str, Any]:
         result = _err(f"Internal error in {name}: {e}")
     duration_ms = int((time.perf_counter() - start) * 1000)
     _record_usage(name, args, result, duration_ms)
-    # `_hits` is a private telemetry channel — never leak it to the client.
+    # Private telemetry channels — never leak them to the client.
     result.pop("_hits", None)
+    result.pop("_listed", None)
     return result
 
 

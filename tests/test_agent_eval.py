@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from llmwiki.mcp import server as mcp_server
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "agent_eval" / "run.py"
 
 SEARCH = "mcp__llmwiki__wiki_search"
@@ -505,6 +507,27 @@ def test_server_reads_only_the_temporary_vault(mod, tmp_path, baseline):
         assert "wiki/concepts/Zanzibarite.md" in listed
     assert "zanzibarite is blue" in json.dumps(replies[3]["result"])
     assert not (DEMO / "wiki/concepts/Zanzibarite.md").exists()
+
+
+@pytest.mark.parametrize("fmt", ["text", "json"])
+def test_every_result_of_a_real_term_search_counts_as_listed(mod, tmp_path, monkeypatch, fmt):
+    concepts = tmp_path / "wiki" / "concepts"
+    concepts.mkdir(parents=True)
+    for n in range(12):
+        title = f'title: "Кварц {n}"\n' if n % 2 else ""
+        (concepts / f"P{n:02d}.md").write_text(
+            f"---\n{title}type: concept\n---\nquartz, see wiki/concepts/Quoted.md\nquartz\nquartz\n",
+            encoding="utf-8")
+    monkeypatch.setattr(mcp_server, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(mcp_server, "TELEMETRY_ENABLED", False)
+    listed = [
+        mod.listed_pages(mcp_server.handle_tools_call({
+            "name": "wiki_search", "arguments": {"term": "quartz", "format": fmt, "offset": offset},
+        })["content"][0]["text"])
+        for offset in (0, 10)
+    ]
+    assert listed[0] == {f"wiki/concepts/P{n:02d}.md" for n in range(10)}
+    assert listed[1] == {"wiki/concepts/P10.md", "wiki/concepts/P11.md"}
 
 
 def test_both_sides_get_the_tracked_demo_pages(mod, tmp_path):

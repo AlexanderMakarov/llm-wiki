@@ -2,8 +2,8 @@
 
 These tests pin two properties that are easy to regress on:
 
-1. ``wiki_search`` returns at most 200 hits **across all roots**, not
-   per-root. The old loop had three nested terminators with `break`
+1. ``wiki_search`` keeps at most 200 hits **across all roots**, not
+   per-root, counted over every page of its results. The old loop had three nested terminators with `break`
    statements that only exited the inner two — `include_raw=True`
    could double the cap.
 2. ``wiki_list_sources``'s ``project=`` filter is unsanitized
@@ -51,6 +51,16 @@ def _match_lines(result: dict) -> list[str]:
     return _re.findall(r"^  :\d+: .*$", _result_text(result), _re.MULTILINE)
 
 
+def _retained_lines(args: dict) -> int:
+    """Matching lines the search kept, shown or only counted, over every answer."""
+    total, offset = 0, 0
+    while offset is not None:
+        payload = _result_json(tool_wiki_search({**args, "format": "json", "offset": offset}))
+        total += sum(len(pg["lines"]) + pg["more_lines"] for pg in payload["pages"])
+        offset = payload["next_offset"]
+    return total
+
+
 def _is_truncated(result: dict) -> bool:
     return "truncated: true" in _result_text(result)
 
@@ -75,13 +85,12 @@ def _seed_raw_sessions(root: Path, n_files: int, hits_per_file: int, term: str =
 
 
 def test_search_caps_at_200_hits(tmp_path: Path):
-    """A single search must not return more than 200 hits regardless
+    """A single search must not keep more than 200 hits regardless
     of corpus size (#413)."""
     _seed_wiki(tmp_path, n_files=20, hits_per_file=50)  # 1000 potential
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "needle"})
-    lines = _match_lines(result)
-    assert len(lines) == 200, lines[:3]
+        assert _retained_lines({"term": "needle"}) == 200
     assert _is_truncated(result)
 
 
@@ -93,17 +102,16 @@ def test_search_with_include_raw_still_caps_at_200(tmp_path: Path):
     _seed_raw_sessions(tmp_path, n_files=20, hits_per_file=50)
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "needle", "include_raw": True})
-    lines = _match_lines(result)
-    assert len(lines) == 200, f"expected ≤200 hits, got {len(lines)}"
+        assert _retained_lines({"term": "needle", "include_raw": True}) == 200
     assert _is_truncated(result)
 
 
 def test_search_under_cap_returns_all(tmp_path: Path):
-    """Under the cap, every match must come back (no early termination)."""
+    """Under the cap, every match must be counted (no early termination)."""
     _seed_wiki(tmp_path, n_files=3, hits_per_file=10)  # 30 hits total
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "needle"})
-    assert len(_match_lines(result)) == 30
+        assert _retained_lines({"term": "needle"}) == 30
     assert not _is_truncated(result)
 
 
@@ -112,8 +120,7 @@ def test_search_term_case_insensitive(tmp_path: Path):
     refactor (#413)."""
     _seed_wiki(tmp_path, n_files=2, hits_per_file=5, term="NeEdLe")
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
-        result = tool_wiki_search({"term": "needle"})
-    assert len(_match_lines(result)) == 10
+        assert _retained_lines({"term": "needle"}) == 10
 
 
 def test_search_empty_term_errors(tmp_path: Path):
@@ -166,7 +173,7 @@ def test_search_one_file_with_many_hits_caps(tmp_path: Path):
                                   encoding="utf-8")
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "needle"})
-    assert len(_match_lines(result)) == 200
+        assert _retained_lines({"term": "needle"}) == 200
     assert _is_truncated(result)
 
 
@@ -197,12 +204,13 @@ def test_search_name_match_survives_an_exhausted_hit_cap(tmp_path: Path):
 
     with patch("llmwiki.mcp.server.REPO_ROOT", tmp_path):
         result = tool_wiki_search({"term": "needle"})
+        retained = _retained_lines({"term": "needle"})
 
     body = _result_text(result)
     # First page rendered — name matches rank above every body-only match.
-    assert body.splitlines()[2] == "wiki/zzz-deep/needle-brief.md — Brief"
+    assert body.splitlines()[2] == "wiki/zzz-deep/needle-brief.md — Brief [concept]"
     # ...and #413 is untouched: still 200 matching lines, still truncated.
-    assert len(_match_lines(result)) == 200
+    assert retained == 200
     assert _is_truncated(result)
 
 

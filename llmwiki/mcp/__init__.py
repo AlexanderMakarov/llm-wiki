@@ -7,7 +7,8 @@ desktop, etc.) can call directly.
 Six production tools (#196):
 
     - wiki_search(mode, …)       — unified match / extract / filter search
-    - wiki_read_page(path)       — read one page (path-traversal guarded)
+    - wiki_read_page(path, start_line?, start_char?) — read one page; a long
+      one comes in parts (path-traversal guarded)
     - wiki_health(rules?, min_refs?) — lint JSON + headline totals
     - wiki_sync(dry_run?, confirm?)  — trigger the converter
     - wiki_export(format)        — return any AI-consumable export

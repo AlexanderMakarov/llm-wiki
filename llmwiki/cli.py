@@ -711,7 +711,7 @@ def _format_match_text(
     budget_exhausted: bool,
     skipped_oversize: int,
 ) -> str:
-    """Match-mode text shape shared with MCP ``wiki_search`` (mode=match)."""
+    """Render every match-mode result of one term as text."""
     scope = f" (kind: {kind})" if kind else ""
     out = [f"{len(pages)} page(s) matching {term!r}{scope}:", ""]
     for pg in pages:
@@ -735,7 +735,7 @@ def _format_match_json(
     budget_exhausted: bool,
     skipped_oversize: int,
 ) -> dict[str, Any]:
-    """Match-mode JSON shape shared with MCP ``wiki_search`` (format=json)."""
+    """Build the JSON object with every match-mode result of one term."""
     return {
         "term": term,
         "kind": kind or None,
