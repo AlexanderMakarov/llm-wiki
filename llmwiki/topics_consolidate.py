@@ -31,7 +31,7 @@ from typing import Any, NamedTuple
 
 from llmwiki import REPO_ROOT
 from llmwiki.config_schedule import resolve_vault_dir
-from llmwiki.synth.base import BackendUsageLimitError
+from llmwiki.synth.base import BackendConfigurationError, BackendUsageLimitError
 from llmwiki.wikilinks import norm_page_key
 
 _VALID_KINDS = frozenset({"entity", "concept"})
@@ -914,7 +914,7 @@ def prepare_known_names(
             + ")",
             flush=True,
         )
-    except BackendUsageLimitError:
+    except (BackendUsageLimitError, BackendConfigurationError):
         raise
     except Exception as exc:
         suffix = ""

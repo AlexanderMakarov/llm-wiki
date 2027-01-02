@@ -185,6 +185,7 @@ from llmwiki.synth.claude_cli import load_claude_config
 from llmwiki.synth.cursor_cli import load_cursor_cli_config
 from llmwiki.synth.estimate import synthesize_estimate_report  # noqa: F401
 from llmwiki.synth.ollama import load_ollama_config
+from llmwiki.synth.openai_compatible import OpenAICompatibleSynthesizer
 from llmwiki.synth.pipeline import (
     DEFAULT_SYNTH_CONCURRENCY,
     MAX_SYNTH_CONCURRENCY,
@@ -201,7 +202,7 @@ from llmwiki.synth.pipeline import (
 
 # One-run ``synth --backend`` override (#230). Config typos without the
 # flag still warn→dummy via ``resolve_backend``; the CLI flag rejects unknowns.
-SYNTH_BACKEND_CHOICES = ("dummy", "ollama", "claude", "cursor_cli")
+SYNTH_BACKEND_CHOICES = ("dummy", "ollama", "claude", "cursor_cli", "openai_compatible")
 from llmwiki.synth.reporting import (
     print_candidates_pre_run,
     print_source_pages_current_state,
@@ -2381,6 +2382,8 @@ def _estimate_model_for_backend(config: dict[str, Any]) -> tuple[str, bool]:
     if not isinstance(synth, dict):
         synth = {}
     backend = str(synth.get("backend") or "dummy").strip().lower()
+    if backend == "openai_compatible":
+        return OpenAICompatibleSynthesizer(config).model, True
     if backend == "cursor_cli":
         return load_cursor_cli_config(config).model, True
     if backend == "claude":
@@ -2500,6 +2503,10 @@ def cmd_synthesize(args: argparse.Namespace) -> int:
             return 2
         available = backend.is_available()
         print(f"Available: {available}")
+        if available and isinstance(backend, OpenAICompatibleSynthesizer):
+            print(backend.discovery_note)
+        if not available and isinstance(backend, OpenAICompatibleSynthesizer):
+            print(f"error: {backend_unavailable_message(backend)}", file=sys.stderr)
         return 0 if available else 1
 
     # #374: only a full synth (sources + harvest over everything pending)
@@ -2797,6 +2804,9 @@ def _synthesize_estimate(
     lean = True
     if isinstance(synth_cfg, dict):
         execution_model, lean = _estimate_model_for_backend(loaded_cfg)
+        if str(synth_cfg.get("backend", "")).strip().lower() == "openai_compatible":
+            print("warning: a compatible endpoint may forward data and incur charges. "
+                  "Check synthesis.pricing against the selected provider.")
         # Optional user override for rate-card drift:
         # synthesis.pricing = {"input": ..., "cached_input": ..., "cache_write": ..., "output": ...}
         pr = synth_cfg.get("pricing")

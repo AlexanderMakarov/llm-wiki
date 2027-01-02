@@ -71,6 +71,8 @@ llmwiki synth                        # source pages + harvest candidates
 llmwiki build                        # vault/wiki/ → vault/site/ for human browse + metrics
 ```
 
+To use an existing model server for synthesis, [configure Chat Completions](docs/configuration.md#chat-completions) and run `llmwiki synth --backend openai_compatible --check`.
+
 `synth` does not rebuild the site. `build` does — run it when you want Home, Analytics, and HTML refreshed. `candidates apply` rebuilds after a successful batch so `/candidates.html` matches the wiki (`--no-rebuild` skips that). Candidate review is the human gate: a row starts with no decision, Apply assembles `llmwiki candidates apply --vault … --actions '…'`, and only that command writes the wiki.
 
 One-shot: `llmwiki all --graph-engine builtin` runs sync → synth → build → graph → lint. Opt out of a stage with `--no-sync`, `--no-synth`, `--skip-graph`, or `--skip-lint`.

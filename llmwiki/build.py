@@ -125,6 +125,7 @@ from llmwiki.synth.base import BaseSynthesizer
 from llmwiki.synth.claude_cli import ClaudeCLIError, ClaudeCLISynthesizer
 from llmwiki.synth.cursor_cli import CursorCLIError
 from llmwiki.synth.ollama import OllamaError
+from llmwiki.synth.openai_compatible import CompletionError
 from llmwiki.synth.pipeline import refresh_synth_pending, resolve_backend
 from llmwiki.tag_utils import NOISE_TAGS
 from llmwiki.topics import (
@@ -3323,6 +3324,7 @@ def synthesize_overview(
         ClaudeCLIError,
         CursorCLIError,
         OllamaError,
+        CompletionError,
         NotImplementedError,
         OSError,
         subprocess.SubprocessError,

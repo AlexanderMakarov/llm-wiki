@@ -132,7 +132,7 @@ Minimal config:
 ```jsonc
 {
   "synthesis": {
-    // "dummy" (default) | "ollama" | "claude" | "cursor_cli"
+    // "dummy" (default) | "ollama" | "claude" | "cursor_cli" | "openai_compatible"
     "backend": "cursor_cli",
     "cursor_cli": { "model": "composer-2.5", "timeout": 180 },
     "claude": { "model": "sonnet", "lean": true },
@@ -144,17 +144,94 @@ Minimal config:
 | Backend | What it does | Needs |
 |---|---|---|
 | `dummy` | Canned stub page: metadata summary, one `[[ProjectEntity]]` link, plain-text `## Raw Mentions`. For previews/tests. | nothing |
+| `openai_compatible` | Non-streaming text via [Chat Completions](#chat-completions). | An API root, a model ID and optionally a token. |
 | `ollama` | Local LLM over the Ollama HTTP API. Configure `synthesis.ollama.{model,base_url,timeout,max_retries,usable_body_chars,context_window_tokens}` (flat legacy keys still work for the first four). | running `ollama serve` |
 | `claude` | Synchronous `claude -p` CLI calls (#16). Prefer nested `synthesis.claude.{model,path,timeout,lean,effort,usable_body_chars,context_window_tokens}`; flat `claude_*` keys remain as fallbacks. Default model `sonnet`. `llmwiki install-automation` pins absolute `synthesis.claude.path` when unset so systemd catch-up still finds the binary (#275). | `claude` on `$PATH` (or `synthesis.claude.path` / `claude_path`) |
 | `cursor_cli` | Synchronous Cursor Agent CLI (`agent -p` / `cursor-agent`) (#230). Nested `synthesis.cursor_cli.{model,timeout,usable_body_chars,context_window_tokens}` only (default model `composer-2.5`). Binary from `$PATH` — no path key. Lean flags: `-p`, `--mode ask`, `--sandbox enabled`, `--allowed-tools truncated_tool_call` (shrinks tool schemas; still no empty system-prompt / empty-MCP switch). | `agent` or `cursor-agent` on `$PATH`, authenticated |
 
 **Not the same as session ingest.** `synthesis.backend: cursor_cli` is the *generator* that writes wiki pages. The contrib adapters `cursor_cli` (Agent CLI chats under `~/.cursor/chats/`) and `cursor_ide` (IDE Composer / `state.vscdb`) only *ingest* transcripts into `raw/` — configuring one does not select the other.
 
+### Chat Completions
+
+If you run LM Studio, start its server and copy the ID of a loaded model.
+Set the following block in `config.json`, replacing the example ID.
+
+```json
+{
+  "synthesis": {
+    "backend": "openai_compatible",
+    "openai_compatible": {
+      "base_url": "http://127.0.0.1:1234/v1",
+      "model": "google/gemma-4-e4b",
+      "timeout": 180
+    }
+  }
+}
+```
+
+Run `llmwiki synth --check` to probe `GET /v1/models` without sending a page.
+Some servers publish the list without authentication. If the route returns
+404 or 405, the check reports a reachable server with no model list and
+allows synthesis. Check the path in `base_url` first. For example, a missing
+`/v1` can give the same result. A 404 or 405 on `/chat/completions` stops
+new page requests. Fix the API root or model ID and rerun to pick up the
+pending pages. Neither discovery result verifies the key, model access or the
+generation route. Test with a small synthetic vault first. Match the
+document budget below to the loaded context window.
+
+Plain HTTP works only on `localhost`, `127.0.0.1` and `[::1]`. Other hosts,
+including LAN machines and Docker host aliases, require HTTPS even when
+there is no key. The client connects directly and ignores `HTTP_PROXY` and
+`HTTPS_PROXY`. It never follows redirects.
+
+For a hosted endpoint, set the complete HTTPS API root including its path
+(for example, `https://openrouter.ai/api/v1`). Set `model` to the provider's ID.
+If the server requires a token, add `"api_key_env": "WIKI_MODEL_KEY"` beside
+`model` and set that variable in the process running llmwiki, including any
+scheduled job. Omit the field for a server without authentication. Only use
+trusted configuration files. Use a dedicated token and keep its value out of
+the vault and config.
+
+The scheduled wrapper imports only `PATH` from your login profile. For a
+systemd user timer, create a private file outside the vault at
+`.config/llmwiki/wiki.env` relative to your home directory (mode `0600`) with one line
+`WIKI_MODEL_KEY=replace_with_your_token`. Run
+`systemctl --user edit llmwiki-maintain-<id>.service` with the actual
+service name for your vault. Add this drop-in to the service that the
+timer starts.
+
+```ini
+[Service]
+EnvironmentFile=%h/.config/llmwiki/wiki.env
+```
+
+The next service start reads the file. A successful check in your
+interactive shell tests only the shell's environment.
+
+Each generation sends the prompt to `/chat/completions` under the API root.
+This can include source text, metadata, candidate names and overview material.
+Even a loopback router may forward those data to a paid service. Check where
+the server sends requests before enabling synthesis. Only final assistant
+text is used for the page. Leading `<think>` blocks are removed. Some servers
+prefill the opening tag. A lone `</think>` ends that prefix only on a line
+of its own before the first `## ` heading. Inline examples stay in the page.
+
+The default timeout is 180 seconds. For chunks over 8,000 characters the
+budget scales with the body size, up to 86,400 seconds. Two 8,000-character
+units get 360 seconds at the default. The response and any retry share a
+deadline. A 429 with `Retry-After` of 0, 1 or 2 seconds can trigger one
+retry if time remains. Exhausted quota stops the batch. Timeouts and
+server errors are never retried automatically. Check usage before resuming.
+
+To try it once, keep your existing `synthesis.backend` and pass
+`--backend openai_compatible` to `llmwiki synth`. Omit the flag on the next
+run to return to your saved backend.
+
 ### Choosing the document body budget
 
 A long document is stored whole and chunked **in memory** at synth time; each chunk is one backend call, and the outputs are stitched into one wiki page. The chunk size is the backend's **usable body budget** — how many raw-body characters one call can carry. It applies to documents only: session and evidence bodies keep the fixed 8,000-character send cap.
 
-Each backend block (`synthesis.claude`, `synthesis.cursor_cli`, `synthesis.ollama`) takes two optional keys:
+Each backend block (`synthesis.claude`, `synthesis.cursor_cli`, `synthesis.ollama`, `synthesis.openai_compatible`) takes two optional keys:
 
 | Key | Meaning |
 |---|---|
@@ -165,7 +242,7 @@ An agent-backed call spends much of its window on things other than your body, s
 
 | Backend class | Scaffolding | Working margin | Example: 32,768 / 200,000-token window |
 |---|---|---|---|
-| Ollama (`/api/generate`) | ~500 tokens | `max(2,048, 10% × window)` | 50,003 / 358,545 characters |
+| Ollama (`/api/generate`) and Chat Completions | ~500 tokens | `max(2,048, 10% × window)` | 50,003 / 358,545 characters |
 | Claude, `lean` on (default) | 890 tokens | `max(8,192, 25% × window)` | 39,126 / 296,245 characters |
 | Claude, `lean` off (`synthesis.claude.lean: false` / `claude_lean: false`) and Cursor CLI (never lean) | 35,000 tokens | `max(16,384, 35% × window)` | 1,000 (floor, you set a tiny window) / 185,320 characters |
 
@@ -176,9 +253,20 @@ Resolution order — first hit wins:
 1. `usable_body_chars`;
 2. `context_window_tokens`;
 3. what the backend knows about its model — **Claude:** `haiku`, `sonnet` and `opus` (alias or full id containing the name) are 200,000 tokens, ≈400,000 characters; **Ollama:** the model's `num_ctx` read from `/api/show` (Modelfile parameter), capped by its trained context length — a trained maximum alone is *not* adopted, because the server does not load it by default; **Cursor:** `composer-2.5` and `composer-2.5-fast` are 200,000 tokens (Cursor does not publish Agent CLI windows, so any other id gets the assumed window below);
-4. the assumed window — **200,000 tokens for the agent backends** (Claude with a custom model id, Cursor), which gives ≈296,000 characters for lean Claude and ≈185,000 for non-lean Claude and Cursor; **8,192 tokens for Ollama** when its window cannot be detected, which the Ollama reserves leave at ≈2,100 characters. Set `context_window_tokens` (or `usable_body_chars`) when your model's real window is smaller or larger.
+4. the assumed window — **200,000 tokens for the agent backends** (Claude with a custom model id, Cursor), which gives ≈296,000 characters for lean Claude and ≈185,000 for non-lean Claude and Cursor; **8,192 tokens for Chat Completions and for Ollama** when the window is unknown, which the Ollama reserves leave at ≈2,100 characters. Set `context_window_tokens` (or `usable_body_chars`) when your model's real window is smaller or larger.
 
 The 1,000-character floor is for an explicit tiny value only. A derived default (assumed, alias, or detected window) never lands on it silently: if a window cannot carry the per-call reserves at all, llmwiki logs a warning and uses 8,000 characters (the session cap) for the agent backends, or 1,000 for Ollama, whose window is genuinely that small.
+
+Chat Completions has no standard way to discover the loaded context window.
+The 8,192-token fallback matches the local Ollama baseline and sends no
+window override. Both backends make a direct model call, so we reserve
+500 tokens for framing and at least 2,048 for reasoning and tokenizer
+variation. With prompt and output reserves this leaves about 2,140 body
+characters at the fallback size. The transcript ratio of 2.05 characters
+per token can overestimate what fits, especially with CJK text or emoji.
+Set `context_window_tokens` to the loaded window. For dense text, measure a
+representative sample with the model's tokenizer and set a smaller
+`usable_body_chars` if needed.
 
 Ollama page calls send `options.num_ctx` only when the window came from config (`context_window_tokens` / `usable_body_chars`) or a Modelfile `num_ctx` from `/api/show`. The assumed 8,192-token budget fallback is **not** forced onto the server, so a larger server-level default (`OLLAMA_CONTEXT_LENGTH` or the runtime default) is left alone. An explicit `usable_body_chars` larger than the window raises the requested `num_ctx` to fit, scaffolding and margin included.
 
